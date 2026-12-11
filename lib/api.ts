@@ -18,14 +18,15 @@ export interface EventoDB {
 }
 
 export interface ProfissionalDB {
-  id: string;
+  id?: string;
   nome: string;
   email: string;
   telefone: string;
   pix_chave?: string;
   especialidades: string[];
-  avaliacao: number;
-  status: string;
+  avaliacao?: number;
+  status?: string;
+  disponivel_rede?: boolean;
 }
 
 export interface ConviteDB {
@@ -41,76 +42,86 @@ export interface ConviteDB {
 
 // Eventos
 export async function fetchEventos(): Promise<EventoDB[]> {
-  try {
-    const { data, error } = await supabase
-      .from('eventos')
-      .select('*')
-      .order('data_evento', { ascending: true });
-
-    if (error || !data || data.length === 0) {
-      console.warn('Usando fallback local ou banco vazio:', error);
-      return [];
-    }
-    return data;
-  } catch (err) {
-    console.error('Erro ao buscar eventos:', err);
-    return [];
-  }
+  const { data, error } = await supabase
+    .from('eventos')
+    .select('*')
+    .order('data_evento', { ascending: true });
+  if (error) throw error;
+  return data || [];
 }
 
 export async function criarEvento(evento: Omit<EventoDB, 'id' | 'vagas_confirmadas' | 'status'>): Promise<EventoDB | null> {
-  try {
-    const { data, error } = await supabase
-      .from('eventos')
-      .insert([{
-        ...evento,
-        vagas_confirmadas: 0,
-        status: 'aberto'
-      }])
-      .select()
-      .single();
+  const { data, error } = await supabase
+    .from('eventos')
+    .insert([{ ...evento, vagas_confirmadas: 0, status: 'aberto' }])
+    .select()
+    .single();
+  if (error) throw error;
 
-    if (error) {
-      console.error('Erro Supabase ao criar evento:', error);
-      return null;
-    }
-    return data;
-  } catch (err) {
-    console.error('Erro ao criar evento:', err);
-    return null;
+  // Disparar convites automaticamente para profissionais compatíveis
+  if (data) {
+    await dispararConvitesParaEvento(data.id, data.perfil_exigido);
   }
+
+  return data;
 }
 
-// Convites / Escalacao
+// Profissionais
+export async function registrarProfissional(dados: ProfissionalDB): Promise<ProfissionalDB | null> {
+  const { data, error } = await supabase
+    .from('profissionais')
+    .insert([dados])
+    .select()
+    .single();
+  if (error) throw error;
+  return data;
+}
+
+export async function fetchProfissionais(): Promise<ProfissionalDB[]> {
+  const { data, error } = await supabase
+    .from('profissionais')
+    .select('*');
+  if (error) throw error;
+  return data || [];
+}
+
+// Convites e Matchmaking
+export async function dispararConvitesParaEvento(eventoId: string, perfilExigido: string): Promise<void> {
+  const { data: profissionais, error: profError } = await supabase
+    .from('profissionais')
+    .select('id')
+    .contains('especialidades', [perfilExigido])
+    .eq('status', 'ativo');
+
+  if (profError) throw profError;
+  if (!profissionais || profissionais.length === 0) return;
+
+  const convites = profissionais.map(p => ({
+    evento_id: eventoId,
+    profissional_id: p.id,
+    status: 'pendente'
+  }));
+
+  const { error: conviteError } = await supabase
+    .from('convites_escala')
+    .insert(convites);
+
+  if (conviteError) throw conviteError;
+}
+
 export async function fetchConvitesPorProfissional(profissionalId: string): Promise<ConviteDB[]> {
-  try {
-    const { data, error } = await supabase
-      .from('convites_escala')
-      .select('*, evento:eventos(*)')
-      .eq('profissional_id', profissionalId);
-
-    if (error || !data) return [];
-    return data;
-  } catch (err) {
-    console.error('Erro ao buscar convites:', err);
-    return [];
-  }
+  const { data, error } = await supabase
+    .from('convites_escala')
+    .select('*, evento:eventos(*)')
+    .eq('profissional_id', profissionalId);
+  if (error) throw error;
+  return data || [];
 }
 
-export async function responderConvite(conviteId: string, status: 'confirmado' | 'recusado'): Promise<boolean> {
-  try {
-    const { error } = await supabase
-      .from('convites_escala')
-      .update({
-        status,
-        respondido_em: new Date().toISOString()
-      })
-      .eq('id', conviteId);
-
-    if (error) return false;
-    return true;
-  } catch (err) {
-    console.error('Erro ao responder convite:', err);
-    return false;
-  }
+export async function responderConvite(conviteId: string, status: 'confirmado' | 'recusado'): Promise<void> {
+  const { error } = await supabase
+    .from('convites_escala')
+    .update({ status, respondido_em: new Date().toISOString() })
+    .eq('id', conviteId);
+  if (error) throw error;
 }
