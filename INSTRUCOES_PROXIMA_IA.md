@@ -64,9 +64,9 @@
    - Código pronto na branch `feat/assinatura-empresa` (detalhes em `docs/ASSINATURA.md`). NÃO aplicar a migração `20261212_assinaturas.sql` nem fazer merge/publicar sem aprovação dele.
    - Decisões: R$ 150/mês plano único; teste = 1 evento grátis; atraso bloqueia novos eventos na hora; sai da vitrine após 5 dias; comissão futura de 10% paga pela empresa; agora PIX direto com conferência manual em `/admin`; depois Mercado Pago (Asaas descartado).
    - Pendências do Leandro:
-     - [ ] Criar um e-mail no domínio da Margenta para ser a chave PIX (ele pediu ajuda para isso primeiro).
+     - [x] Chave PIX definida: `recmargenta@margenta.com.br` (Cloudflare Email Routing → contatomargentaoficial@gmail.com).
      - [ ] Definir o e-mail que recebe os avisos/comprovantes de pagamento.
-     - [ ] Informar chave PIX, nome do recebedor (igual ao banco) e cidade → variáveis `NEXT_PUBLIC_PIX_CHAVE`, `NEXT_PUBLIC_PIX_NOME`, `NEXT_PUBLIC_PIX_CIDADE` na Vercel.
+     - [ ] Cadastrar a chave no banco do recebedor. Informar nome do recebedor (igual ao banco) e cidade → variáveis `NEXT_PUBLIC_PIX_CHAVE`, `NEXT_PUBLIC_PIX_NOME`, `NEXT_PUBLIC_PIX_CIDADE` na Vercel.
      - [ ] Informar o e-mail do administrador do `/admin`.
      - [ ] Aprovar: rodar a migração no Supabase, marcar o admin e fazer merge na main.
 
