@@ -53,6 +53,14 @@
    - Página para cliente final buscar e contratar serviços de recreação ou profissionais autônomos.
 3. **Notificações Push:**
    - Finalizar fluxo de envio de notificações via Web Push API quando um evento for criado.
+4. **Reformulação do site (pendente, aguardando respostas do Leandro em 12/12/2026):**
+   - [ ] Objetivo: vender a ferramenta a empresas de recreação ou divulgar a Margenta a quem contrata festas (buffets, hotéis, pais)?
+   - [ ] Público principal: donos de empresa, recreadores ou contratantes?
+   - [ ] Seções desejadas (serviços, fotos, depoimentos, preços, contato/WhatsApp, "trabalhe conosco").
+   - [ ] Identidade visual: logo, cores, fotos próprias e sites de referência.
+   - Depois das respostas: propor Opção A (rápida) e Opção B (completa) com prazo e recomendação, antes de construir.
+
+> Nota (12/12/2026): o service worker (`public/sw.js`) passou a usar network-first para páginas e cache-first só para `/_next/static/`. Antes ele servia páginas velhas para sempre. Ao mudar o SW, sempre trocar `CACHE_NAME`.
 
 ---
 

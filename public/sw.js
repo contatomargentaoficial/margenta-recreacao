@@ -1,12 +1,9 @@
 // Service Worker para PWA - Margenta Recreação
 // Cache-first strategy para assets estáticos, network-first para API
 
-const CACHE_NAME = 'margenta-v1';
+const CACHE_NAME = 'margenta-v2';
 const STATIC_ASSETS = [
-  '/',
   '/manifest.json',
-  '/proprietario',
-  '/recreador',
 ];
 
 // Install - cache static assets
@@ -47,8 +44,14 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Static assets - cache first
-  event.respondWith(cacheFirst(request));
+  // Só arquivos com hash do build (imutáveis) usam cache-first.
+  // Páginas e o resto vão sempre à rede primeiro, para nunca servir versão velha.
+  if (url.origin === self.location.origin && url.pathname.startsWith('/_next/static/')) {
+    event.respondWith(cacheFirst(request));
+    return;
+  }
+
+  event.respondWith(networkFirst(request));
 });
 
 async function cacheFirst(request) {
@@ -82,6 +85,10 @@ async function networkFirst(request) {
   } catch {
     const cached = await caches.match(request);
     if (cached) return cached;
+    if (request.mode === 'navigate') {
+      const home = await caches.match('/');
+      if (home) return home;
+    }
     throw new Error('Offline');
   }
 }

@@ -205,7 +205,7 @@ function PainelProprietario() {
           </div>
           <div className="flex gap-2">
             <Button variant="ghost" size="sm" onClick={carregarEventos} className="text-white hover:bg-white/10"><RefreshCw className="w-4 h-4" /></Button>
-            <Button variant="ghost" size="sm" onClick={sair} className="text-white hover:bg-white/10" aria-label="Sair" title="Sair"><LogOut className="w-4 h-4" /></Button>
+            <Button variant="ghost" size="sm" onClick={sair} className="text-white hover:bg-white/10" aria-label="Sair" title="Sair"><LogOut className="w-4 h-4 sm:mr-1" /><span className="hidden sm:inline">Sair</span></Button>
             <Button size="sm" onClick={() => { setEditingEvento(null); setFormData({titulo:'',cliente:'',data_evento:'',hora_inicio:'',hora_fim:'',localizacao:'',valor_cache:'',perfil_exigido:'',vagas_totais:'1',observacoes:''}); setTalentos([]); setErroForm(''); setShowModal(true); }} className="bg-white text-indigo-600 hover:bg-indigo-50"><Plus className="w-4 h-4 mr-1" /> Novo</Button>
           </div>
         </div>

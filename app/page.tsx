@@ -31,7 +31,7 @@ export default function Home() {
               Você cria o evento. O recreador recebe o alerta no celular.<br />Um toque e está confirmado. Simples assim.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
-              <Link href="/proprietario"><Button size="lg" className="w-full sm:w-auto px-10">Quero escalar minha equipe <ArrowRight className="w-5 h-5 ml-2" /></Button></Link>
+              <Link href="/login/empresa"><Button size="lg" className="w-full sm:w-auto px-10">Quero escalar minha equipe <ArrowRight className="w-5 h-5 ml-2" /></Button></Link>
               <Link href="/login/recreador"><Button size="lg" variant="outline" className="w-full sm:w-auto px-10 bg-white/10 border-white/30 text-white hover:bg-white/20">Entrar como recreador</Button></Link>
             </div>
             <div className="mt-8 flex flex-wrap justify-center gap-4 text-sm text-indigo-200">
@@ -91,7 +91,7 @@ export default function Home() {
             <h2 className="text-3xl md:text-4xl font-black mb-4">100% gratuito. Para sempre.</h2>
             <p className="text-indigo-100 text-lg mb-8 max-w-xl mx-auto">Sem mensalidade, sem comissão sobre o cachê, sem taxa escondida. A Margenta foi feita para profissionais de recreação.</p>
             <div className="flex flex-col sm:flex-row justify-center gap-4">
-              <Link href="/proprietario"><Button size="lg" className="bg-white text-indigo-600 hover:bg-indigo-50 px-10 shadow-xl">Começar agora</Button></Link>
+              <Link href="/login/empresa"><Button size="lg" className="bg-white text-indigo-600 hover:bg-indigo-50 px-10 shadow-xl">Começar agora</Button></Link>
               <Link href="/recreador"><Button size="lg" variant="outline" className="border-white text-white hover:bg-white/10 px-10">Ver o app do recreador</Button></Link>
             </div>
           </div>
@@ -103,7 +103,7 @@ export default function Home() {
           <p className="font-bold text-white">Margenta Recreação</p>
           <p className="text-sm">Escalação de recreadores — 100% gratuito • Open Source</p>
           <div className="flex gap-4 text-sm">
-            <Link href="/proprietario" className="hover:text-white">Proprietário</Link>
+            <Link href="/login/empresa" className="hover:text-white">Proprietário</Link>
             <Link href="/recreador" className="hover:text-white">Recreador</Link>
           </div>
         </div>
