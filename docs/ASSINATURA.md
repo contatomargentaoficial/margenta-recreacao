@@ -2,29 +2,36 @@
 
 ## Regras
 - Empresa nova começa em **teste**: pode criar 1 evento (apagar não devolve o crédito).
-- Assinou e pagou (PIX, boleto ou cartão no Asaas) → **ativa**: eventos ilimitados.
-- Fatura vencida → **atrasada**: novos eventos bloqueados. `atrasada_desde` guarda o dia (a vitrine vai esconder a empresa após 5 dias).
-- A regra é aplicada no banco (gatilho `limite_plano_eventos`), não só na tela.
+- Pagou e o admin liberou → **ativa** até `proximo_vencimento`: eventos ilimitados.
+- Passou do vencimento → vira **atrasada** sozinha: novos eventos bloqueados.
+- Vitrine (futura): `empresa_visivel_na_vitrine()` mostra quem está em dia ou atrasado há no máximo 5 dias.
+- Tudo é aplicado no banco (gatilho `limite_plano_eventos`), não só na tela.
 
-## Peças
-- `supabase/migrations/20261212_assinaturas.sql`: tabela `assinaturas`, RLS (empresa só lê a própria) e gatilhos.
-- `app/api/assinatura/route.ts`: cria cliente + assinatura no Asaas e devolve o link da fatura.
-- `app/api/asaas/webhook/route.ts`: recebe os eventos do Asaas e muda o status.
-- `components/PlanoBanner.tsx`: faixa de status e janela "Assinar plano" no painel da empresa.
+## Fase 1: PIX direto (agora)
+1. A empresa clica em "Assinar plano" e vê QR code + PIX copia e cola de R$ 150 na chave da Margenta.
+   O código leva um identificador `MARG` + 12 caracteres do id da empresa, que aparece no extrato.
+2. Ela paga e toca em "Já paguei" (função `informar_pagamento`).
+3. O admin abre **/admin**, confere o extrato e clica em "Liberar 1 mês" (soma 1 mês ao vencimento) ou "Bloquear".
 
-## Variáveis de ambiente (Vercel, só servidor)
-| Nome | Valor |
+### Variáveis (Vercel > Settings > Environment Variables)
+| Nome | Exemplo |
 | --- | --- |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase > Project Settings > API > service_role |
-| `ASAAS_API_KEY` | chave da conta **sandbox** do Asaas |
-| `ASAAS_BASE_URL` | `https://api-sandbox.asaas.com/v3` (produção: `https://api.asaas.com/v3`) |
-| `ASAAS_WEBHOOK_TOKEN` | texto secreto com 32+ caracteres, igual ao cadastrado no webhook |
+| `NEXT_PUBLIC_PIX_CHAVE` | a chave PIX que recebe |
+| `NEXT_PUBLIC_PIX_NOME` | nome do recebedor como está no banco |
+| `NEXT_PUBLIC_PIX_CIDADE` | cidade do recebedor |
 
-## Ativar
-1. Rodar a migração no SQL Editor do Supabase.
-2. Criar conta sandbox em https://sandbox.asaas.com, gerar a chave de API.
-3. No Asaas sandbox: Integrações > Webhooks > URL `https://recreacao.margenta.com.br/api/asaas/webhook`, token = `ASAAS_WEBHOOK_TOKEN`, eventos de cobrança e de assinatura.
-4. Cadastrar as variáveis na Vercel e publicar.
+### Tornar alguém admin (uma vez, no SQL Editor)
+```sql
+INSERT INTO admins (user_id) SELECT id FROM auth.users WHERE email = 'email-do-admin@exemplo.com';
+```
 
-## Ir para produção (quando houver CNPJ e conta PJ)
-Trocar `ASAAS_API_KEY` pela chave de produção, `ASAAS_BASE_URL` pela URL de produção e cadastrar o webhook de novo na conta de produção. Nenhuma mudança de código.
+## Fase 2: Mercado Pago (quando houver CNPJ)
+A tabela já tem `provedor` e `provedor_assinatura_id`. Falta: uma rota de servidor que cria a assinatura
+no Mercado Pago e uma rota de webhook que chama a mesma lógica de `admin_liberar` / `admin_bloquear`
+(com a service role). As regras de teste, bloqueio e vitrine não mudam.
+
+## Arquivos
+- `supabase/migrations/20261212_assinaturas.sql`
+- `components/PlanoBanner.tsx` (faixa de status e janela do PIX)
+- `lib/pix.ts` (gera o PIX copia e cola)
+- `app/admin/page.tsx` (painel de conferência)

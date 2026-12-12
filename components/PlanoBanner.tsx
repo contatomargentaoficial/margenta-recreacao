@@ -1,20 +1,21 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { CreditCard, CheckCircle, AlertTriangle, Loader2, X } from 'lucide-react';
+import { CreditCard, CheckCircle, AlertTriangle, Loader2, X, Copy, Clock } from 'lucide-react';
+import QRCode from 'qrcode';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/Button';
-import { Input } from '@/components/ui/Input';
 import { formatDateBR } from '@/lib/utils';
+import { PIX_CHAVE, PIX_NOME, PIX_CIDADE, pixCopiaECola } from '@/lib/pix';
 
-export type StatusPlano = 'teste' | 'pendente' | 'ativa' | 'atrasada' | 'cancelada';
+export type StatusPlano = 'teste' | 'ativa' | 'atrasada' | 'cancelada';
 
 export interface Assinatura {
   status: StatusPlano;
   valor: number;
   eventos_criados: number;
-  link_pagamento: string | null;
   proximo_vencimento: string | null;
+  pagamento_informado_em: string | null;
 }
 
 /** Lê a assinatura da empresa logada (RLS só deixa ver a própria). */
@@ -25,23 +26,32 @@ export function useAssinatura(userId: string) {
     let ativo = true;
     supabase
       .from('assinaturas')
-      .select('status, valor, eventos_criados, link_pagamento, proximo_vencimento')
+      .select('status, valor, eventos_criados, proximo_vencimento, pagamento_informado_em')
       .eq('empresa_id', userId)
       .maybeSingle()
       .then(({ data }) => {
         // Sem linha = migração ainda não aplicada ou conta nova: trata como teste.
-        if (ativo) setAssinatura((data as Assinatura) ?? { status: 'teste', valor: 150, eventos_criados: 0, link_pagamento: null, proximo_vencimento: null });
+        if (ativo) setAssinatura((data as Assinatura) ?? { status: 'teste', valor: 150, eventos_criados: 0, proximo_vencimento: null, pagamento_informado_em: null });
       });
     return () => { ativo = false; };
   }, [userId, versao]);
   return { assinatura, recarregar: () => setVersao(v => v + 1) };
 }
 
+const hojeBR = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+
+/** Status real: 'ativa' com vencimento no passado já conta como 'atrasada' (o banco faz o mesmo). */
+export function statusEfetivo(a: Assinatura): StatusPlano {
+  if (a.status === 'ativa' && a.proximo_vencimento && a.proximo_vencimento < hojeBR()) return 'atrasada';
+  return a.status;
+}
+
 /** true quando a empresa pode criar mais um evento. Espelha a regra do banco. */
 export function podeCriarEvento(a: Assinatura | null) {
   if (!a) return true;
-  if (a.status === 'ativa') return true;
-  if (a.status === 'atrasada') return false;
+  const status = statusEfetivo(a);
+  if (status === 'ativa') return true;
+  if (status === 'atrasada') return false;
   return a.eventos_criados < 1;
 }
 
@@ -55,92 +65,115 @@ export function mensagemLimitePlano(err: unknown): string | null {
 
 const real = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-export function PlanoBanner({ assinatura, abrirAssinatura }: { assinatura: Assinatura | null; abrirAssinatura: () => void }) {
+export function PlanoBanner({ assinatura, abrirPagamento }: { assinatura: Assinatura | null; abrirPagamento: () => void }) {
   if (!assinatura) return null;
-  const { status, valor, proximo_vencimento, link_pagamento } = assinatura;
+  const status = statusEfetivo(assinatura);
+  const { valor, proximo_vencimento, pagamento_informado_em } = assinatura;
 
   if (status === 'ativa') {
     return (
-      <div className="mb-6 flex items-center gap-2 rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800">
-        <CheckCircle className="w-5 h-5 shrink-0" />
-        <span>Plano ativo ({real(valor)}/mês){proximo_vencimento ? `. Próximo vencimento: ${formatDateBR(proximo_vencimento)}` : ''}.</span>
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800">
+        <span className="flex items-center gap-2">
+          <CheckCircle className="w-5 h-5 shrink-0" />
+          Plano ativo ({real(valor)}/mês){proximo_vencimento ? `, pago até ${formatDateBR(proximo_vencimento)}` : ''}.
+        </span>
+        <Button size="sm" variant="outline" onClick={abrirPagamento} className="shrink-0">Pagar próximo mês</Button>
       </div>
     );
   }
 
   const atrasada = status === 'atrasada';
-  const pendente = status === 'pendente';
-  const texto = atrasada
-    ? 'Sua mensalidade está em atraso. Novos eventos estão bloqueados até o pagamento.'
-    : pendente
-      ? 'Aguardando o pagamento da primeira mensalidade. Assim que cair, seu plano é liberado.'
+  const texto = pagamento_informado_em
+    ? 'Recebemos seu aviso de pagamento. Assim que o PIX for conferido, seu plano é liberado.'
+    : atrasada
+      ? 'Sua mensalidade está em atraso. Novos eventos estão bloqueados até o pagamento.'
       : assinatura.eventos_criados >= 1
         ? `Você já usou o evento grátis do teste. Assine por ${real(valor)}/mês para criar eventos ilimitados.`
         : `Teste grátis: você pode criar 1 evento. Depois, o plano custa ${real(valor)}/mês.`;
 
   return (
-    <div className={`mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-4 text-sm ${atrasada ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
+    <div className={`mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-4 text-sm ${atrasada && !pagamento_informado_em ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
       <span className="flex items-center gap-2">
-        {atrasada ? <AlertTriangle className="w-5 h-5 shrink-0" /> : <CreditCard className="w-5 h-5 shrink-0" />} {texto}
+        {pagamento_informado_em ? <Clock className="w-5 h-5 shrink-0" /> : atrasada ? <AlertTriangle className="w-5 h-5 shrink-0" /> : <CreditCard className="w-5 h-5 shrink-0" />} {texto}
       </span>
-      {(pendente || atrasada) && link_pagamento ? (
-        <a href={link_pagamento} target="_blank" rel="noopener noreferrer"
-          className="shrink-0 inline-flex items-center justify-center rounded-xl bg-indigo-600 px-4 py-2 font-semibold text-white hover:bg-indigo-700">
-          Pagar agora
-        </a>
-      ) : (
-        <Button size="sm" onClick={abrirAssinatura} className="shrink-0">Assinar plano</Button>
+      {!pagamento_informado_em && (
+        <Button size="sm" onClick={abrirPagamento} className="shrink-0">{atrasada ? 'Pagar agora' : 'Assinar plano'}</Button>
       )}
     </div>
   );
 }
 
-export function ModalAssinatura({ valor, onClose }: { valor: number; onClose: () => void }) {
-  const [cpfCnpj, setCpfCnpj] = useState('');
+/** Janela de pagamento por PIX direto: QR code, copia e cola e botão "Já paguei". */
+export function ModalPagamentoPix({ empresaId, valor, onClose, onInformado }: {
+  empresaId: string; valor: number; onClose: () => void; onInformado: () => void;
+}) {
+  const [qr, setQr] = useState('');
+  const [copiado, setCopiado] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
+  const codigo = PIX_CHAVE
+    ? pixCopiaECola({ chave: PIX_CHAVE, nome: PIX_NOME, cidade: PIX_CIDADE, valor, txid: 'MARG' + empresaId.replace(/-/g, '').slice(0, 12) })
+    : '';
 
-  const assinar = async (e: React.FormEvent) => {
-    e.preventDefault();
+  useEffect(() => {
+    if (codigo) QRCode.toDataURL(codigo, { margin: 1, width: 240 }).then(setQr).catch(() => setQr(''));
+  }, [codigo]);
+
+  const copiar = async () => {
+    await navigator.clipboard.writeText(codigo);
+    setCopiado(true);
+    setTimeout(() => setCopiado(false), 2500);
+  };
+
+  const jaPaguei = async () => {
     setErro('');
     setEnviando(true);
-    try {
-      const { data: { session } } = await supabase.auth.getSession();
-      const res = await fetch('/api/assinatura', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session?.access_token ?? ''}` },
-        body: JSON.stringify({ cpfCnpj }),
-      });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.erro || 'Não foi possível iniciar a assinatura.');
-      if (body.link) window.location.href = body.link;
-      else throw new Error('Assinatura criada, mas a fatura ainda não ficou pronta. Atualize a página em instantes.');
-    } catch (err) {
-      setErro(err instanceof Error ? err.message : String(err));
-      setEnviando(false);
-    }
+    const { error } = await supabase.rpc('informar_pagamento');
+    setEnviando(false);
+    if (error) { setErro('Não foi possível enviar o aviso. Tente novamente.'); return; }
+    onInformado();
+    onClose();
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="titulo-assinatura">
-      <form onSubmit={assinar} className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="titulo-pix">
+      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
         <div className="mb-4 flex items-start justify-between">
           <div>
-            <h2 id="titulo-assinatura" className="text-lg font-bold text-gray-900">Assinar o plano Margenta</h2>
-            <p className="text-sm text-gray-600">{real(valor)} por mês. Eventos ilimitados. Pague com PIX, boleto ou cartão.</p>
+            <h2 id="titulo-pix" className="text-lg font-bold text-gray-900">Pagar o plano Margenta</h2>
+            <p className="text-sm text-gray-600">{real(valor)} por mês, eventos ilimitados. Pague por PIX.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Fechar"><X className="w-5 h-5 text-gray-500" /></button>
         </div>
-        <Input id="cpfCnpj" label="CPF ou CNPJ de quem paga" inputMode="numeric" required value={cpfCnpj}
-          onChange={e => setCpfCnpj(e.target.value)} placeholder="000.000.000-00" error={erro || undefined} />
-        <p className="mt-2 text-xs text-gray-500">Usado apenas para emitir a cobrança. Você será levado à página segura de pagamento.</p>
+
+        {!codigo ? (
+          <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">O pagamento por PIX ainda não foi configurado. Fale com a Margenta.</p>
+        ) : (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {qr && <img src={qr} alt="QR code do PIX" width={240} height={240} className="mx-auto mb-4" />}
+            <p className="mb-1 text-xs font-semibold text-gray-700">PIX copia e cola</p>
+            <div className="flex gap-2">
+              <input readOnly value={codigo} aria-label="Código PIX copia e cola"
+                className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-700" />
+              <Button type="button" variant="outline" size="sm" onClick={copiar}>
+                <Copy className="w-4 h-4 mr-1" />{copiado ? 'Copiado' : 'Copiar'}
+              </Button>
+            </div>
+            <p className="mt-3 text-xs text-gray-500">Chave PIX: {PIX_CHAVE} ({PIX_NOME}). Depois de pagar, toque em &quot;Já paguei&quot;. A liberação é feita após a conferência do PIX.</p>
+            {erro && <p className="mt-2 text-sm text-rose-600" role="alert">{erro}</p>}
+          </>
+        )}
+
         <div className="mt-6 flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>Cancelar</Button>
-          <Button type="submit" disabled={enviando}>
-            {enviando ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Ir para o pagamento'}
-          </Button>
+          <Button type="button" variant="outline" onClick={onClose}>Fechar</Button>
+          {codigo && (
+            <Button type="button" onClick={jaPaguei} disabled={enviando}>
+              {enviando ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Já paguei'}
+            </Button>
+          )}
         </div>
-      </form>
+      </div>
     </div>
   );
 }

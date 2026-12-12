@@ -10,7 +10,7 @@ import { AuthGuard, useSessao } from '@/components/auth/AuthGuard';
 import { sair } from '@/lib/auth';
 import { dispararConvitesParaEvento } from '@/lib/api';
 import { TalentoPicker } from '@/components/TalentoPicker';
-import { PlanoBanner, ModalAssinatura, useAssinatura, podeCriarEvento, mensagemLimitePlano } from '@/components/PlanoBanner';
+import { PlanoBanner, ModalPagamentoPix, useAssinatura, podeCriarEvento, mensagemLimitePlano } from '@/components/PlanoBanner';
 import {
   Plus, Calendar, Clock, MapPin, DollarSign, UserPlus,
   CheckCircle, XCircle, AlertCircle, Trash2, Edit,
@@ -216,8 +216,11 @@ function PainelProprietario() {
       </header>
 
       <main className="container px-4 py-6">
-        <PlanoBanner assinatura={assinatura} abrirAssinatura={() => setShowAssinatura(true)} />
-        {showAssinatura && <ModalAssinatura valor={assinatura?.valor ?? 150} onClose={() => setShowAssinatura(false)} />}
+        <PlanoBanner assinatura={assinatura} abrirPagamento={() => setShowAssinatura(true)} />
+        {showAssinatura && (
+          <ModalPagamentoPix empresaId={user.id} valor={assinatura?.valor ?? 150}
+            onClose={() => setShowAssinatura(false)} onInformado={recarregarAssinatura} />
+        )}
         {aviso && (
           <div className="mb-6 flex items-start justify-between gap-3 rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800" role="status">
             <span className="flex items-center gap-2"><CheckCircle className="w-5 h-5 shrink-0" /> {aviso}</span>
