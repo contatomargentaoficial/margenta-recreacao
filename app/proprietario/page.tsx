@@ -214,7 +214,7 @@ export default function ProprietarioPage() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm">
           <Card className="w-full max-w-lg shadow-2xl">
             <CardHeader className="flex flex-row items-center justify-between">
-              <h2 className="text-xl font-bold">{editingEvento ? 'Editar' : 'Novo'} Evento</h2>
+              <h2 className="text-xl font-bold text-gray-900">{editingEvento ? 'Editar' : 'Novo'} Evento</h2>
               <button onClick={() => setShowModal(false)}><X className="w-6 h-6" /></button>
             </CardHeader>
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
@@ -233,7 +233,7 @@ export default function ProprietarioPage() {
                 <Input label="Vagas" type="number" value={formData.vagas_totais} onChange={e => setFormData({...formData, vagas_totais: e.target.value})} required />
                 <div className="flex flex-col gap-1.5">
                   <label className="text-sm font-semibold">Perfil</label>
-                  <select className="px-4 py-3 rounded-xl border border-gray-200 bg-white" value={formData.perfil_exigido} onChange={e => setFormData({...formData, perfil_exigido: e.target.value})} required>
+                  <select className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500" value={formData.perfil_exigido} onChange={e => setFormData({...formData, perfil_exigido: e.target.value})} required>
                     <option value="">Selecione...</option>
                     {['Recreação Geral','Pintura Facial','Escultura em Balões','Mágico'].map(p => <option key={p} value={p}>{p}</option>)}
                   </select>
