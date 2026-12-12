@@ -1,13 +1,13 @@
 /**
  * Gera o "PIX copia e cola" (BR Code estático, padrão do Banco Central) para a chave da Margenta.
- * Configuração (Vercel > Environment Variables):
+ * Padrões abaixo; podem ser trocados por variáveis na Vercel:
  *   NEXT_PUBLIC_PIX_CHAVE   chave PIX que recebe (e-mail, telefone +55..., CPF ou aleatória)
  *   NEXT_PUBLIC_PIX_NOME    nome do recebedor, como aparece no banco
  *   NEXT_PUBLIC_PIX_CIDADE  cidade do recebedor
  */
-export const PIX_CHAVE = process.env.NEXT_PUBLIC_PIX_CHAVE ?? '';
-export const PIX_NOME = process.env.NEXT_PUBLIC_PIX_NOME ?? 'Margenta';
-export const PIX_CIDADE = process.env.NEXT_PUBLIC_PIX_CIDADE ?? 'SAO PAULO';
+export const PIX_CHAVE = process.env.NEXT_PUBLIC_PIX_CHAVE || 'recmargenta@margenta.com.br';
+export const PIX_NOME = process.env.NEXT_PUBLIC_PIX_NOME || 'Leandro Routh';
+export const PIX_CIDADE = process.env.NEXT_PUBLIC_PIX_CIDADE || 'Jundiai';
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
 

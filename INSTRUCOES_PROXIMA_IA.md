@@ -65,10 +65,10 @@
    - Decisões: R$ 150/mês plano único; teste = 1 evento grátis; atraso bloqueia novos eventos na hora; sai da vitrine após 5 dias; comissão futura de 10% paga pela empresa; agora PIX direto com conferência manual em `/admin`; depois Mercado Pago (Asaas descartado).
    - Pendências do Leandro:
      - [x] Chave PIX definida: `recmargenta@margenta.com.br` (Cloudflare Email Routing → contatomargentaoficial@gmail.com).
-     - [ ] Definir o e-mail que recebe os avisos/comprovantes de pagamento.
+     - [x] Avisos de pagamento chegam no Gmail da Margenta (via recmargenta@).
      - [x] Recebedor: `Leandro Routh`, cidade: `Jundiai` → `NEXT_PUBLIC_PIX_NOME`, `NEXT_PUBLIC_PIX_CIDADE`, e `NEXT_PUBLIC_PIX_CHAVE=recmargenta@margenta.com.br` na Vercel.
      - [ ] Leandro cadastrar a chave no app do banco.
-     - [ ] Informar o e-mail do administrador do `/admin`.
+     - [x] Admin do `/admin`: `contatomargentaoficial@gmail.com` (já incluído na migração).
      - [ ] Aprovar: rodar a migração no Supabase, marcar o admin e fazer merge na main.
 
 > Nota (12/12/2026): o service worker (`public/sw.js`) passou a usar network-first para páginas e cache-first só para `/_next/static/`. Antes ele servia páginas velhas para sempre. Ao mudar o SW, sempre trocar `CACHE_NAME`.

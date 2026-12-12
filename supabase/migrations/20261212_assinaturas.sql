@@ -210,6 +210,8 @@ GRANT EXECUTE ON FUNCTION public.sou_admin(), public.informar_pagamento(), publi
 REVOKE EXECUTE ON FUNCTION public.empresa_visivel_na_vitrine(UUID) FROM public;
 GRANT EXECUTE ON FUNCTION public.empresa_visivel_na_vitrine(UUID) TO anon, authenticated;
 
--- ---------- COMO TORNAR ALGUÉM ADMINISTRADOR ----------
--- Rodar uma vez no SQL Editor, trocando o e-mail:
--- INSERT INTO admins (user_id) SELECT id FROM auth.users WHERE email = 'email-do-admin@exemplo.com';
+-- ---------- ADMINISTRADOR DA MARGENTA ----------
+-- A conta precisa já existir (cadastrada pelo site). Para outro admin, repita trocando o e-mail.
+INSERT INTO admins (user_id)
+SELECT id FROM auth.users WHERE lower(email) = 'contatomargentaoficial@gmail.com'
+ON CONFLICT (user_id) DO NOTHING;
