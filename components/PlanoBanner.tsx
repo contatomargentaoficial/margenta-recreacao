@@ -1,0 +1,179 @@
+'use client';
+
+import { useEffect, useState } from 'react';
+import { CreditCard, CheckCircle, AlertTriangle, Loader2, X, Copy, Clock } from 'lucide-react';
+import QRCode from 'qrcode';
+import { supabase } from '@/lib/supabase';
+import { Button } from '@/components/ui/Button';
+import { formatDateBR } from '@/lib/utils';
+import { PIX_CHAVE, PIX_NOME, PIX_CIDADE, pixCopiaECola } from '@/lib/pix';
+
+export type StatusPlano = 'teste' | 'ativa' | 'atrasada' | 'cancelada';
+
+export interface Assinatura {
+  status: StatusPlano;
+  valor: number;
+  eventos_criados: number;
+  proximo_vencimento: string | null;
+  pagamento_informado_em: string | null;
+}
+
+/** Lê a assinatura da empresa logada (RLS só deixa ver a própria). */
+export function useAssinatura(userId: string) {
+  const [assinatura, setAssinatura] = useState<Assinatura | null>(null);
+  const [versao, setVersao] = useState(0);
+  useEffect(() => {
+    let ativo = true;
+    supabase
+      .from('assinaturas')
+      .select('status, valor, eventos_criados, proximo_vencimento, pagamento_informado_em')
+      .eq('empresa_id', userId)
+      .maybeSingle()
+      .then(({ data }) => {
+        // Sem linha = migração ainda não aplicada ou conta nova: trata como teste.
+        if (ativo) setAssinatura((data as Assinatura) ?? { status: 'teste', valor: 150, eventos_criados: 0, proximo_vencimento: null, pagamento_informado_em: null });
+      });
+    return () => { ativo = false; };
+  }, [userId, versao]);
+  return { assinatura, recarregar: () => setVersao(v => v + 1) };
+}
+
+const hojeBR = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+
+/** Status real: 'ativa' com vencimento no passado já conta como 'atrasada' (o banco faz o mesmo). */
+export function statusEfetivo(a: Assinatura): StatusPlano {
+  if (a.status === 'ativa' && a.proximo_vencimento && a.proximo_vencimento < hojeBR()) return 'atrasada';
+  return a.status;
+}
+
+/** true quando a empresa pode criar mais um evento. Espelha a regra do banco. */
+export function podeCriarEvento(a: Assinatura | null) {
+  if (!a) return true;
+  const status = statusEfetivo(a);
+  if (status === 'ativa') return true;
+  if (status === 'atrasada') return false;
+  return a.eventos_criados < 1;
+}
+
+/** Traduz o erro do gatilho de limite do plano para uma frase. */
+export function mensagemLimitePlano(err: unknown): string | null {
+  const msg = typeof err === 'object' && err && 'message' in err ? String((err as { message: unknown }).message) : String(err);
+  if (msg.includes('PLANO_LIMITE_TESTE')) return 'O teste grátis permite criar 1 evento. Assine o plano para criar quantos quiser.';
+  if (msg.includes('PLANO_ATRASADO')) return 'Sua mensalidade está em atraso. Regularize o pagamento para criar novos eventos.';
+  return null;
+}
+
+const real = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+export function PlanoBanner({ assinatura, abrirPagamento }: { assinatura: Assinatura | null; abrirPagamento: () => void }) {
+  if (!assinatura) return null;
+  const status = statusEfetivo(assinatura);
+  const { valor, proximo_vencimento, pagamento_informado_em } = assinatura;
+
+  if (status === 'ativa') {
+    return (
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800">
+        <span className="flex items-center gap-2">
+          <CheckCircle className="w-5 h-5 shrink-0" />
+          Plano ativo ({real(valor)}/mês){proximo_vencimento ? `, pago até ${formatDateBR(proximo_vencimento)}` : ''}.
+        </span>
+        <Button size="sm" variant="outline" onClick={abrirPagamento} className="shrink-0">Pagar próximo mês</Button>
+      </div>
+    );
+  }
+
+  const atrasada = status === 'atrasada';
+  const texto = pagamento_informado_em
+    ? 'Recebemos seu aviso de pagamento. Assim que o PIX for conferido, seu plano é liberado.'
+    : atrasada
+      ? 'Sua mensalidade está em atraso. Novos eventos estão bloqueados até o pagamento.'
+      : assinatura.eventos_criados >= 1
+        ? `Você já usou o evento grátis do teste. Assine por ${real(valor)}/mês para criar eventos ilimitados.`
+        : `Teste grátis: você pode criar 1 evento. Depois, o plano custa ${real(valor)}/mês.`;
+
+  return (
+    <div className={`mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl border p-4 text-sm ${atrasada && !pagamento_informado_em ? 'bg-rose-50 border-rose-200 text-rose-800' : 'bg-amber-50 border-amber-200 text-amber-900'}`}>
+      <span className="flex items-center gap-2">
+        {pagamento_informado_em ? <Clock className="w-5 h-5 shrink-0" /> : atrasada ? <AlertTriangle className="w-5 h-5 shrink-0" /> : <CreditCard className="w-5 h-5 shrink-0" />} {texto}
+      </span>
+      {!pagamento_informado_em && (
+        <Button size="sm" onClick={abrirPagamento} className="shrink-0">{atrasada ? 'Pagar agora' : 'Assinar plano'}</Button>
+      )}
+    </div>
+  );
+}
+
+/** Janela de pagamento por PIX direto: QR code, copia e cola e botão "Já paguei". */
+export function ModalPagamentoPix({ empresaId, valor, onClose, onInformado }: {
+  empresaId: string; valor: number; onClose: () => void; onInformado: () => void;
+}) {
+  const [qr, setQr] = useState('');
+  const [copiado, setCopiado] = useState(false);
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState('');
+  const codigo = PIX_CHAVE
+    ? pixCopiaECola({ chave: PIX_CHAVE, nome: PIX_NOME, cidade: PIX_CIDADE, valor, txid: 'MARG' + empresaId.replace(/-/g, '').slice(0, 12) })
+    : '';
+
+  useEffect(() => {
+    if (codigo) QRCode.toDataURL(codigo, { margin: 1, width: 240 }).then(setQr).catch(() => setQr(''));
+  }, [codigo]);
+
+  const copiar = async () => {
+    await navigator.clipboard.writeText(codigo);
+    setCopiado(true);
+    setTimeout(() => setCopiado(false), 2500);
+  };
+
+  const jaPaguei = async () => {
+    setErro('');
+    setEnviando(true);
+    const { error } = await supabase.rpc('informar_pagamento');
+    setEnviando(false);
+    if (error) { setErro('Não foi possível enviar o aviso. Tente novamente.'); return; }
+    onInformado();
+    onClose();
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="titulo-pix">
+      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+        <div className="mb-4 flex items-start justify-between">
+          <div>
+            <h2 id="titulo-pix" className="text-lg font-bold text-gray-900">Pagar o plano Margenta</h2>
+            <p className="text-sm text-gray-600">{real(valor)} por mês, eventos ilimitados. Pague por PIX.</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Fechar"><X className="w-5 h-5 text-gray-500" /></button>
+        </div>
+
+        {!codigo ? (
+          <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">O pagamento por PIX ainda não foi configurado. Fale com a Margenta.</p>
+        ) : (
+          <>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {qr && <img src={qr} alt="QR code do PIX" width={240} height={240} className="mx-auto mb-4" />}
+            <p className="mb-1 text-xs font-semibold text-gray-700">PIX copia e cola</p>
+            <div className="flex gap-2">
+              <input readOnly value={codigo} aria-label="Código PIX copia e cola"
+                className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs text-gray-700" />
+              <Button type="button" variant="outline" size="sm" onClick={copiar}>
+                <Copy className="w-4 h-4 mr-1" />{copiado ? 'Copiado' : 'Copiar'}
+              </Button>
+            </div>
+            <p className="mt-3 text-xs text-gray-500">Chave PIX: {PIX_CHAVE} ({PIX_NOME}). Depois de pagar, toque em &quot;Já paguei&quot;. A liberação é feita após a conferência do PIX.</p>
+            {erro && <p className="mt-2 text-sm text-rose-600" role="alert">{erro}</p>}
+          </>
+        )}
+
+        <div className="mt-6 flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose}>Fechar</Button>
+          {codigo && (
+            <Button type="button" onClick={jaPaguei} disabled={enviando}>
+              {enviando ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Já paguei'}
+            </Button>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

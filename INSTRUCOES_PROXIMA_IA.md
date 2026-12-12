@@ -60,6 +60,17 @@
    - [ ] Identidade visual: logo, cores, fotos próprias e sites de referência.
    - Depois das respostas: propor Opção A (rápida) e Opção B (completa) com prazo e recomendação, antes de construir.
 
+5. **Mensalidade da empresa por PIX (EM ESPERA a pedido do Leandro, 12/12/2026):**
+   - Código pronto na branch `feat/assinatura-empresa` (detalhes em `docs/ASSINATURA.md`). NÃO aplicar a migração `20261212_assinaturas.sql` nem fazer merge/publicar sem aprovação dele.
+   - Decisões: R$ 150/mês plano único; teste = 1 evento grátis; atraso bloqueia novos eventos na hora; sai da vitrine após 5 dias; comissão futura de 10% paga pela empresa; agora PIX direto com conferência manual em `/admin`; depois Mercado Pago (Asaas descartado).
+   - Pendências do Leandro:
+     - [x] Chave PIX definida: `recmargenta@margenta.com.br` (Cloudflare Email Routing → contatomargentaoficial@gmail.com).
+     - [x] Avisos de pagamento chegam no Gmail da Margenta (via recmargenta@).
+     - [x] Recebedor: `Leandro Routh`, cidade: `Jundiai` → `NEXT_PUBLIC_PIX_NOME`, `NEXT_PUBLIC_PIX_CIDADE`, e `NEXT_PUBLIC_PIX_CHAVE=recmargenta@margenta.com.br` na Vercel.
+     - [ ] Leandro cadastrar a chave no app do banco.
+     - [x] Admin do `/admin`: `contatomargentaoficial@gmail.com` (já incluído na migração).
+     - [ ] Aprovar: rodar a migração no Supabase, marcar o admin e fazer merge na main.
+
 > Nota (12/12/2026): o service worker (`public/sw.js`) passou a usar network-first para páginas e cache-first só para `/_next/static/`. Antes ele servia páginas velhas para sempre. Ao mudar o SW, sempre trocar `CACHE_NAME`.
 
 ---

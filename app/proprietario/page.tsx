@@ -10,6 +10,7 @@ import { AuthGuard, useSessao } from '@/components/auth/AuthGuard';
 import { sair } from '@/lib/auth';
 import { dispararConvitesParaEvento } from '@/lib/api';
 import { TalentoPicker } from '@/components/TalentoPicker';
+import { PlanoBanner, ModalPagamentoPix, useAssinatura, podeCriarEvento, mensagemLimitePlano } from '@/components/PlanoBanner';
 import {
   Plus, Calendar, Clock, MapPin, DollarSign, UserPlus,
   CheckCircle, XCircle, AlertCircle, Trash2, Edit,
@@ -64,6 +65,8 @@ function PainelProprietario() {
   const [talentos, setTalentos] = useState<string[]>([]);
   const [erroForm, setErroForm] = useState('');
   const [aviso, setAviso] = useState('');
+  const { assinatura, recarregar: recarregarAssinatura } = useAssinatura(user.id);
+  const [showAssinatura, setShowAssinatura] = useState(false);
   const [formData, setFormData] = useState<FormData>({
     titulo: '',
     cliente: '',
@@ -151,10 +154,11 @@ function PainelProprietario() {
             : `Evento "${payload.titulo}" criado, mas ainda não há recreadores com esses talentos na rede.`
       );
       carregarEventos();
+      if (!editingEvento) recarregarAssinatura();
       setShowModal(false);
     } catch (err) {
       console.error(err);
-      setErroForm('Não foi possível salvar o evento. Tente novamente.');
+      setErroForm(mensagemLimitePlano(err) ?? 'Não foi possível salvar o evento. Tente novamente.');
     } finally {
       setSubmitting(false);
     }
@@ -206,12 +210,17 @@ function PainelProprietario() {
           <div className="flex gap-2">
             <Button variant="ghost" size="sm" onClick={carregarEventos} className="text-white hover:bg-white/10"><RefreshCw className="w-4 h-4" /></Button>
             <Button variant="ghost" size="sm" onClick={sair} className="text-white hover:bg-white/10" aria-label="Sair" title="Sair"><LogOut className="w-4 h-4 sm:mr-1" /><span className="hidden sm:inline">Sair</span></Button>
-            <Button size="sm" onClick={() => { setEditingEvento(null); setFormData({titulo:'',cliente:'',data_evento:'',hora_inicio:'',hora_fim:'',localizacao:'',valor_cache:'',perfil_exigido:'',vagas_totais:'1',observacoes:''}); setTalentos([]); setErroForm(''); setShowModal(true); }} className="bg-white text-indigo-600 hover:bg-indigo-50"><Plus className="w-4 h-4 mr-1" /> Novo</Button>
+            <Button size="sm" onClick={() => { if (!podeCriarEvento(assinatura)) { setShowAssinatura(true); return; } setEditingEvento(null); setFormData({titulo:'',cliente:'',data_evento:'',hora_inicio:'',hora_fim:'',localizacao:'',valor_cache:'',perfil_exigido:'',vagas_totais:'1',observacoes:''}); setTalentos([]); setErroForm(''); setShowModal(true); }} className="bg-white text-indigo-600 hover:bg-indigo-50"><Plus className="w-4 h-4 mr-1" /> Novo</Button>
           </div>
         </div>
       </header>
 
       <main className="container px-4 py-6">
+        <PlanoBanner assinatura={assinatura} abrirPagamento={() => setShowAssinatura(true)} />
+        {showAssinatura && (
+          <ModalPagamentoPix empresaId={user.id} valor={assinatura?.valor ?? 150}
+            onClose={() => setShowAssinatura(false)} onInformado={recarregarAssinatura} />
+        )}
         {aviso && (
           <div className="mb-6 flex items-start justify-between gap-3 rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800" role="status">
             <span className="flex items-center gap-2"><CheckCircle className="w-5 h-5 shrink-0" /> {aviso}</span>
