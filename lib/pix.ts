@@ -5,9 +5,9 @@
  *   NEXT_PUBLIC_PIX_NOME    nome do recebedor, como aparece no banco
  *   NEXT_PUBLIC_PIX_CIDADE  cidade do recebedor
  */
-export const PIX_CHAVE = process.env.NEXT_PUBLIC_PIX_CHAVE || 'recmargenta@margenta.com.br';
-export const PIX_NOME = process.env.NEXT_PUBLIC_PIX_NOME || 'Leandro Routh';
-export const PIX_CIDADE = process.env.NEXT_PUBLIC_PIX_CIDADE || 'Jundiai';
+export const PIX_CHAVE = process.env.NEXT_PUBLIC_PIX_CHAVE || '';
+export const PIX_NOME = process.env.NEXT_PUBLIC_PIX_NOME || '';
+export const PIX_CIDADE = process.env.NEXT_PUBLIC_PIX_CIDADE || '';
 
 const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
 
