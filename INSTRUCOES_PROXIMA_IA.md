@@ -60,6 +60,16 @@
    - [ ] Identidade visual: logo, cores, fotos próprias e sites de referência.
    - Depois das respostas: propor Opção A (rápida) e Opção B (completa) com prazo e recomendação, antes de construir.
 
+5. **Mensalidade da empresa por PIX (EM ESPERA a pedido do Leandro, 12/12/2026):**
+   - Código pronto na branch `feat/assinatura-empresa` (detalhes em `docs/ASSINATURA.md`). NÃO aplicar a migração `20261212_assinaturas.sql` nem fazer merge/publicar sem aprovação dele.
+   - Decisões: R$ 150/mês plano único; teste = 1 evento grátis; atraso bloqueia novos eventos na hora; sai da vitrine após 5 dias; comissão futura de 10% paga pela empresa; agora PIX direto com conferência manual em `/admin`; depois Mercado Pago (Asaas descartado).
+   - Pendências do Leandro:
+     - [ ] Criar um e-mail no domínio da Margenta para ser a chave PIX (ele pediu ajuda para isso primeiro).
+     - [ ] Definir o e-mail que recebe os avisos/comprovantes de pagamento.
+     - [ ] Informar chave PIX, nome do recebedor (igual ao banco) e cidade → variáveis `NEXT_PUBLIC_PIX_CHAVE`, `NEXT_PUBLIC_PIX_NOME`, `NEXT_PUBLIC_PIX_CIDADE` na Vercel.
+     - [ ] Informar o e-mail do administrador do `/admin`.
+     - [ ] Aprovar: rodar a migração no Supabase, marcar o admin e fazer merge na main.
+
 > Nota (12/12/2026): o service worker (`public/sw.js`) passou a usar network-first para páginas e cache-first só para `/_next/static/`. Antes ele servia páginas velhas para sempre. Ao mudar o SW, sempre trocar `CACHE_NAME`.
 
 ---
