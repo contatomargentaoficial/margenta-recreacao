@@ -66,7 +66,8 @@
    - Pendências do Leandro:
      - [x] Chave PIX definida: `recmargenta@margenta.com.br` (Cloudflare Email Routing → contatomargentaoficial@gmail.com).
      - [ ] Definir o e-mail que recebe os avisos/comprovantes de pagamento.
-     - [ ] Cadastrar a chave no banco do recebedor. Informar nome do recebedor (igual ao banco) e cidade → variáveis `NEXT_PUBLIC_PIX_CHAVE`, `NEXT_PUBLIC_PIX_NOME`, `NEXT_PUBLIC_PIX_CIDADE` na Vercel.
+     - [x] Recebedor: `Leandro Routh`, cidade: `Jundiai` → `NEXT_PUBLIC_PIX_NOME`, `NEXT_PUBLIC_PIX_CIDADE`, e `NEXT_PUBLIC_PIX_CHAVE=recmargenta@margenta.com.br` na Vercel.
+     - [ ] Leandro cadastrar a chave no app do banco.
      - [ ] Informar o e-mail do administrador do `/admin`.
      - [ ] Aprovar: rodar a migração no Supabase, marcar o admin e fazer merge na main.
 
