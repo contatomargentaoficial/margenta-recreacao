@@ -1,0 +1,97 @@
+import type { User } from '@supabase/supabase-js';
+import { supabase } from './supabase';
+
+export type TipoUsuario = 'proprietario' | 'recreador';
+
+export interface Perfil {
+  id: string;
+  tipo: TipoUsuario;
+  nome: string;
+  empresa_nome: string | null;
+}
+
+export const ESPECIALIDADES = ['Recreação Geral', 'Pintura Facial', 'Escultura em Balões', 'Mágico'];
+
+export const rotaDoTipo = (tipo: TipoUsuario) => (tipo === 'proprietario' ? '/proprietario' : '/recreador');
+export const rotaLogin = (tipo: TipoUsuario) => (tipo === 'proprietario' ? '/login/empresa' : '/login/recreador');
+
+interface CadastroBase {
+  email: string;
+  senha: string;
+  nome: string;
+}
+
+export interface CadastroProprietario extends CadastroBase {
+  tipo: 'proprietario';
+  empresa_nome: string;
+}
+
+export interface CadastroRecreador extends CadastroBase {
+  tipo: 'recreador';
+  telefone: string;
+  pix_chave?: string;
+  especialidades: string[];
+  disponivel_rede: boolean;
+  empresa_id?: string; // empresa que convidou (link de convite)
+}
+
+export type DadosCadastro = CadastroProprietario | CadastroRecreador;
+
+/** Cria a conta. O perfil (e a ficha do recreador) é gerado no banco pelo trigger handle_new_user. */
+export async function cadastrar(dados: DadosCadastro) {
+  const { email, senha, ...metadados } = dados;
+  const { data, error } = await supabase.auth.signUp({
+    email,
+    password: senha,
+    options: {
+      data: metadados,
+      emailRedirectTo: typeof window !== 'undefined' ? `${window.location.origin}${rotaLogin(dados.tipo)}` : undefined,
+    },
+  });
+  if (error) throw error;
+  // Sem sessão = o projeto exige confirmação por e-mail
+  return { precisaConfirmarEmail: !data.session, user: data.user };
+}
+
+export async function entrar(email: string, senha: string) {
+  const { data, error } = await supabase.auth.signInWithPassword({ email, password: senha });
+  if (error) throw error;
+  return data.user;
+}
+
+export async function sair() {
+  await supabase.auth.signOut();
+}
+
+export async function recuperarSenha(email: string, tipo: TipoUsuario) {
+  const { error } = await supabase.auth.resetPasswordForEmail(email, {
+    redirectTo: `${window.location.origin}${rotaLogin(tipo)}`,
+  });
+  if (error) throw error;
+}
+
+export async function buscarPerfil(user: User): Promise<Perfil | null> {
+  const { data } = await supabase.from('perfis').select('id, tipo, nome, empresa_nome').eq('id', user.id).maybeSingle();
+  if (data) return data as Perfil;
+  // Fallback: metadados do cadastro (ex.: migração ainda não aplicada)
+  const meta = user.user_metadata ?? {};
+  if (meta.tipo === 'proprietario' || meta.tipo === 'recreador') {
+    return { id: user.id, tipo: meta.tipo, nome: meta.nome ?? user.email ?? '', empresa_nome: meta.empresa_nome ?? null };
+  }
+  return null;
+}
+
+const MENSAGENS: Record<string, string> = {
+  'Invalid login credentials': 'E-mail ou senha incorretos.',
+  'Email not confirmed': 'Confirme seu e-mail antes de entrar (veja sua caixa de entrada).',
+  'User already registered': 'Já existe uma conta com este e-mail. Tente entrar.',
+  'Password should be at least 6 characters.': 'A senha precisa ter pelo menos 6 caracteres.',
+};
+
+export function traduzirErroAuth(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (MENSAGENS[msg]) return MENSAGENS[msg];
+  if (/rate limit/i.test(msg)) return 'Muitas tentativas. Aguarde alguns minutos e tente de novo.';
+  if (/password/i.test(msg)) return 'Senha inválida: use pelo menos 6 caracteres.';
+  return msg || 'Não foi possível concluir. Tente novamente.';
+}

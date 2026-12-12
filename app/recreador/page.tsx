@@ -5,6 +5,8 @@ import { formatDateBR, formatTimeBR, formatCurrencyBR } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, CardContent } from '@/components/ui/Card';
 import { supabase } from '@/lib/supabase';
+import { AuthGuard, useSessao } from '@/components/auth/AuthGuard';
+import { sair } from '@/lib/auth';
 import {
   Calendar, Clock, MapPin, DollarSign, CheckCircle, XCircle,
   AlertCircle, User, Star, Navigation, Bell, Menu, X,
@@ -32,6 +34,15 @@ interface Convite {
 }
 
 export default function RecreadorPage() {
+  return (
+    <AuthGuard tipo="recreador">
+      <AppRecreador />
+    </AuthGuard>
+  );
+}
+
+function AppRecreador() {
+  const { user, perfil } = useSessao();
   const [activeTab, setActiveTab] = useState<'convites' | 'agenda' | 'perfil'>('convites');
   const [convites, setConvites] = useState<Convite[]>([]);
   const [loading, setLoading] = useState(true);
@@ -40,9 +51,19 @@ export default function RecreadorPage() {
     async function carregarDados() {
       setLoading(true);
       try {
+        const { data: prof } = await supabase
+          .from('profissionais')
+          .select('id')
+          .eq('user_id', user.id)
+          .maybeSingle();
+        if (!prof) {
+          setConvites([]);
+          return;
+        }
         const { data, error } = await supabase
           .from('convites_escala')
-          .select('*, evento:eventos(*)');
+          .select('*, evento:eventos(*)')
+          .eq('profissional_id', prof.id);
         if (error) throw error;
         setConvites((data as any) || []);
       } catch (err) {
@@ -52,7 +73,7 @@ export default function RecreadorPage() {
       }
     }
     carregarDados();
-  }, []);
+  }, [user.id]);
 
   const handleResponder = async (conviteId: string, status: 'confirmado' | 'recusado') => {
     try {
@@ -75,7 +96,7 @@ export default function RecreadorPage() {
     <div className="min-h-screen bg-gray-50 pb-20">
       <header className="bg-indigo-600 text-white sticky top-0 z-40 p-4">
         <h1 className="font-bold text-lg">Margenta Recreação</h1>
-        <p className="text-xs text-indigo-100">App do Recreador</p>
+        <p className="text-xs text-indigo-100">Olá, {perfil.nome.split(' ')[0]}!</p>
 
         <div className="flex mt-4 border-t border-indigo-500/30 pt-2">
             <button onClick={() => setActiveTab('convites')} className={`flex-1 py-2 text-xs font-medium ${activeTab === 'convites' ? 'text-white' : 'text-indigo-200'}`}>Convites ({convitesPendentes.length})</button>
@@ -99,6 +120,15 @@ export default function RecreadorPage() {
                </Card>
              ))}
           </div>
+        )}
+        {!loading && activeTab === 'perfil' && (
+          <Card className="p-5 space-y-4">
+            <div>
+              <p className="font-bold text-gray-900">{perfil.nome}</p>
+              <p className="text-sm text-gray-500">{user.email}</p>
+            </div>
+            <Button variant="secondary" className="w-full" onClick={sair}>Sair da conta</Button>
+          </Card>
         )}
       </main>
     </div>

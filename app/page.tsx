@@ -32,7 +32,7 @@ export default function Home() {
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link href="/proprietario"><Button size="lg" className="w-full sm:w-auto px-10">Quero escalar minha equipe <ArrowRight className="w-5 h-5 ml-2" /></Button></Link>
-              <Link href="/recreador"><Button size="lg" variant="outline" className="w-full sm:w-auto px-10 bg-white/10 border-white/30 text-white hover:bg-white/20">Entrar como recreador</Button></Link>
+              <Link href="/login/recreador"><Button size="lg" variant="outline" className="w-full sm:w-auto px-10 bg-white/10 border-white/30 text-white hover:bg-white/20">Entrar como recreador</Button></Link>
             </div>
             <div className="mt-8 flex flex-wrap justify-center gap-4 text-sm text-indigo-200">
               <span className="flex items-center gap-1"><Shield className="w-4 h-4" /> 100% gratuito</span>

@@ -6,10 +6,12 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardHeader, CardContent } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { supabase } from '@/lib/supabase';
+import { AuthGuard, useSessao } from '@/components/auth/AuthGuard';
+import { sair } from '@/lib/auth';
 import {
   Plus, Calendar, Clock, MapPin, DollarSign, UserPlus,
   CheckCircle, XCircle, AlertCircle, Trash2, Edit,
-  Filter, Download, RefreshCw, Loader2, X
+  Filter, Download, RefreshCw, Loader2, X, LogOut
 } from 'lucide-react';
 
 interface Evento {
@@ -42,6 +44,15 @@ interface FormData {
 }
 
 export default function ProprietarioPage() {
+  return (
+    <AuthGuard tipo="proprietario">
+      <PainelProprietario />
+    </AuthGuard>
+  );
+}
+
+function PainelProprietario() {
+  const { user, perfil } = useSessao();
   const [eventos, setEventos] = useState<Evento[]>([]);
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
@@ -66,6 +77,7 @@ export default function ProprietarioPage() {
       const { data, error } = await supabase
         .from('eventos')
         .select('*')
+        .eq('proprietario_id', user.id)
         .order('data_evento', { ascending: true });
 
       if (error || !data) {
@@ -104,10 +116,10 @@ export default function ProprietarioPage() {
 
     try {
       if (editingEvento) {
-        const { error } = await supabase.from('eventos').update(payload).eq('id', editingEvento.id);
+        const { error } = await supabase.from('eventos').update(payload).eq('id', editingEvento.id).eq('proprietario_id', user.id);
         if (!error) carregarEventos();
       } else {
-        const { error } = await supabase.from('eventos').insert([{ ...payload, vagas_confirmadas: 0, status: 'aberto' }]);
+        const { error } = await supabase.from('eventos').insert([{ ...payload, vagas_confirmadas: 0, status: 'aberto', proprietario_id: user.id }]);
         if (!error) carregarEventos();
       }
       setShowModal(false);
@@ -137,7 +149,7 @@ export default function ProprietarioPage() {
 
   const handleDelete = async (id: string) => {
     if (confirm('Excluir evento?')) {
-      await supabase.from('eventos').delete().eq('id', id);
+      await supabase.from('eventos').delete().eq('id', id).eq('proprietario_id', user.id);
       carregarEventos();
     }
   };
@@ -156,11 +168,12 @@ export default function ProprietarioPage() {
             <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center font-bold">M</div>
             <div>
               <h1 className="font-bold text-lg">Margenta Recreação</h1>
-              <p className="text-xs text-indigo-100">Painel do Proprietário</p>
+              <p className="text-xs text-indigo-100">{perfil.empresa_nome || perfil.nome}</p>
             </div>
           </div>
           <div className="flex gap-2">
             <Button variant="ghost" size="sm" onClick={carregarEventos} className="text-white hover:bg-white/10"><RefreshCw className="w-4 h-4" /></Button>
+            <Button variant="ghost" size="sm" onClick={sair} className="text-white hover:bg-white/10" aria-label="Sair" title="Sair"><LogOut className="w-4 h-4" /></Button>
             <Button size="sm" onClick={() => { setEditingEvento(null); setFormData({titulo:'',cliente:'',data_evento:'',hora_inicio:'',hora_fim:'',localizacao:'',valor_cache:'',perfil_exigido:'',vagas_totais:'1',observacoes:''}); setShowModal(true); }} className="bg-white text-indigo-600 hover:bg-indigo-50"><Plus className="w-4 h-4 mr-1" /> Novo</Button>
           </div>
         </div>
