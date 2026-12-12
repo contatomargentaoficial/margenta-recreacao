@@ -8,6 +8,8 @@ import { Input } from '@/components/ui/Input';
 import { supabase } from '@/lib/supabase';
 import { AuthGuard, useSessao } from '@/components/auth/AuthGuard';
 import { sair } from '@/lib/auth';
+import { dispararConvitesParaEvento } from '@/lib/api';
+import { TalentoPicker } from '@/components/TalentoPicker';
 import {
   Plus, Calendar, Clock, MapPin, DollarSign, UserPlus,
   CheckCircle, XCircle, AlertCircle, Trash2, Edit,
@@ -24,6 +26,7 @@ interface Evento {
   localizacao: string;
   valor_cache: number;
   perfil_exigido: string;
+  talentos_exigidos?: string[];
   vagas_totais: number;
   vagas_confirmadas: number;
   status: string;
@@ -58,6 +61,9 @@ function PainelProprietario() {
   const [showModal, setShowModal] = useState(false);
   const [editingEvento, setEditingEvento] = useState<Evento | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [talentos, setTalentos] = useState<string[]>([]);
+  const [erroForm, setErroForm] = useState('');
+  const [aviso, setAviso] = useState('');
   const [formData, setFormData] = useState<FormData>({
     titulo: '',
     cliente: '',
@@ -99,6 +105,11 @@ function PainelProprietario() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setErroForm('');
+    if (talentos.length === 0) {
+      setErroForm('Escolha pelo menos um talento para o evento.');
+      return;
+    }
     setSubmitting(true);
 
     const payload = {
@@ -109,22 +120,41 @@ function PainelProprietario() {
       hora_fim: formData.hora_fim,
       localizacao: formData.localizacao,
       valor_cache: Number(formData.valor_cache),
-      perfil_exigido: formData.perfil_exigido,
+      perfil_exigido: talentos.join(', '),
+      talentos_exigidos: talentos,
       vagas_totais: Number(formData.vagas_totais),
       observacoes: formData.observacoes,
     };
 
     try {
+      let eventoId: string;
       if (editingEvento) {
         const { error } = await supabase.from('eventos').update(payload).eq('id', editingEvento.id).eq('proprietario_id', user.id);
-        if (!error) carregarEventos();
+        if (error) throw error;
+        eventoId = editingEvento.id;
       } else {
-        const { error } = await supabase.from('eventos').insert([{ ...payload, vagas_confirmadas: 0, status: 'aberto', proprietario_id: user.id }]);
-        if (!error) carregarEventos();
+        const { data, error } = await supabase
+          .from('eventos')
+          .insert([{ ...payload, vagas_confirmadas: 0, status: 'aberto', proprietario_id: user.id }])
+          .select('id')
+          .single();
+        if (error) throw error;
+        eventoId = data.id;
       }
+      // Convida quem tem algum dos talentos (na edição, só quem ainda não foi convidado)
+      const novos = await dispararConvitesParaEvento(eventoId, talentos);
+      setAviso(
+        novos > 0
+          ? `${novos} recreador${novos > 1 ? 'es' : ''} convidado${novos > 1 ? 's' : ''} para "${payload.titulo}".`
+          : editingEvento
+            ? `Evento "${payload.titulo}" salvo. Nenhum recreador novo para convidar.`
+            : `Evento "${payload.titulo}" criado, mas ainda não há recreadores com esses talentos na rede.`
+      );
+      carregarEventos();
       setShowModal(false);
     } catch (err) {
       console.error(err);
+      setErroForm('Não foi possível salvar o evento. Tente novamente.');
     } finally {
       setSubmitting(false);
     }
@@ -132,6 +162,8 @@ function PainelProprietario() {
 
   const handleEdit = (evento: Evento) => {
     setEditingEvento(evento);
+    setErroForm('');
+    setTalentos(evento.talentos_exigidos?.length ? evento.talentos_exigidos : evento.perfil_exigido ? [evento.perfil_exigido] : []);
     setFormData({
       titulo: evento.titulo,
       cliente: evento.cliente,
@@ -174,12 +206,18 @@ function PainelProprietario() {
           <div className="flex gap-2">
             <Button variant="ghost" size="sm" onClick={carregarEventos} className="text-white hover:bg-white/10"><RefreshCw className="w-4 h-4" /></Button>
             <Button variant="ghost" size="sm" onClick={sair} className="text-white hover:bg-white/10" aria-label="Sair" title="Sair"><LogOut className="w-4 h-4" /></Button>
-            <Button size="sm" onClick={() => { setEditingEvento(null); setFormData({titulo:'',cliente:'',data_evento:'',hora_inicio:'',hora_fim:'',localizacao:'',valor_cache:'',perfil_exigido:'',vagas_totais:'1',observacoes:''}); setShowModal(true); }} className="bg-white text-indigo-600 hover:bg-indigo-50"><Plus className="w-4 h-4 mr-1" /> Novo</Button>
+            <Button size="sm" onClick={() => { setEditingEvento(null); setFormData({titulo:'',cliente:'',data_evento:'',hora_inicio:'',hora_fim:'',localizacao:'',valor_cache:'',perfil_exigido:'',vagas_totais:'1',observacoes:''}); setTalentos([]); setErroForm(''); setShowModal(true); }} className="bg-white text-indigo-600 hover:bg-indigo-50"><Plus className="w-4 h-4 mr-1" /> Novo</Button>
           </div>
         </div>
       </header>
 
       <main className="container px-4 py-6">
+        {aviso && (
+          <div className="mb-6 flex items-start justify-between gap-3 rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800" role="status">
+            <span className="flex items-center gap-2"><CheckCircle className="w-5 h-5 shrink-0" /> {aviso}</span>
+            <button onClick={() => setAviso('')} aria-label="Fechar aviso"><X className="w-4 h-4" /></button>
+          </div>
+        )}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
           <StatCard title="Abertos" value={eventos.filter(e => e.status === 'aberto').length} icon={Calendar} color="bg-rose-500" />
           <StatCard title="Escalados" value={eventos.filter(e => e.vagas_confirmadas >= e.vagas_totais).length} icon={CheckCircle} color="bg-emerald-500" />
@@ -210,7 +248,11 @@ function PainelProprietario() {
                     <div className="flex items-center gap-2"><DollarSign className="w-4 h-4 text-indigo-500" /> {formatCurrencyBR(e.valor_cache)}</div>
                   </div>
                   <div className="flex justify-between items-center pt-4 border-t border-gray-50">
-                    <span className="text-xs font-semibold text-indigo-600 uppercase tracking-wider">{e.perfil_exigido}</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      {(e.talentos_exigidos?.length ? e.talentos_exigidos : [e.perfil_exigido]).map(t => (
+                        <span key={t} className="px-2 py-0.5 rounded-full bg-indigo-50 text-xs font-semibold text-indigo-700">{t}</span>
+                      ))}
+                    </div>
                     <div className="flex gap-2">
                       <Button variant="ghost" size="sm" onClick={() => handleEdit(e)}><Edit className="w-4 h-4" /></Button>
                       <Button variant="ghost" size="sm" onClick={() => handleDelete(e.id)} className="text-rose-600"><Trash2 className="w-4 h-4" /></Button>
@@ -225,7 +267,7 @@ function PainelProprietario() {
 
       {showModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm">
-          <Card className="w-full max-w-lg shadow-2xl">
+          <Card className="w-full max-w-lg shadow-2xl max-h-[90vh] overflow-y-auto">
             <CardHeader className="flex flex-row items-center justify-between">
               <h2 className="text-xl font-bold text-gray-900">{editingEvento ? 'Editar' : 'Novo'} Evento</h2>
               <button onClick={() => setShowModal(false)}><X className="w-6 h-6" /></button>
@@ -244,14 +286,16 @@ function PainelProprietario() {
               <Input label="Local" value={formData.localizacao} onChange={e => setFormData({...formData, localizacao: e.target.value})} required />
               <div className="grid grid-cols-2 gap-4">
                 <Input label="Vagas" type="number" value={formData.vagas_totais} onChange={e => setFormData({...formData, vagas_totais: e.target.value})} required />
-                <div className="flex flex-col gap-1.5">
-                  <label className="text-sm font-semibold">Perfil</label>
-                  <select className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-white text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500" value={formData.perfil_exigido} onChange={e => setFormData({...formData, perfil_exigido: e.target.value})} required>
-                    <option value="">Selecione...</option>
-                    {['Recreação Geral','Pintura Facial','Escultura em Balões','Mágico'].map(p => <option key={p} value={p}>{p}</option>)}
-                  </select>
-                </div>
+                <div />
               </div>
+              <TalentoPicker
+                label="Talentos que o evento precisa"
+                ajuda="Marque quantos quiser. Convidamos quem tem qualquer um deles. Não achou? Crie um novo."
+                value={talentos}
+                onChange={setTalentos}
+                podeCriar
+              />
+              {erroForm && <p className="text-sm font-medium text-rose-600" role="alert">{erroForm}</p>}
               <Button type="submit" className="w-full py-4 mt-4" isLoading={submitting}>{editingEvento ? 'Salvar' : 'Criar e Disparar'}</Button>
             </form>
           </Card>

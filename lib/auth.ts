@@ -10,8 +10,6 @@ export interface Perfil {
   empresa_nome: string | null;
 }
 
-export const ESPECIALIDADES = ['Recreação Geral', 'Pintura Facial', 'Escultura em Balões', 'Mágico'];
-
 export const rotaDoTipo = (tipo: TipoUsuario) => (tipo === 'proprietario' ? '/proprietario' : '/recreador');
 export const rotaLogin = (tipo: TipoUsuario) => (tipo === 'proprietario' ? '/login/empresa' : '/login/recreador');
 

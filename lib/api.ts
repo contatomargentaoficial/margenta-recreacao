@@ -10,6 +10,7 @@ export interface EventoDB {
   localizacao: string;
   valor_cache: number;
   perfil_exigido: string;
+  talentos_exigidos?: string[];
   vagas_totais: number;
   vagas_confirmadas: number;
   status: string;
@@ -60,7 +61,7 @@ export async function criarEvento(evento: Omit<EventoDB, 'id' | 'vagas_confirmad
 
   // Disparar convites automaticamente para profissionais compatíveis
   if (data) {
-    await dispararConvitesParaEvento(data.id, data.perfil_exigido);
+    await dispararConvitesParaEvento(data.id, data.talentos_exigidos ?? [data.perfil_exigido]);
   }
 
   return data;
@@ -86,27 +87,37 @@ export async function fetchProfissionais(): Promise<ProfissionalDB[]> {
 }
 
 // Convites e Matchmaking
-export async function dispararConvitesParaEvento(eventoId: string, perfilExigido: string): Promise<void> {
+/**
+ * Convida todos os recreadores ativos que têm pelo menos um dos talentos pedidos.
+ * As regras do banco (RLS) só deixam a empresa ver os recreadores abertos na rede
+ * e os privados dela, então os privados de outras empresas nunca são convidados.
+ * Quem já foi convidado para o evento não recebe outro convite.
+ * Devolve quantos convites novos foram criados.
+ */
+export async function dispararConvitesParaEvento(eventoId: string, talentos: string[]): Promise<number> {
+  if (talentos.length === 0) return 0;
   const { data: profissionais, error: profError } = await supabase
     .from('profissionais')
     .select('id')
-    .contains('especialidades', [perfilExigido])
+    .overlaps('especialidades', talentos)
     .eq('status', 'ativo');
 
   if (profError) throw profError;
-  if (!profissionais || profissionais.length === 0) return;
+  if (!profissionais || profissionais.length === 0) return 0;
 
   const convites = profissionais.map(p => ({
     evento_id: eventoId,
     profissional_id: p.id,
-    status: 'pendente'
+    status: 'pendente',
   }));
 
-  const { error: conviteError } = await supabase
+  const { data, error: conviteError } = await supabase
     .from('convites_escala')
-    .insert(convites);
+    .upsert(convites, { onConflict: 'evento_id,profissional_id', ignoreDuplicates: true })
+    .select('id');
 
   if (conviteError) throw conviteError;
+  return data?.length ?? 0;
 }
 
 export async function fetchConvitesPorProfissional(profissionalId: string): Promise<ConviteDB[]> {

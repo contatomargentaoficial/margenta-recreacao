@@ -7,6 +7,7 @@ import { Card, CardHeader, CardContent } from '@/components/ui/Card';
 import { supabase } from '@/lib/supabase';
 import { AuthGuard, useSessao } from '@/components/auth/AuthGuard';
 import { sair } from '@/lib/auth';
+import { TalentoPicker } from '@/components/TalentoPicker';
 import {
   Calendar, Clock, MapPin, DollarSign, CheckCircle, XCircle,
   AlertCircle, User, Star, Navigation, Bell, Menu, X,
@@ -23,6 +24,7 @@ interface Evento {
   localizacao: string;
   valor_cache: number;
   perfil_exigido: string;
+  talentos_exigidos?: string[];
   observacoes: string;
 }
 
@@ -46,6 +48,9 @@ function AppRecreador() {
   const [activeTab, setActiveTab] = useState<'convites' | 'agenda' | 'perfil'>('convites');
   const [convites, setConvites] = useState<Convite[]>([]);
   const [loading, setLoading] = useState(true);
+  const [meusTalentos, setMeusTalentos] = useState<string[]>([]);
+  const [salvandoTalentos, setSalvandoTalentos] = useState(false);
+  const [msgPerfil, setMsgPerfil] = useState('');
 
   useEffect(() => {
     async function carregarDados() {
@@ -53,13 +58,14 @@ function AppRecreador() {
       try {
         const { data: prof } = await supabase
           .from('profissionais')
-          .select('id')
+          .select('id, especialidades')
           .eq('user_id', user.id)
           .maybeSingle();
         if (!prof) {
           setConvites([]);
           return;
         }
+        setMeusTalentos(prof.especialidades ?? []);
         const { data, error } = await supabase
           .from('convites_escala')
           .select('*, evento:eventos(*)')
@@ -88,6 +94,18 @@ function AppRecreador() {
     }
   };
 
+  const salvarTalentos = async () => {
+    setMsgPerfil('');
+    if (meusTalentos.length === 0) {
+      setMsgPerfil('Escolha pelo menos um talento.');
+      return;
+    }
+    setSalvandoTalentos(true);
+    const { error } = await supabase.from('profissionais').update({ especialidades: meusTalentos }).eq('user_id', user.id);
+    setSalvandoTalentos(false);
+    setMsgPerfil(error ? 'Não foi possível salvar. Tente de novo.' : 'Talentos salvos! Você vai receber convites de eventos que pedem qualquer um deles.');
+  };
+
   const convitesPendentes = convites.filter(c => c.status === 'pendente');
   const convitesConfirmados = convites.filter(c => c.status === 'confirmado');
   const convitesRecusados = convites.filter(c => c.status === 'recusado');
@@ -112,13 +130,32 @@ function AppRecreador() {
              {convitesPendentes.map(c => (
                <Card key={c.id} className="p-4 border-yellow-200">
                   <h3 className="font-bold">{c.evento.titulo}</h3>
-                  <p className="text-sm text-gray-500 mb-2">{formatDateBR(c.evento.data_evento)}</p>
+                  <p className="text-sm text-gray-500">{formatDateBR(c.evento.data_evento)} · {formatTimeBR(c.evento.hora_inicio)} às {formatTimeBR(c.evento.hora_fim)}</p>
+                  <p className="text-sm text-gray-500">{c.evento.localizacao} · <strong className="text-gray-900">{formatCurrencyBR(c.evento.valor_cache)}</strong></p>
+                  <div className="flex flex-wrap gap-1.5 my-2">
+                    {(c.evento.talentos_exigidos?.length ? c.evento.talentos_exigidos : [c.evento.perfil_exigido]).map(t => (
+                      <span key={t} className={`px-2 py-0.5 rounded-full text-xs font-semibold ${meusTalentos.includes(t) ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600'}`}>{t}</span>
+                    ))}
+                  </div>
                   <div className="flex gap-2">
                     <Button variant="danger" size="sm" onClick={() => handleResponder(c.id, 'recusado')}>Recusar</Button>
                     <Button variant="success" size="sm" onClick={() => handleResponder(c.id, 'confirmado')}>Aceitar</Button>
                   </div>
                </Card>
              ))}
+             {convitesPendentes.length === 0 && <p className="text-center text-sm text-gray-500 py-10">Nenhum convite pendente.</p>}
+          </div>
+        )}
+        {!loading && activeTab === 'agenda' && (
+          <div className="space-y-3">
+            {convitesConfirmados.map(c => (
+              <Card key={c.id} className="p-4">
+                <h3 className="font-bold">{c.evento.titulo}</h3>
+                <p className="text-sm text-gray-500">{formatDateBR(c.evento.data_evento)} · {formatTimeBR(c.evento.hora_inicio)} às {formatTimeBR(c.evento.hora_fim)}</p>
+                <p className="text-sm text-gray-500">{c.evento.localizacao}</p>
+              </Card>
+            ))}
+            {convitesConfirmados.length === 0 && <p className="text-center text-sm text-gray-500 py-10">Nenhum evento confirmado ainda.</p>}
           </div>
         )}
         {!loading && activeTab === 'perfil' && (
@@ -127,6 +164,9 @@ function AppRecreador() {
               <p className="font-bold text-gray-900">{perfil.nome}</p>
               <p className="text-sm text-gray-500">{user.email}</p>
             </div>
+            <TalentoPicker label="Meus talentos" ajuda="Toque para marcar ou desmarcar." value={meusTalentos} onChange={setMeusTalentos} />
+            {msgPerfil && <p className="text-sm text-indigo-700" role="status">{msgPerfil}</p>}
+            <Button className="w-full" onClick={salvarTalentos} isLoading={salvandoTalentos}>Salvar talentos</Button>
             <Button variant="secondary" className="w-full" onClick={sair}>Sair da conta</Button>
           </Card>
         )}

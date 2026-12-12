@@ -3,16 +3,17 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Briefcase, Smile, Lock, Globe, CheckCircle, MailCheck, ArrowRight } from 'lucide-react';
+import { Briefcase, Smile, Lock, Globe, MailCheck, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { supabase } from '@/lib/supabase';
 import {
-  ESPECIALIDADES, buscarPerfil, cadastrar, entrar, recuperarSenha, rotaDoTipo, rotaLogin, sair, traduzirErroAuth,
+  buscarPerfil, cadastrar, entrar, recuperarSenha, rotaDoTipo, rotaLogin, sair, traduzirErroAuth,
   type TipoUsuario,
 } from '@/lib/auth';
 import { cn } from '@/lib/utils';
+import { TalentoPicker } from '@/components/TalentoPicker';
 
 type Modo = 'entrar' | 'cadastrar' | 'novaSenha';
 
@@ -79,16 +80,13 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
     return () => sub.subscription.unsubscribe();
   }, [router, tipo]);
 
-  const alternarEspecialidade = (e: string) =>
-    setEspecialidades((atual) => (atual.includes(e) ? atual.filter((x) => x !== e) : [...atual, e]));
-
   async function handleSubmit(ev: React.FormEvent) {
     ev.preventDefault();
     setErro('');
     setAviso('');
 
     if (modo === 'cadastrar' && tipo === 'recreador' && especialidades.length === 0) {
-      setErro('Escolha pelo menos uma especialidade.');
+      setErro('Escolha pelo menos um talento.');
       return;
     }
 
@@ -219,29 +217,12 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
 
             {modo === 'cadastrar' && tipo === 'recreador' && (
               <>
-                <fieldset>
-                  <legend className="block text-sm font-semibold text-gray-700 mb-2">Especialidades</legend>
-                  <div className="flex flex-wrap gap-2">
-                    {ESPECIALIDADES.map((e) => {
-                      const ativo = especialidades.includes(e);
-                      return (
-                        <button
-                          key={e}
-                          type="button"
-                          aria-pressed={ativo}
-                          onClick={() => alternarEspecialidade(e)}
-                          className={cn(
-                            'px-3 py-1.5 rounded-full text-sm font-medium border transition-colors',
-                            ativo ? 'bg-indigo-600 border-indigo-600 text-white' : 'border-gray-200 text-gray-700 hover:border-indigo-300'
-                          )}
-                        >
-                          {ativo && <CheckCircle className="w-3.5 h-3.5 inline mr-1 -mt-0.5" />}
-                          {e}
-                        </button>
-                      );
-                    })}
-                  </div>
-                </fieldset>
+                <TalentoPicker
+                  label="Seus talentos"
+                  ajuda="Toque em todos que você faz. Você recebe convites de eventos que pedem qualquer um deles."
+                  value={especialidades}
+                  onChange={setEspecialidades}
+                />
 
                 <fieldset>
                   <legend className="block text-sm font-semibold text-gray-700 mb-2">Quem pode ver seu perfil?</legend>
