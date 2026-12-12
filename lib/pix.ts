@@ -9,7 +9,7 @@ export const PIX_CHAVE = process.env.NEXT_PUBLIC_PIX_CHAVE || 'recmargenta@marge
 export const PIX_NOME = process.env.NEXT_PUBLIC_PIX_NOME || 'Leandro Routh';
 export const PIX_CIDADE = process.env.NEXT_PUBLIC_PIX_CIDADE || 'Jundiai';
 
-const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase();
+const semAcento = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
 
 function campo(id: string, valor: string) {
   return id + String(valor.length).padStart(2, '0') + valor;
