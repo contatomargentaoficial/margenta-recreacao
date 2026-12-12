@@ -317,21 +317,21 @@ function TabButton({ active, onClick, icon: Icon, label, badge }: TabButtonProps
       onClick={onClick}
       className={`flex-1 py-2.5 flex flex-col items-center gap-1 transition-colors relative ${
         active
-          ? 'text-indigo-600'
-          : 'text-indigo-200'
+          ? 'text-white font-bold'
+          : 'text-indigo-200 hover:text-white'
       }`}
     >
       <div className="relative">
         <Icon className="w-5 h-5" />
         {badge && badge > 0 && (
-          <span className="absolute -top-1.5 -right-2 bg-red-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center">
+          <span className="absolute -top-1.5 -right-2 bg-red-500 text-white text-[10px] w-4 h-4 rounded-full flex items-center justify-center font-bold">
             {badge > 9 ? '9+' : badge}
           </span>
         )}
       </div>
-      <span className="text-xs font-medium">{label}</span>
+      <span className="text-xs">{label}</span>
       {active && (
-        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-8 h-0.5 bg-indigo-600 rounded-full" />
+        <div className="absolute bottom-0 left-1/2 -translate-x-1/2 w-8 h-1 bg-white rounded-full" />
       )}
     </button>
   );
