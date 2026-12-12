@@ -44,7 +44,7 @@ export interface ConviteDB {
 export async function fetchEventos(): Promise<EventoDB[]> {
   const { data, error } = await supabase
     .from('eventos')
-    .select('*')
+    .select('*', { count: 'exact' }) // Forçar sem cache
     .order('data_evento', { ascending: true });
   if (error) throw error;
   return data || [];
