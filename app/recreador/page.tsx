@@ -18,6 +18,7 @@ import { toast } from 'sonner';
 import { SkeletonCartoes } from '@/components/ui/Skeleton';
 import { ativarAvisos, estadoAvisos, type EstadoAvisos } from '@/lib/push';
 import { BellRing } from 'lucide-react';
+import { MeusDados } from '@/components/MeusDados';
 import { EmpresasOndeTrabalhei } from '@/components/EmpresasOndeTrabalhei';
 import {
   Calendar, Clock, MapPin, Wallet, Building2, Info, Phone, AlertTriangle, RefreshCw,
@@ -413,6 +414,7 @@ function Perfil({ cadastro, nome, email, userId, aoSalvar }: { cadastro: Cadastr
       {msg && <p className="text-sm text-indigo-700" role="status">{msg}</p>}
       <Button className="w-full" onClick={salvar} isLoading={salvando}>Salvar</Button>
       <Button variant="secondary" className="w-full" onClick={sair}>Sair da conta</Button>
+      <MeusDados tipo="recreador" />
     </Card>
   );
 }

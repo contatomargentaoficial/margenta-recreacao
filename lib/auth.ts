@@ -23,6 +23,7 @@ interface CadastroBase {
 export interface CadastroProprietario extends CadastroBase {
   tipo: 'proprietario';
   empresa_nome: string;
+  aceite_versao: string;
 }
 
 export interface CadastroRecreador extends CadastroBase {
@@ -32,6 +33,7 @@ export interface CadastroRecreador extends CadastroBase {
   especialidades: string[];
   disponivel_rede: boolean;
   empresa_id?: string; // empresa que convidou (link de convite)
+  aceite_versao: string;
 }
 
 export type DadosCadastro = CadastroProprietario | CadastroRecreador;

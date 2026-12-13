@@ -15,6 +15,7 @@ import {
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { TalentoPicker } from '@/components/TalentoPicker';
+import { VERSAO_TERMOS } from '@/lib/lgpd';
 
 type Modo = 'entrar' | 'cadastrar' | 'novaSenha';
 
@@ -59,6 +60,7 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
   const [disponivelRede, setDisponivelRede] = useState(false);
 
   const [enviando, setEnviando] = useState(false);
+  const [aceito, setAceito] = useState(false);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
 
@@ -119,6 +121,11 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
       return;
     }
 
+    if (modo === 'cadastrar' && !aceito) {
+      setErro('Para criar a conta, marque que leu e aceita os Termos de Uso e a Política de Privacidade.');
+      return;
+    }
+
     setEnviando(true);
     try {
       if (modo === 'novaSenha') {
@@ -148,10 +155,10 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
 
       const resultado = await cadastrar(
         tipo === 'proprietario'
-          ? { tipo, email, senha, nome, empresa_nome: empresaNome }
+          ? { tipo, email, senha, nome, empresa_nome: empresaNome, aceite_versao: VERSAO_TERMOS }
           : {
               tipo, email, senha, nome, telefone, pix_chave: pix, especialidades,
-              disponivel_rede: disponivelRede, empresa_id: empresaConvite,
+              disponivel_rede: disponivelRede, empresa_id: empresaConvite, aceite_versao: VERSAO_TERMOS,
             }
       );
       if (resultado.precisaConfirmarEmail) {
@@ -302,9 +309,13 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
             )}
 
             {modo === 'cadastrar' && (
-              <p className="text-xs text-gray-500">
-                Ao criar a conta, você concorda com os <Link href="/privacidade" className="underline" target="_blank">termos de uso e privacidade</Link>.
-              </p>
+              <label className="flex items-start gap-2 text-xs text-gray-600">
+                <input type="checkbox" className="mt-0.5" checked={aceito} onChange={e => setAceito(e.target.checked)} data-testid="aceite-termos" />
+                <span>
+                  Li e aceito os <Link href="/termos" className="underline" target="_blank">Termos de Uso</Link> e a{' '}
+                  <Link href="/privacidade" className="underline" target="_blank">Política de Privacidade</Link>.
+                </span>
+              </label>
             )}
             <Button type="submit" className="w-full py-3.5" isLoading={enviando}>
               {modo === 'novaSenha' ? 'Salvar nova senha' : modo === 'entrar' ? 'Entrar' : 'Criar conta grátis'}

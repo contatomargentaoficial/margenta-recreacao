@@ -101,7 +101,7 @@ export default function Home() {
       <footer className="bg-gray-900 text-gray-400 py-10">
         <div className="container px-4 flex flex-col md:flex-row items-center justify-between gap-4">
           <p className="font-bold text-white">Margenta Recreação</p>
-          <p className="text-sm">Escalação de recreadores • <Link href="/privacidade" className="underline hover:text-white">Termos e privacidade</Link></p>
+          <p className="text-sm">Escalação de recreadores • <Link href="/termos" className="underline hover:text-white">Termos de uso</Link> • <Link href="/privacidade" className="underline hover:text-white">Privacidade</Link></p>
           <div className="flex gap-4 text-sm">
             <Link href="/login/empresa" className="hover:text-white">Proprietário</Link>
             <Link href="/recreador" className="hover:text-white">Recreador</Link>
