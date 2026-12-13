@@ -29,8 +29,11 @@ export function useAssinatura(userId: string) {
       .select('status, valor, eventos_criados, proximo_vencimento, pagamento_informado_em')
       .eq('empresa_id', userId)
       .maybeSingle()
-      .then(({ data }) => {
-        // Sem linha = migração ainda não aplicada ou conta nova: trata como teste.
+      .then(({ data, error }) => {
+        // Erro de leitura NÃO pode virar "teste grátis" (mostrava plano errado para quem paga):
+        // sem resposta, não mostra banner nem trava criação; o banco continua aplicando o limite.
+        if (error) { console.error('assinatura', error); return; }
+        // Sem linha = conta nova: trata como teste.
         if (ativo) setAssinatura((data as Assinatura) ?? { status: 'teste', valor: 150, eventos_criados: 0, proximo_vencimento: null, pagamento_informado_em: null });
       });
     return () => { ativo = false; };
@@ -143,7 +146,7 @@ export function ModalPagamentoPix({ empresaId, valor, onClose, onInformado }: {
             <h2 id="titulo-pix" className="text-lg font-bold text-gray-900">Pagar o plano Margenta</h2>
             <p className="text-sm text-gray-600">{real(valor)} por mês, eventos ilimitados. Pague por PIX.</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fechar"><X className="w-5 h-5 text-gray-500" /></button>
+          <button type="button" onClick={onClose} aria-label="Fechar" className="rounded-lg p-1 hover:bg-indigo-50"><X className="w-5 h-5 text-indigo-600" /></button>
         </div>
 
         {!codigo ? (

@@ -1,0 +1,89 @@
+name: Testes E2E (Playwright)
+
+# Roda a cada push e em todo pull request. Usa um Supabase LOCAL e descartável
+# (Docker dentro do runner): nenhum dado de teste toca o banco de produção.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            e2e/package-lock.json
+
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.1  # v3 trocou o config.toml por config.jsonc
+
+      - name: Subir Supabase local de teste
+        run: |
+          set -o pipefail
+          supabase start --workdir e2e 2>&1 | tee /tmp/start.log || {
+            echo "::error title=supabase start falhou::$(tail -c 1500 /tmp/start.log | tr '\n' ' ')"; exit 1; }
+          supabase status --workdir e2e -o env > /tmp/sb.env
+          # Exporta URL e chaves locais (não são segredos: só existem neste runner)
+          set -a; . /tmp/sb.env; set +a
+          {
+            echo "SUPABASE_URL=$API_URL"
+            echo "SUPABASE_ANON_KEY=${ANON_KEY:-$PUBLISHABLE_KEY}"
+            echo "SUPABASE_SERVICE_ROLE_KEY=${SERVICE_ROLE_KEY:-$SECRET_KEY}"
+          } >> "$GITHUB_ENV"
+
+      - name: Montar o banco (schema + migrações)
+        run: |
+          set -o pipefail
+          bash e2e/scripts/preparar-banco.sh 2>&1 | tee /tmp/banco.log || {
+            echo "::error title=Montar banco falhou::$(tail -c 1500 /tmp/banco.log | tr '\n' ' ')"; exit 1; }
+
+      - name: Instalar dependências do site
+        run: npm ci
+
+      - name: Build do site apontando para o banco de teste
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee /tmp/build.log || {
+            echo "::error title=Build falhou::$(tail -c 2000 /tmp/build.log | tr '\n' ' ')"; exit 1; }
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ env.SUPABASE_URL }}
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ env.SUPABASE_ANON_KEY }}
+          NEXT_PUBLIC_PIX_CHAVE: pix-teste@example.com
+          NEXT_PUBLIC_PIX_NOME: Margenta Teste
+          NEXT_PUBLIC_PIX_CIDADE: Jundiai
+
+      - name: Instalar Playwright
+        working-directory: e2e
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+
+      - name: Rodar testes E2E
+        working-directory: e2e
+        run: npx playwright test
+
+      - name: Relatório dos testes
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: relatorio-playwright
+          path: |
+            e2e/playwright-report/
+            e2e/test-results/
+          retention-days: 14

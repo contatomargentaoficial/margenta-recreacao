@@ -39,6 +39,7 @@ interface Convite {
   contato_local: string | null;
   evento_status: string;
   vagas_restantes: number;
+  talento: string | null;
 }
 
 interface Cadastro {
@@ -253,6 +254,11 @@ function CartaoConvite({ c, meusTalentos, aoMudar }: { c: Convite; meusTalentos:
         {c.talentos.map(t => (
           <span key={t} className={`px-2 py-0.5 rounded-full text-xs font-semibold ${meusTalentos.includes(t) ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600'}`}>{t}</span>
         ))}
+        {c.talento && (
+          <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
+            {c.status === 'confirmado' ? `Sua vaga: ${c.talento}` : `Vaga de ${c.talento}`}
+          </span>
+        )}
         {c.status !== 'confirmado' && (
           <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-600">
             {c.vagas_restantes > 0 ? `${c.vagas_restantes} vaga${c.vagas_restantes > 1 ? 's' : ''} restante${c.vagas_restantes > 1 ? 's' : ''}` : 'Vagas preenchidas'}

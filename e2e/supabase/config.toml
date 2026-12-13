@@ -1,0 +1,48 @@
+# Supabase LOCAL e descartável, só para os testes E2E.
+# Sobe em Docker (no GitHub Actions ou na sua máquina) e é apagado no fim.
+# Nunca aponta para o projeto de produção.
+project_id = "margenta-e2e"
+
+[api]
+enabled = true
+port = 54321
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54322
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[studio]
+enabled = false
+
+[inbucket]
+enabled = false
+
+[storage]
+enabled = false
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false
+
+[realtime]
+enabled = false
+
+[auth]
+enabled = true
+site_url = "http://localhost:3000"
+additional_redirect_urls = ["http://localhost:3000"]
+enable_signup = true
+jwt_expiry = 3600
+
+[auth.email]
+enable_signup = true
+# Igual a uma conta já confirmada: o cadastro entra direto no painel.
+enable_confirmations = false
