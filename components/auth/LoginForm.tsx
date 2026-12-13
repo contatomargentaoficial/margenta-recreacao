@@ -16,6 +16,8 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { TalentoPicker } from '@/components/TalentoPicker';
 import { VERSAO_TERMOS } from '@/lib/lgpd';
+import { DadosEmpresaCampos } from '@/components/DadosEmpresaCampos';
+import { DADOS_EMPRESA_VAZIO, erroDadosEmpresa, type DadosEmpresa } from '@/lib/documentos';
 
 type Modo = 'entrar' | 'cadastrar' | 'novaSenha';
 
@@ -53,6 +55,7 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
   const [senha, setSenha] = useState('');
   const [nome, setNome] = useState('');
   const [empresaNome, setEmpresaNome] = useState('');
+  const [dadosEmpresa, setDadosEmpresa] = useState<DadosEmpresa>(DADOS_EMPRESA_VAZIO);
   const [telefone, setTelefone] = useState('');
   const [pix, setPix] = useState('');
   const [especialidades, setEspecialidades] = useState<string[]>([]);
@@ -121,6 +124,11 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
       return;
     }
 
+    if (modo === 'cadastrar' && tipo === 'proprietario') {
+      const msg = erroDadosEmpresa(dadosEmpresa);
+      if (msg) { setErro(msg); return; }
+    }
+
     if (modo === 'cadastrar' && !aceito) {
       setErro('Para criar a conta, marque que leu e aceita os Termos de Uso e a Política de Privacidade.');
       return;
@@ -155,7 +163,7 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
 
       const resultado = await cadastrar(
         tipo === 'proprietario'
-          ? { tipo, email, senha, nome, empresa_nome: empresaNome, aceite_versao: VERSAO_TERMOS }
+          ? { tipo, email, senha, nome, empresa_nome: empresaNome, aceite_versao: VERSAO_TERMOS, ...dadosEmpresa, uf: dadosEmpresa.uf.toUpperCase() }
           : {
               tipo, email, senha, nome, telefone, pix_chave: pix, especialidades,
               disponivel_rede: disponivelRede, empresa_id: empresaConvite, aceite_versao: VERSAO_TERMOS,
@@ -242,6 +250,10 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
                   </>
                 )}
               </>
+            )}
+
+            {modo === 'cadastrar' && tipo === 'proprietario' && (
+              <DadosEmpresaCampos valor={dadosEmpresa} onChange={setDadosEmpresa} />
             )}
 
             {modo !== 'novaSenha' && (

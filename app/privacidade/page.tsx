@@ -41,7 +41,7 @@ export default function Privacidade() {
         <section className="space-y-2">
           <h2 className="text-xl font-bold text-gray-900">Quais dados guardamos</h2>
           <ul className="list-disc pl-5 space-y-1">
-            <li>Empresa: nome, nome da empresa, e-mail, eventos criados e situação da assinatura.</li>
+            <li>Empresa: nome, nome da empresa, e-mail, CPF ou CNPJ, endereço (CEP, rua, número, complemento, bairro, cidade e estado), eventos criados e situação da assinatura.</li>
             <li>Recreador: nome, e-mail, WhatsApp, chave PIX (opcional), apresentação, talentos, foto e respostas aos convites.</li>
             <li>Documentos do recreador (RG ou CNH, frente e verso, e CPF), enviados por ele para a conferência do selo Verificado.</li>
             <li>Avisos no celular: o código do aparelho, se você ligar os avisos.</li>
@@ -57,6 +57,7 @@ export default function Privacidade() {
             <li>O WhatsApp do recreador só aparece para a empresa depois que ele aceita um evento dela (ou se ele faz parte da equipe dela).</li>
             <li>A chave PIX do recreador só aparece para a empresa do evento que ele confirmou, para ela pagar o cachê. O e-mail não aparece para nenhuma empresa.</li>
             <li>O recreador convidado vê os detalhes do evento, mas não o nome do cliente. O contato do dia só aparece para quem confirmou.</li>
+            <li>O CPF ou CNPJ e o endereço da empresa ficam guardados com acesso restrito: só a própria empresa e a equipe da Margenta veem. Recreadores e outras empresas não veem esses dados.</li>
             <li>Todo recreador começa privado: só aparece para as empresas da rede se escolher. Quem entra pelo link de uma empresa fica visível para ela.</li>
           </ul>
         </section>
@@ -74,6 +75,7 @@ export default function Privacidade() {
         <section className="space-y-2">
           <h2 className="text-xl font-bold text-gray-900">Para que usamos os dados</h2>
           <p>Só para fazer o sistema funcionar: enviar convites, mostrar a escala, cobrar a assinatura e dar suporte. Não vendemos dados.</p>
+          <p>O CPF ou CNPJ e o endereço da empresa servem para identificar quem contrata o serviço, emitir cobrança e nota, evitar cadastros duplicados ou falsos e, no futuro, ajudar a empresa a ser encontrada por cidade ou bairro (mostraremos só cidade e bairro, nunca o número do documento).</p>
           <p>Base legal: execução do serviço que você pediu ao criar a conta (convites, escala, assinatura) e, para foto e selo Verificado, o seu consentimento, que você pode retirar a qualquer momento.</p>
           <p>Os dados ficam guardados no Supabase (servidores no Brasil, em São Paulo), e o site roda na Vercel. Eles tratam os dados só para nos prestar o serviço.</p>
           <p>Guardamos seus dados enquanto a conta existir. Ao excluir a conta, apagamos seus dados e arquivos; podemos guardar só o que a lei exigir (por exemplo, registros de cobrança).</p>

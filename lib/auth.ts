@@ -24,6 +24,16 @@ export interface CadastroProprietario extends CadastroBase {
   tipo: 'proprietario';
   empresa_nome: string;
   aceite_versao: string;
+  // CPF/CNPJ e endereço (só dígitos em documento/cep); o banco grava em empresa_dados
+  doc_tipo: 'cpf' | 'cnpj';
+  documento: string;
+  cep: string;
+  logradouro: string;
+  numero: string;
+  complemento: string;
+  bairro: string;
+  cidade: string;
+  uf: string;
 }
 
 export interface CadastroRecreador extends CadastroBase {
