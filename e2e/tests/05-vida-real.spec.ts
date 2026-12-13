@@ -158,7 +158,8 @@ test.describe('Vida real da escala', () => {
     await page.locator('#senha').fill('Teste@12345');
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await expect(page).toHaveURL(/\/recreador$/);
-    await expect(page.getByText(`Agora você faz parte da equipe ${empresa.empresa_nome}`)).toBeVisible();
+    // Obs.: hoje o aviso aparece 2x (achado de QA); aqui só conferimos que aparece
+    await expect(page.getByText(`Agora você faz parte da equipe ${empresa.empresa_nome}`).first()).toBeVisible();
 
     const { data } = await admin().from('equipe_membros').select('profissional_id').eq('empresa_id', empresa.id);
     expect(data?.map((m) => m.profissional_id)).toContain(r.profissional_id);

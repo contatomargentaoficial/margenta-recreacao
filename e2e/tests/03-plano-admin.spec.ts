@@ -43,7 +43,10 @@ test.describe('Teste grátis (1 evento)', () => {
     const segundo = await c.from('eventos').insert(novoEvento(talento));
     expect(segundo.error?.message).toContain('PLANO_LIMITE_TESTE');
 
-    await c.from('eventos').delete().eq('id', primeiro.data!.id);
+    // A empresa não pode apagar evento (só cancelar); mesmo apagado pelo suporte, o teste não reseta
+    const apagar = await c.from('eventos').delete().eq('id', primeiro.data!.id).select();
+    expect(apagar.error !== null || (apagar.data ?? []).length === 0).toBe(true);
+    await admin().from('eventos').delete().eq('id', primeiro.data!.id);
     const depoisDeApagar = await c.from('eventos').insert(novoEvento(talento));
     expect(depoisDeApagar.error?.message).toContain('PLANO_LIMITE_TESTE');
   });

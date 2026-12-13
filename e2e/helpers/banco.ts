@@ -46,9 +46,10 @@ export async function comoUsuario(email: string, senha = SENHA): Promise<Supabas
 export const unico = (prefixo: string) => `${prefixo}-${randomUUID().slice(0, 8)}`;
 export const emailUnico = (prefixo: string) => `${unico(prefixo)}@example.com`;
 
-/** Data (AAAA-MM-DD) daqui a N dias. */
+/** Data (AAAA-MM-DD) daqui a N dias, no fuso de Brasília (o mesmo do banco: hoje_br()). */
 export function daquiADias(n: number): string {
-  const d = new Date();
+  const hojeBR = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+  const d = new Date(`${hojeBR}T12:00:00Z`);
   d.setUTCDate(d.getUTCDate() + n);
   return d.toISOString().slice(0, 10);
 }
