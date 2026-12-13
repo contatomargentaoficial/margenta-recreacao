@@ -146,7 +146,7 @@ export function ModalPagamentoPix({ empresaId, valor, onClose, onInformado }: {
             <h2 id="titulo-pix" className="text-lg font-bold text-gray-900">Pagar o plano Margenta</h2>
             <p className="text-sm text-gray-600">{real(valor)} por mês, eventos ilimitados. Pague por PIX.</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fechar"><X className="w-5 h-5 text-gray-500" /></button>
+          <button type="button" onClick={onClose} aria-label="Fechar" className="rounded-lg p-1 hover:bg-indigo-50"><X className="w-5 h-5 text-indigo-600" /></button>
         </div>
 
         {!codigo ? (

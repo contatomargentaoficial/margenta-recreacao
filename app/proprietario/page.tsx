@@ -364,7 +364,7 @@ function PainelProprietario() {
           <Card className="w-full max-w-lg shadow-2xl max-h-[90vh] overflow-y-auto">
             <CardHeader className="flex flex-row items-center justify-between">
               <h2 className="text-xl font-bold text-gray-900">{editingEvento ? 'Editar' : 'Novo'} Evento</h2>
-              <button onClick={() => setShowModal(false)} aria-label="Fechar"><X className="w-6 h-6" /></button>
+              <button onClick={() => setShowModal(false)} aria-label="Fechar" className="rounded-lg p-1 text-indigo-600 hover:bg-indigo-50"><X className="w-6 h-6" /></button>
             </CardHeader>
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               <Input id="titulo" label="Título (o recreador vê)" placeholder="Ex.: Aniversário 5 anos, tema dinossauro" value={formData.titulo} onChange={set('titulo')} required />
@@ -550,7 +550,7 @@ function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void 
             <h2 className="text-xl font-bold text-gray-900">Quem vai</h2>
             <p className="text-sm text-gray-500">{evento.titulo} · {confirmados.length}/{evento.vagas_totais} confirmados</p>
           </div>
-          <button onClick={onClose} aria-label="Fechar"><X className="w-6 h-6" /></button>
+          <button onClick={onClose} aria-label="Fechar" className="rounded-lg p-1 text-indigo-600 hover:bg-indigo-50"><X className="w-6 h-6" /></button>
         </CardHeader>
         <div className="p-6 space-y-3">
           {erro && <p className="text-sm text-rose-600" role="alert">{erro}</p>}
@@ -617,7 +617,7 @@ function ModalEquipe({ empresaId, empresa, onClose }: { empresaId: string; empre
       <Card className="w-full max-w-md shadow-2xl">
         <CardHeader className="flex flex-row items-center justify-between">
           <h2 className="text-xl font-bold text-gray-900">Convidar minha equipe</h2>
-          <button onClick={onClose} aria-label="Fechar"><X className="w-6 h-6" /></button>
+          <button onClick={onClose} aria-label="Fechar" className="rounded-lg p-1 text-indigo-600 hover:bg-indigo-50"><X className="w-6 h-6" /></button>
         </CardHeader>
         <div className="p-6 space-y-4">
           <p className="text-sm text-gray-600">Mande este link para seus recreadores. Quem se cadastrar por ele fica na sua equipe: só a sua empresa vê, a não ser que a pessoa escolha também entrar na rede.</p>
