@@ -36,7 +36,7 @@ export async function criarEventoPelaTela(page: Page, d: DadosEvento) {
   await page.locator('#inicio').fill('14:00');
   await page.locator('#fim').fill('18:00');
   await page.locator('#local').fill('Rua das Festas, 10, Jundiaí');
-  await page.locator('#vagas').fill(String(d.vagas ?? 1));
   await page.getByRole('button', { name: d.talento, exact: true }).click();
+  await page.getByLabel(`Vagas de ${d.talento}`).fill(String(d.vagas ?? 1));
   await page.getByRole('button', { name: 'Criar e convidar' }).click();
 }

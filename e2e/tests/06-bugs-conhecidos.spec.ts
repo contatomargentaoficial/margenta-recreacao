@@ -11,8 +11,7 @@ import {
 import { entrarComoEmpresa, entrarComoRecreador } from '../helpers/telas';
 
 test.describe('Bugs conhecidos', () => {
-  test('BUG-1: evento com vários talentos deveria salvar (hoje estoura o limite de 100 letras)', async ({ page }) => {
-    test.fail(process.env.E2E_MOSTRAR_BUGS !== '1');
+  test('BUG-1 (corrigido): evento com vários talentos salva (antes estourava 100 letras)', async ({ page }) => {
     const longo = `Contação de Histórias e Teatro ${unico('x')}`; // ~40 letras
     await admin().from('talentos').insert({ nome: longo, criado_por: null });
     const empresa = await criarEmpresa();
@@ -27,7 +26,6 @@ test.describe('Bugs conhecidos', () => {
     await page.locator('#inicio').fill('14:00');
     await page.locator('#fim').fill('18:00');
     await page.locator('#local').fill('Rua A, 1');
-    await page.locator('#vagas').fill('3');
     for (const t of ['Recreação Geral', 'Pintura Facial', 'Escultura em Balões', 'Mágico', longo]) {
       await page.getByRole('button', { name: t, exact: true }).click();
     }

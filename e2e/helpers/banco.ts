@@ -119,7 +119,7 @@ export async function criarTalento(): Promise<string> {
 export async function criarEvento(
   empresaId: string,
   talento: string,
-  extra: Partial<{ titulo: string; vagas_totais: number; data_evento: string; hora_inicio: string; hora_fim: string }> = {}
+  extra: Partial<{ titulo: string; vagas_totais: number; vagas_por_talento: { talento: string; vagas: number }[]; data_evento: string; hora_inicio: string; hora_fim: string }> = {}
 ): Promise<{ id: string; titulo: string }> {
   const titulo = extra.titulo ?? unico('Festa');
   const { data, error } = await admin()
@@ -140,6 +140,11 @@ export async function criarEvento(
     .select('id')
     .single();
   if (error) throw error;
+  // Vagas por talento (ex.: 1 mágico + 2 garçons). Sem isso, o banco divide as vagas entre os talentos.
+  if (extra.vagas_por_talento) {
+    const r = await admin().rpc('aplicar_vagas', { p_evento: data.id, p_vagas: extra.vagas_por_talento });
+    if (r.error) throw r.error;
+  }
   return { id: data.id, titulo };
 }
 
