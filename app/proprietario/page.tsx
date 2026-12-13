@@ -8,8 +8,8 @@ import { Input } from '@/components/ui/Input';
 import { supabase } from '@/lib/supabase';
 import { AuthGuard, useSessao } from '@/components/auth/AuthGuard';
 import { sair } from '@/lib/auth';
+import { FuncoesEvento, novaFuncao, type Funcao } from '@/components/FuncoesEvento';
 import { definirVagasEvento, dispararConvitesParaEvento, traduzirErro } from '@/lib/api';
-import { TalentoPicker } from '@/components/TalentoPicker';
 import { PlanoBanner, ModalPagamentoPix, useAssinatura, podeCriarEvento, mensagemLimitePlano } from '@/components/PlanoBanner';
 import { toast } from 'sonner';
 import { HistoricoPagamentos } from '@/components/HistoricoPagamentos';
@@ -33,7 +33,7 @@ interface Evento {
   valor_cache: number;
   perfil_exigido: string;
   talentos_exigidos?: string[];
-  evento_vagas?: { talento: string; vagas: number; ordem: number }[];
+  evento_vagas?: { talento: string; vagas: number; ordem: number; cache: number | null }[];
   vagas_totais: number;
   vagas_confirmadas: number;
   status: string;
@@ -49,7 +49,6 @@ interface FormData {
   hora_inicio: string;
   hora_fim: string;
   localizacao: string;
-  valor_cache: string;
   observacoes: string;
   contato_local: string;
   pagamento_info: string;
@@ -57,13 +56,31 @@ interface FormData {
 
 const FORM_VAZIO: FormData = {
   titulo: '', cliente: '', data_evento: '', hora_inicio: '', hora_fim: '', localizacao: '',
-  valor_cache: '', observacoes: '', contato_local: '', pagamento_info: '',
+  observacoes: '', contato_local: '', pagamento_info: '',
 };
 
+/** Custo previsto do evento: soma de vagas x cachê de cada função. */
+function custoEvento(e: Pick<Evento, 'evento_vagas' | 'valor_cache' | 'vagas_totais'>) {
+  return e.evento_vagas?.length
+    ? e.evento_vagas.reduce((a, v) => a + v.vagas * Number(v.cache ?? e.valor_cache), 0)
+    : Number(e.valor_cache) * e.vagas_totais;
+}
+
+/** "R$ 120,00" ou "R$ 120,00 a R$ 200,00" quando as funções pagam valores diferentes. */
+function faixaCache(e: Pick<Evento, 'evento_vagas' | 'valor_cache'>) {
+  const cs = (e.evento_vagas ?? []).map(v => Number(v.cache ?? e.valor_cache));
+  if (cs.length === 0) return formatCurrencyBR(e.valor_cache);
+  const [min, max] = [Math.min(...cs), Math.max(...cs)];
+  return min === max ? formatCurrencyBR(min) : `${formatCurrencyBR(min)} a ${formatCurrencyBR(max)}`;
+}
+
 /** Texto pronto para a empresa mandar no grupo de WhatsApp da equipe. */
-function textoDivulgacao(e: Pick<Evento, 'titulo' | 'data_evento' | 'hora_inicio' | 'hora_fim' | 'localizacao' | 'valor_cache'>, empresa: string) {
+function textoDivulgacao(e: Pick<Evento, 'titulo' | 'data_evento' | 'hora_inicio' | 'hora_fim' | 'localizacao' | 'valor_cache' | 'evento_vagas'>, empresa: string) {
+  const funcoes = e.evento_vagas?.length
+    ? [...e.evento_vagas].sort((a, b) => a.ordem - b.ordem).map(v => `${v.vagas}× ${v.talento}: ${formatCurrencyBR(v.cache ?? e.valor_cache)}`).join('\n💰 ')
+    : formatCurrencyBR(e.valor_cache);
   const origem = typeof window !== 'undefined' ? window.location.origin : '';
-  return `🎈 Vaga de recreação — ${empresa}\n${e.titulo}\n📅 ${formatDiaSemanaBR(e.data_evento)}, ${formatTimeBR(e.hora_inicio)} às ${formatTimeBR(e.hora_fim)}\n📍 ${e.localizacao}\n💰 ${formatCurrencyBR(e.valor_cache)}\n\nAceite pelo app (quem confirmar primeiro fica com a vaga):\n${origem}/recreador`;
+  return `🎈 Vaga de recreação — ${empresa}\n${e.titulo}\n📅 ${formatDiaSemanaBR(e.data_evento)}, ${formatTimeBR(e.hora_inicio)} às ${formatTimeBR(e.hora_fim)}\n📍 ${e.localizacao}\n💰 ${funcoes}\n\nAceite pelo app (quem confirmar primeiro fica com a vaga):\n${origem}/recreador`;
 }
 
 export default function ProprietarioPage() {
@@ -82,9 +99,8 @@ function PainelProprietario() {
   const [showModal, setShowModal] = useState(false);
   const [editingEvento, setEditingEvento] = useState<Evento | null>(null);
   const [submitting, setSubmitting] = useState(false);
-  const [talentos, setTalentos] = useState<string[]>([]);
-  /** Quantas vagas de cada talento (padrão 1). */
-  const [vagasPorTalento, setVagasPorTalento] = useState<Record<string, number>>({});
+  /** Tabela do evento: quantidade - talento - cachê. */
+  const [funcoes, setFuncoes] = useState<Funcao[]>([novaFuncao()]);
   const [erroForm, setErroForm] = useState('');
   const [aviso, setAviso] = useState<{ texto: string; evento?: Evento } | null>(null);
   const [escalaDe, setEscalaDe] = useState<Evento | null>(null);
@@ -96,7 +112,7 @@ function PainelProprietario() {
 
   const buscar = useCallback(() => supabase
     .from('eventos')
-    .select('*, evento_vagas(talento, vagas, ordem)')
+    .select('*, evento_vagas(talento, vagas, ordem, cache)')
     .eq('proprietario_id', user.id)
     .order('data_evento', { ascending: true })
     .order('hora_inicio', { ascending: true }), [user.id]);
@@ -128,16 +144,19 @@ function PainelProprietario() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErroForm('');
-    if (talentos.length === 0) { setErroForm('Escolha pelo menos um talento para o evento.'); return; }
+    if (funcoes.some(f => !f.talento)) { setErroForm('Escolha o talento de todas as linhas (ou remova a linha vazia).'); return; }
     // Na edição, só reclama se a data foi mudada para o passado
     if (formData.data_evento < hojeISO() && (!editingEvento || formData.data_evento !== editingEvento.data_evento)) {
       setErroForm('A data do evento já passou.'); return;
     }
     if (formData.hora_fim === formData.hora_inicio) { setErroForm('O horário de fim precisa ser diferente do início.'); return; }
-    const vagasLista = talentos.map(t => ({ talento: t, vagas: Math.floor(vagasPorTalento[t] ?? 1) }));
-    if (vagasLista.some(v => !(v.vagas >= 1))) { setErroForm('Cada talento precisa de pelo menos 1 vaga.'); return; }
+    const vagasLista = funcoes.map(f => ({ talento: f.talento, vagas: Math.floor(Number(f.qtd)), cache: Number(f.cache) }));
+    if (vagasLista.some(v => !(v.vagas >= 1))) { setErroForm('Cada linha precisa de pelo menos 1 vaga.'); return; }
+    if (vagasLista.some(v => !(v.cache > 0))) { setErroForm('Informe o cachê de todas as linhas.'); return; }
+    if (new Set(vagasLista.map(v => v.talento)).size !== vagasLista.length) { setErroForm('Cada talento só pode aparecer em uma linha. Some as quantidades.'); return; }
+    const talentos = vagasLista.map(v => v.talento);
     const totalVagas = vagasLista.reduce((a, v) => a + v.vagas, 0);
-    if (!(Number(formData.valor_cache) > 0)) { setErroForm('Informe o cachê.'); return; }
+    const maiorCache = Math.max(...vagasLista.map(v => v.cache));
 
     const payload = {
       titulo: formData.titulo.trim(),
@@ -146,7 +165,6 @@ function PainelProprietario() {
       hora_inicio: formData.hora_inicio,
       hora_fim: formData.hora_fim,
       localizacao: formData.localizacao.trim(),
-      valor_cache: Number(formData.valor_cache),
       observacoes: formData.observacoes.trim() || null,
       contato_local: formData.contato_local.trim() || null,
       pagamento_info: formData.pagamento_info.trim() || null,
@@ -156,7 +174,7 @@ function PainelProprietario() {
     const o = editingEvento;
     const muda = !!o && (o.data_evento !== payload.data_evento || formatTimeBR(o.hora_inicio) !== formatTimeBR(payload.hora_inicio)
       || formatTimeBR(o.hora_fim) !== formatTimeBR(payload.hora_fim) || o.localizacao !== payload.localizacao
-      || Number(o.valor_cache) !== payload.valor_cache);
+      || vagasLista.some(v => { const antes = o.evento_vagas?.find(x => x.talento === v.talento); return antes && Number(antes.cache ?? o.valor_cache) !== v.cache; }));
     if (o && o.vagas_confirmadas > 0) {
       if (muda && !confirm(`Você mudou data, horário, local ou cachê. ${o.vagas_confirmadas} recreador(es) confirmado(s) vão precisar aceitar de novo. Continuar?`)) return;
     }
@@ -172,7 +190,7 @@ function PainelProprietario() {
         const { data, error } = await supabase
           .from('eventos')
           // talentos e vagas entram de verdade em definirVagasEvento, logo abaixo
-          .insert([{ ...payload, perfil_exigido: talentos.join(', '), talentos_exigidos: talentos, vagas_totais: totalVagas, proprietario_id: user.id }])
+          .insert([{ ...payload, valor_cache: maiorCache, perfil_exigido: talentos.join(', '), talentos_exigidos: talentos, vagas_totais: totalVagas, proprietario_id: user.id }])
           .select('id')
           .single();
         if (error) throw error;
@@ -196,7 +214,8 @@ function PainelProprietario() {
       // Aviso no celular (não trava a tela)
       if (muda) void avisarRecreadores(eventoId, 'mudou');
       else if (novos > 0) void avisarRecreadores(eventoId, 'convite');
-      const salvo = { ...payload, id: eventoId } as unknown as Evento;
+      const salvo = { ...payload, id: eventoId, valor_cache: maiorCache, vagas_totais: totalVagas,
+        evento_vagas: vagasLista.map((v, i) => ({ ...v, ordem: i + 1 })) } as unknown as Evento;
       setAviso({
         evento: salvo,
         texto: novos > 0
@@ -220,8 +239,7 @@ function PainelProprietario() {
     if (!podeCriarEvento(assinatura)) { setShowAssinatura(true); return; }
     setEditingEvento(null);
     setFormData(FORM_VAZIO);
-    setTalentos([]);
-    setVagasPorTalento({});
+    setFuncoes([novaFuncao()]);
     setErroForm('');
     setShowModal(true);
   };
@@ -230,8 +248,10 @@ function PainelProprietario() {
     setEditingEvento(evento);
     setErroForm('');
     const vs = [...(evento.evento_vagas ?? [])].sort((a, b) => a.ordem - b.ordem);
-    setTalentos(vs.length ? vs.map(v => v.talento) : evento.talentos_exigidos?.length ? evento.talentos_exigidos : evento.perfil_exigido ? [evento.perfil_exigido] : []);
-    setVagasPorTalento(Object.fromEntries(vs.map(v => [v.talento, v.vagas])));
+    const nomes = evento.talentos_exigidos?.length ? evento.talentos_exigidos : evento.perfil_exigido ? [evento.perfil_exigido] : [];
+    setFuncoes(vs.length
+      ? vs.map(v => novaFuncao({ qtd: String(v.vagas), talento: v.talento, cache: String(v.cache ?? evento.valor_cache) }))
+      : nomes.map(t => novaFuncao({ talento: t, cache: String(evento.valor_cache) })));
     setFormData({
       titulo: evento.titulo,
       cliente: evento.cliente,
@@ -239,7 +259,6 @@ function PainelProprietario() {
       hora_inicio: formatTimeBR(evento.hora_inicio),
       hora_fim: formatTimeBR(evento.hora_fim),
       localizacao: evento.localizacao,
-      valor_cache: String(evento.valor_cache),
       observacoes: evento.observacoes ?? '',
       contato_local: evento.contato_local ?? '',
       pagamento_info: evento.pagamento_info ?? '',
@@ -317,7 +336,7 @@ function PainelProprietario() {
           <StatCard title="Próximos" value={proximos.length} icon={Calendar} color="bg-indigo-500" />
           <StatCard title="Completos" value={proximos.filter(e => e.status === 'preenchido').length} icon={CheckCircle} color="bg-emerald-500" />
           <StatCard title="Vagas faltando" value={vagasFaltando} icon={AlertCircle} color="bg-rose-500" />
-          <StatCard title="Cachês previstos" value={formatCurrencyBR(proximos.reduce((acc, e) => acc + (Number(e.valor_cache) * e.vagas_totais), 0))} icon={DollarSign} color="bg-amber-500" />
+          <StatCard title="Cachês previstos" value={formatCurrencyBR(proximos.reduce((acc, e) => acc + custoEvento(e), 0))} icon={DollarSign} color="bg-amber-500" />
         </div>
 
         <div className="space-y-4">
@@ -369,9 +388,8 @@ function PainelProprietario() {
             <form onSubmit={handleSubmit} className="p-6 space-y-4">
               <Input id="titulo" label="Título (o recreador vê)" placeholder="Ex.: Aniversário 5 anos, tema dinossauro" value={formData.titulo} onChange={set('titulo')} required />
               <Input id="cliente" label="Cliente (só você vê)" value={formData.cliente} onChange={set('cliente')} required />
-              <div className="grid grid-cols-2 gap-4">
+ <div className="grid grid-cols-1 gap-4">
                 <Input id="data" label="Data" type="date" min={editingEvento && editingEvento.data_evento < hojeISO() ? undefined : hojeISO()} value={formData.data_evento} onChange={set('data_evento')} required />
-                <Input id="cache" label="Cachê por pessoa (R$)" type="number" min="1" step="0.01" value={formData.valor_cache} onChange={set('valor_cache')} required />
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <Input id="inicio" label="Início" type="time" value={formData.hora_inicio} onChange={set('hora_inicio')} required />
@@ -386,27 +404,7 @@ function PainelProprietario() {
                   placeholder="Ex.: chegar 30 min antes, camiseta branca, estacionamento na rua de trás"
                   className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500" />
               </div>
-              <TalentoPicker
-                label="Talentos que o evento precisa"
-                ajuda="Marque os talentos e diga quantas vagas de cada. Convidamos quem tem o talento. Não achou? Crie um novo."
-                value={talentos}
-                onChange={setTalentos}
-                podeCriar
-              />
-              {talentos.length > 0 && (
-                <div className="space-y-2 rounded-xl bg-gray-50 p-3">
-                  {talentos.map(t => (
-                    <div key={t} className="flex items-center justify-between gap-3">
-                      <label htmlFor={`vagas-${t}`} className="text-sm font-semibold text-gray-700 truncate">Vagas de {t}</label>
-                      <input id={`vagas-${t}`} type="number" min="1" max="500" aria-label={`Vagas de ${t}`}
-                        value={vagasPorTalento[t] ?? 1}
-                        onChange={ev => setVagasPorTalento(m => ({ ...m, [t]: Number(ev.target.value) }))}
-                        className="w-20 rounded-lg border border-gray-200 px-3 py-2 text-center" />
-                    </div>
-                  ))}
-                  <p className="text-xs text-gray-500">Total: {talentos.reduce((a, t) => a + (vagasPorTalento[t] ?? 1), 0)} vaga(s)</p>
-                </div>
-              )}
+              <FuncoesEvento value={funcoes} onChange={setFuncoes} />
               {erroForm && <p className="text-sm font-medium text-rose-600" role="alert">{erroForm}</p>}
               <Button type="submit" className="w-full py-4 mt-4" isLoading={submitting}>{editingEvento ? 'Salvar' : 'Criar e convidar'}</Button>
             </form>
@@ -443,11 +441,11 @@ function CartaoEvento({ e, empresa, onEscala, onEditar, onCancelar }: {
           <div className="flex items-center gap-2"><Calendar className="w-4 h-4 text-indigo-500" /> <span className="capitalize">{formatDiaSemanaBR(e.data_evento)}</span></div>
           <div className="flex items-center gap-2"><Clock className="w-4 h-4 text-indigo-500" /> {formatTimeBR(e.hora_inicio)} - {formatTimeBR(e.hora_fim)}</div>
           <div className="flex items-center gap-2"><MapPin className="w-4 h-4 text-indigo-500" /> <span className="truncate">{e.localizacao}</span></div>
-          <div className="flex items-center gap-2"><DollarSign className="w-4 h-4 text-indigo-500" /> {formatCurrencyBR(e.valor_cache)}</div>
+          <div className="flex items-center gap-2"><DollarSign className="w-4 h-4 text-indigo-500" /> {faixaCache(e)}</div>
         </div>
         <div className="flex flex-wrap gap-1.5 mb-4">
           {(e.evento_vagas?.length
-            ? [...e.evento_vagas].sort((a, b) => a.ordem - b.ordem).map(v => ({ t: v.talento, n: v.vagas }))
+            ? [...e.evento_vagas].sort((a, b) => a.ordem - b.ordem).map(v => ({ t: `${v.talento} · ${formatCurrencyBR(v.cache ?? e.valor_cache)}`, n: v.vagas }))
             : (e.talentos_exigidos?.length ? e.talentos_exigidos : [e.perfil_exigido]).map(t => ({ t, n: 0 }))
           ).map(({ t, n }) => (
             <span key={t} className="px-2 py-0.5 rounded-full bg-indigo-50 text-xs font-semibold text-indigo-700">{n > 0 ? `${n}× ${t}` : t}</span>

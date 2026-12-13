@@ -24,7 +24,7 @@ test.describe('Vida real da escala', () => {
     const pE = await (await browser.newContext()).newPage();
     await entrarComoEmpresa(pE, empresa.email);
     await pE.getByRole('button', { name: 'Editar' }).click();
-    await pE.locator('#cache').fill('250');
+    await pE.getByLabel('Cachê da linha 1').fill('250');
     pE.once('dialog', (d) => d.accept());
     await pE.getByRole('button', { name: 'Salvar', exact: true }).click();
     await expect.poll(() => statusConvite(ev.id, r.profissional_id)).toBe('pendente');
@@ -32,7 +32,7 @@ test.describe('Vida real da escala', () => {
 
     const pR = await (await browser.newContext()).newPage();
     await entrarComoRecreador(pR, r.email);
-    await expect(pR.getByText(/O evento mudou \(cachê\)/)).toBeVisible();
+    await expect(pR.getByText(/O cachê da sua vaga mudou/)).toBeVisible();
     await pR.getByRole('button', { name: 'Aceitar' }).click();
     await expect(pR.getByRole('button', { name: 'Agenda (1)' })).toBeVisible();
   });
