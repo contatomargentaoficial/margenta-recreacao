@@ -100,7 +100,7 @@ test.describe('Limite de vagas', () => {
 
     // R2 tenta aceitar com a tela desatualizada: o banco barra
     await p2.getByRole('button', { name: 'Aceitar' }).click();
-    await expect(p2.getByText('As vagas deste evento já foram preenchidas.')).toBeVisible();
+    await expect(p2.getByText('As vagas para o seu talento neste evento já foram preenchidas.')).toBeVisible();
     await expect(p2.getByText('Vagas preenchidas')).toBeVisible();
     await expect(p2.getByRole('button', { name: 'Aceitar' })).toBeDisabled();
 
