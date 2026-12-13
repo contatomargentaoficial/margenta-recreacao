@@ -18,12 +18,13 @@ import { useLockScroll } from '@/lib/useLockScroll';
 import { avisarRecreadores } from '@/lib/push';
 import { NomeRecreador } from '@/components/PerfilRecreador';
 import { HistoricoRecreadores } from '@/components/HistoricoRecreadores';
+import Link from 'next/link';
 import { MeusDados } from '@/components/MeusDados';
 import { CompletarCadastroEmpresa } from '@/components/CompletarCadastroEmpresa';
 import {
   Plus, Calendar, Clock, MapPin, DollarSign, UserPlus, Users,
   CheckCircle, XCircle, AlertCircle, Edit, Ban,
-  RefreshCw, X, LogOut, MessageCircle, Copy, Star, History,
+  RefreshCw, X, LogOut, ShieldCheck, MessageCircle, Copy, Star, History,
 } from 'lucide-react';
 
 interface Evento {
@@ -118,6 +119,9 @@ function PainelProprietario() {
   const { assinatura, recarregar: recarregarAssinatura } = useAssinatura(user.id);
   const [showAssinatura, setShowAssinatura] = useState(false);
   const [formData, setFormData] = useState<FormData>(FORM_VAZIO);
+  /** Atalho do painel Margenta: só aparece para quem está na tabela admins. */
+  const [ehAdmin, setEhAdmin] = useState(false);
+  useEffect(() => { supabase.rpc('sou_admin').then(({ data }) => setEhAdmin(data === true)); }, []);
   useLockScroll(showModal || !!escalaDe || showEquipe || showAssinatura || showHistorico);
 
   useEffect(() => {
@@ -320,6 +324,11 @@ function PainelProprietario() {
             </div>
           </div>
           <div className="flex gap-2">
+            {ehAdmin && (
+              <Link href="/admin" className="inline-flex items-center rounded-md px-3 py-1.5 text-sm font-medium text-white hover:bg-white/10" title="Painel Margenta">
+                <ShieldCheck className="w-4 h-4 sm:mr-1" /><span className="hidden sm:inline">Admin</span>
+              </Link>
+            )}
             <Button variant="ghost" size="sm" onClick={() => carregarEventos()} className="text-white hover:bg-white/10" aria-label="Atualizar" title="Atualizar"><RefreshCw className="w-4 h-4" /></Button>
             <Button variant="ghost" size="sm" onClick={sair} className="text-white hover:bg-white/10" aria-label="Sair" title="Sair"><LogOut className="w-4 h-4 sm:mr-1" /><span className="hidden sm:inline">Sair</span></Button>
             <Button size="sm" onClick={abrirNovo} className="bg-white text-indigo-600 hover:bg-indigo-50"><Plus className="w-4 h-4 mr-1" /> Novo</Button>
