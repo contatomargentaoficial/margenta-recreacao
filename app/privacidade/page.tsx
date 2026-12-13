@@ -1,26 +1,26 @@
 import Link from 'next/link';
 
 export const metadata = {
-  title: 'Termos de uso e privacidade | Margenta Recreação',
+  title: 'Política de Privacidade | Margenta Recreação',
 };
 
-// RASCUNHO em linguagem simples. Revisar com um advogado antes de publicar/escalar. Ao mudar o texto, subir VERSAO_TERMOS (lib/lgpd.ts).
+// Texto em linguagem simples, sem revisão de advogado (ver aviso na página). Revisar quando houver orçamento. Ao mudar o texto, subir VERSAO_TERMOS (lib/lgpd.ts).
 export default function Privacidade() {
   return (
     <main className="min-h-screen bg-gray-50 px-4 py-12">
       <article className="mx-auto max-w-2xl space-y-6 rounded-2xl bg-white p-8 text-gray-700 shadow-sm">
         <header>
-          <h1 className="text-3xl font-black text-gray-900">Termos de uso e privacidade</h1>
+          <h1 className="text-3xl font-black text-gray-900">Política de Privacidade</h1>
           <p className="text-sm text-gray-500 mt-1">Margenta Soluções &amp; Sistemas · atualizado em dezembro de 2026</p>
         </header>
 
         <p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-900" role="note">
-          Rascunho em revisão jurídica. O texto pode mudar antes da versão final; avisaremos quando mudar.
+          Estes textos usam linguagem simples e foram preparados sem advogado; não substituem consultoria jurídica e podem mudar. Avisaremos quando mudarem.
         </p>
 
         <section className="space-y-2">
           <h2 className="text-xl font-bold text-gray-900">Quem é o responsável pelos seus dados</h2>
-          <p>A Margenta Soluções &amp; Sistemas decide como os dados são usados (na LGPD, é a controladora). Para falar sobre seus dados, escreva para <a className="text-indigo-600 underline" href="mailto:contatomargentaoficial@gmail.com">contatomargentaoficial@gmail.com</a>. Esse e-mail é o canal do titular e do encarregado de dados.</p>
+          <p>A Margenta Soluções &amp; Sistemas decide como os dados são usados (na LGPD, é a controladora). Para falar sobre seus dados, escreva para <a className="text-indigo-600 underline" href="mailto:contatomargentaoficial@gmail.com">contatomargentaoficial@gmail.com</a>. O encarregado pelo tratamento de dados (canal do titular) é <strong>Leandro Routh</strong>, que atende por esse e-mail.</p>
         </section>
 
         <section className="space-y-2">
@@ -34,7 +34,8 @@ export default function Privacidade() {
           <ul className="list-disc pl-5 space-y-1">
             <li>Recreador: grátis.</li>
             <li>Empresa: 1 evento grátis para testar. Depois, R$ 150 por mês, com eventos ilimitados. Sem fidelidade.</li>
-            <li>Com a mensalidade em atraso, a empresa não cria novos eventos até regularizar.</li>
+            <li>Com a mensalidade em atraso, a empresa não cria novos eventos e, após 5 dias, sai da vitrine pública (quando existir).</li>
+            <li>Comissão de 10% paga pela empresa em eventos fechados pela vitrine (quando existir). Detalhes nos <Link href="/termos" className="text-indigo-600 underline">Termos de uso</Link>.</li>
           </ul>
         </section>
 
@@ -78,14 +79,26 @@ export default function Privacidade() {
           <p>O CPF ou CNPJ e o endereço da empresa servem para identificar quem contrata o serviço, emitir cobrança e nota, evitar cadastros duplicados ou falsos e, no futuro, ajudar a empresa a ser encontrada por cidade ou bairro (mostraremos só cidade e bairro, nunca o número do documento).</p>
           <p>Base legal: execução do serviço que você pediu ao criar a conta (convites, escala, assinatura) e, para foto e selo Verificado, o seu consentimento, que você pode retirar a qualquer momento.</p>
           <p>Os dados ficam guardados no Supabase (servidores no Brasil, em São Paulo), e o site roda na Vercel. Eles tratam os dados só para nos prestar o serviço.</p>
-          <p>Guardamos seus dados enquanto a conta existir. Ao excluir a conta, apagamos seus dados e arquivos; podemos guardar só o que a lei exigir (por exemplo, registros de cobrança).</p>
+          <p>Guardamos seus dados enquanto a conta existir. Ao excluir a conta, apagamos seus dados e arquivos, incluindo a assinatura e o histórico de pagamentos registrados no sistema. O comprovante de cada pagamento recebido fica com a Margenta no extrato do banco, pelo prazo que a lei exigir para registros financeiros, e é usado só para isso. Cópias de segurança do provedor podem levar um tempo curto para sair.</p>
           <p>Taxa de intermediação: quando existir a contratação pela vitrine pública, a empresa pagará 10% sobre o valor contratado por ela. Isso será avisado antes de valer e nunca é descontado do cachê do recreador.</p>
+        </section>
+
+        <section id="cookies" className="space-y-2">
+          <h2 className="text-xl font-bold text-gray-900">Cookies e armazenamento no aparelho</h2>
+          <p>O site guarda no seu navegador apenas o essencial para funcionar: a sessão de login (para você não digitar a senha a cada visita) e a sua escolha de fechar o aviso de armazenamento. Sem isso, o login não funciona.</p>
+          <p>Não usamos cookies de análise, de publicidade nem de rastreamento, e não repassamos esses dados a anunciantes. Se um dia passarmos a usar, pediremos seu consentimento antes. Você pode apagar esses dados nas configurações do navegador; será preciso entrar de novo.</p>
+        </section>
+
+        <section className="space-y-2">
+          <h2 className="text-xl font-bold text-gray-900">Menores de idade</h2>
+          <p>O serviço é só para maiores de 18 anos. Se soubermos de uma conta de menor, a encerraremos e apagaremos os dados.</p>
         </section>
 
         <section className="space-y-2">
           <h2 className="text-xl font-bold text-gray-900">Seus direitos (LGPD)</h2>
           <p>Você pode pedir para ver, corrigir, baixar ou apagar seus dados e retirar o consentimento a qualquer momento. No app, em &ldquo;Meus dados e privacidade&rdquo;, você baixa seus dados e exclui a conta sozinho. O recreador também corrige telefone, PIX e talentos no Perfil.</p>
-          <p>Para os outros pedidos, ou se algo der errado, escreva para: <a className="text-indigo-600 underline" href="mailto:contatomargentaoficial@gmail.com">contatomargentaoficial@gmail.com</a></p>
+          <p>Respondemos em até 15 dias. Se não ficar satisfeito, você pode reclamar à Autoridade Nacional de Proteção de Dados (ANPD).</p>
+          <p>Para os outros pedidos, ou se algo der errado, escreva para o encarregado, Leandro Routh: <a className="text-indigo-600 underline" href="mailto:contatomargentaoficial@gmail.com">contatomargentaoficial@gmail.com</a></p>
         </section>
 
         <p className="pt-4 text-sm"><Link href="/termos" className="text-indigo-600 underline">Termos de uso</Link> · <Link href="/" className="text-indigo-600 underline">Voltar para o início</Link></p>

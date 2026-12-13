@@ -2,7 +2,7 @@ import { supabase } from '@/lib/supabase';
 import { BUCKET_DOC, BUCKET_FOTO } from '@/lib/arquivos';
 
 /** Versão dos Termos/Política que o usuário aceita no cadastro. Subir ao mudar o texto. */
-export const VERSAO_TERMOS = '2026-12-rascunho';
+export const VERSAO_TERMOS = '2026-12-v2';
 
 export async function baixarMeusDados(): Promise<void> {
   const { data, error } = await supabase.rpc('meus_dados');

@@ -19,6 +19,8 @@ export default defineConfig({
     trace: 'retain-on-failure',
     screenshot: 'only-on-failure',
     video: 'retain-on-failure',
+    // Aviso de armazenamento já aceito, para não cobrir botões nos testes (11-lgpd testa o aviso em si).
+    storageState: { cookies: [], origins: [{ origin: `http://localhost:${PORTA}`, localStorage: [{ name: 'margenta-aviso-armazenamento', value: '1' }] }] },
   },
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },

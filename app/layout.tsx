@@ -3,6 +3,7 @@ import { Inter } from "next/font/google";
 import "./globals.css";
 import { PWAProvider } from "@/components/PWAProvider";
 import { Toaster } from "sonner";
+import { AvisoArmazenamento } from "@/components/AvisoArmazenamento";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
@@ -34,6 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
       <body className="min-h-full flex flex-col bg-gray-50 font-sans text-gray-900">
         <PWAProvider>{children}</PWAProvider>
         <Toaster position="top-right" />
+        <AvisoArmazenamento />
       </body>
     </html>
   );
