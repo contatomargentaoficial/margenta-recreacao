@@ -28,7 +28,7 @@ export default function Home() {
               Escale recreadores<br />em <span className="text-amber-300">30 segundos</span>
             </h1>
             <p className="text-xl md:text-2xl text-indigo-100 mb-10 max-w-2xl mx-auto leading-relaxed">
-              Você cria o evento e avisa a equipe no WhatsApp com um toque.<br />O recreador vê data, local e cachê e confirma no celular.
+              Crie o evento e o app convida na hora os recreadores com o talento certo.<br />Eles veem data, local e cachê e confirmam com um toque.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link href="/login/empresa"><Button size="lg" className="w-full sm:w-auto px-10">Quero escalar minha equipe <ArrowRight className="w-5 h-5 ml-2" /></Button></Link>
@@ -36,7 +36,7 @@ export default function Home() {
             </div>
             <div className="mt-8 flex flex-wrap justify-center gap-4 text-sm text-indigo-200">
               <span className="flex items-center gap-1"><Shield className="w-4 h-4" /> Teste com 1 evento</span>
-              <span className="flex items-center gap-1"><Clock className="w-4 h-4" /> Sem cadastro complicado</span>
+              <span className="flex items-center gap-1"><Clock className="w-4 h-4" /> Convite por talento</span>
               <span className="flex items-center gap-1"><CheckCircle className="w-4 h-4" /> Funciona no celular</span>
             </div>
           </div>
