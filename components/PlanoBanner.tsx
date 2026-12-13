@@ -29,8 +29,11 @@ export function useAssinatura(userId: string) {
       .select('status, valor, eventos_criados, proximo_vencimento, pagamento_informado_em')
       .eq('empresa_id', userId)
       .maybeSingle()
-      .then(({ data }) => {
-        // Sem linha = migração ainda não aplicada ou conta nova: trata como teste.
+      .then(({ data, error }) => {
+        // Erro de leitura NÃO pode virar "teste grátis" (mostrava o plano errado para quem paga):
+        // sem resposta, não mostra o banner; o banco continua aplicando o limite do plano.
+        if (error) { console.error('assinatura', error); return; }
+        // Sem linha = conta nova: trata como teste.
         if (ativo) setAssinatura((data as Assinatura) ?? { status: 'teste', valor: 150, eventos_criados: 0, proximo_vencimento: null, pagamento_informado_em: null });
       });
     return () => { ativo = false; };
