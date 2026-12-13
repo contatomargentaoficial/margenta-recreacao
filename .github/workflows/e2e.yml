@@ -31,11 +31,13 @@ jobs:
 
       - uses: supabase/setup-cli@v1
         with:
-          version: latest
+          version: 2.122.1  # v3 trocou o config.toml por config.jsonc
 
       - name: Subir Supabase local de teste
         run: |
-          supabase start --workdir e2e
+          set -o pipefail
+          supabase start --workdir e2e 2>&1 | tee /tmp/start.log || {
+            echo "::error title=supabase start falhou::$(tail -c 1500 /tmp/start.log | tr '\n' ' ')"; exit 1; }
           supabase status --workdir e2e -o env > /tmp/sb.env
           # Exporta URL e chaves locais (não são segredos: só existem neste runner)
           set -a; . /tmp/sb.env; set +a
@@ -46,13 +48,19 @@ jobs:
           } >> "$GITHUB_ENV"
 
       - name: Montar o banco (schema + migrações)
-        run: bash e2e/scripts/preparar-banco.sh
+        run: |
+          set -o pipefail
+          bash e2e/scripts/preparar-banco.sh 2>&1 | tee /tmp/banco.log || {
+            echo "::error title=Montar banco falhou::$(tail -c 1500 /tmp/banco.log | tr '\n' ' ')"; exit 1; }
 
       - name: Instalar dependências do site
         run: npm ci
 
       - name: Build do site apontando para o banco de teste
-        run: npm run build
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee /tmp/build.log || {
+            echo "::error title=Build falhou::$(tail -c 2000 /tmp/build.log | tr '\n' ' ')"; exit 1; }
         env:
           NEXT_PUBLIC_SUPABASE_URL: ${{ env.SUPABASE_URL }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ env.SUPABASE_ANON_KEY }}

@@ -26,10 +26,10 @@ no nome, ponha na lista `ORDEM` do `preparar-banco.sh`.
 ## Na sua máquina (precisa de Docker e Supabase CLI)
 
 ```bash
-npx supabase start --workdir e2e
+npx supabase@2.122.1 start --workdir e2e
 bash e2e/scripts/preparar-banco.sh
-npx supabase status --workdir e2e -o env   # copie API_URL, ANON_KEY e SERVICE_ROLE_KEY
+npx supabase@2.122.1 status --workdir e2e -o env   # copie API_URL, ANON_KEY e SERVICE_ROLE_KEY
 export SUPABASE_URL=... SUPABASE_ANON_KEY=... SUPABASE_SERVICE_ROLE_KEY=...
 cd e2e && npm ci && npx playwright install chromium && npx playwright test
-npx supabase stop --workdir e2e --no-backup   # apaga tudo no fim
+npx supabase@2.122.1 stop --workdir e2e --no-backup   # apaga tudo no fim
 ```
