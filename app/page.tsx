@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import {
   ArrowRight, BellRing, CalendarPlus, CheckCircle, ChevronDown, MessageCircle,
-  ClipboardList, UserCheck, Users, X, Check, Wallet, Gift
+  ClipboardList, Star, UserCheck, Users, X, Check, Wallet, Gift
 } from 'lucide-react';
 
 const btnBase = 'inline-flex items-center justify-center gap-2 rounded-full px-8 py-4 text-base font-bold transition-all duration-300 hover:-translate-y-0.5 active:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-pink-400 focus-visible:ring-offset-2 focus-visible:ring-offset-white';
@@ -26,7 +26,7 @@ const problems = [
 const empresaBenefits = [
   { icon: BellRing, title: 'Convite só para quem tem o talento', desc: 'Você informa o que precisa (garçom, mágico, pintor de rosto, monitor...) e o convite chega só para os recreadores com aquele talento.' },
   { icon: CheckCircle, title: 'Confirmação com um toque', desc: 'O recreador vê data, local e cachê e aceita ou recusa na hora. Você acompanha quantas vagas já foram preenchidas.' },
-  { icon: CalendarPlus, title: 'Vaga desistiu? Reabre sozinha', desc: 'Se alguém recusa ou sai, a vaga volta a ficar aberta para os outros. Sem refazer a escala do zero.' },
+  { icon: CalendarPlus, title: 'Desistiu? A vaga reabre e você é avisado', desc: 'Se alguém desiste ou você o tira da escala, a vaga reabre sozinha e você é avisado no app. Os já convidados são avisados da vaga e quem ainda não foi e combina com ela recebe o convite. Quem já recusou ou desistiu não é convidado de novo.' },
   { icon: MessageCircle, title: 'WhatsApp quando precisar', desc: 'Veja o contato de quem confirmou e fale com um toque. O WhatsApp continua sendo seu, só que sem virar bagunça.' },
   { icon: Users, title: 'Sua equipe, só sua', desc: 'Convide seu time por link. Os talentos de cada um ficam salvos e sua equipe fica só com você. Ninguém de fora enxerga seus recreadores.' },
   { icon: ClipboardList, title: 'Organização de clientes (em breve)', desc: 'Estamos preparando um módulo básico de CRM para acompanhar clientes e eventos. Empresas fundadoras ajudam a decidir o que entra primeiro.' },
@@ -35,7 +35,7 @@ const empresaBenefits = [
 const steps = [
   { n: '1', t: 'Crie o evento', d: 'Data, horário, local, talentos necessários e cachê. Leva menos de um minuto.' },
   { n: '2', t: 'Recreadores recebem o convite', d: 'Quem tem o talento certo é avisado no celular e vê tudo antes de decidir.' },
-  { n: '3', t: 'Escala fechada', d: 'Você vê quem confirmou, com o contato de cada um. Faltou alguém? A vaga reabre.' }
+  { n: '3', t: 'Escala fechada', d: 'Você vê quem confirmou, com o contato de cada um. Alguém desistiu? A vaga reabre e você é avisado.' }
 ];
 
 const faqs = [
@@ -143,8 +143,30 @@ export default function Home() {
         </div>
       </section>
 
+      {/* Perfil do recreador */}
+      <section id="perfil" className="py-16 md:py-24">
+        <div className="container px-4 max-w-6xl mx-auto">
+          <p className="text-xs font-bold tracking-widest uppercase text-[#d6006f] mb-3">Perfil do recreador</p>
+          <h2 className="text-3xl md:text-5xl font-black tracking-tight mb-4 max-w-3xl">Não conhece o recreador? Vai conhecer pela apresentação e pela nota.</h2>
+          <p className="text-lg text-zinc-500 mb-10 max-w-2xl">Antes de contar com alguém, veja quem é a pessoa e o que outras equipes acharam do trabalho dela.</p>
+          <div className="grid md:grid-cols-3 gap-6">
+            {[
+              { icon: UserCheck, t: 'Apresentação', d: 'O próprio recreador escreve um texto curto sobre o que faz e como trabalha, além dos talentos que ele tem.' },
+              { icon: Star, t: 'Nota e comentários', d: 'Empresas que já trabalharam com ele dão uma nota de 1 a 5 e podem deixar um comentário. Só avalia quem teve a pessoa confirmada em um evento que já aconteceu.' },
+              { icon: Users, t: 'Sem expor contato', d: 'O perfil mostra apresentação, talentos e avaliações. Telefone, PIX e e-mail não aparecem nele.' }
+            ].map(i => (
+              <div key={i.t} className="rounded-3xl border border-zinc-200 bg-white p-7">
+                <div className="w-12 h-12 rounded-2xl bg-pink-50 text-[#d6006f] flex items-center justify-center mb-5"><i.icon className="w-6 h-6" /></div>
+                <h3 className="text-xl font-bold mb-2">{i.t}</h3>
+                <p className="text-zinc-500 leading-relaxed">{i.d}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+
       {/* Para recreadores */}
-      <section id="recreadores" className="py-16 md:py-24">
+      <section id="recreadores" className="bg-zinc-50 border-y border-zinc-200 py-16 md:py-24">
         <div className="container px-4 max-w-6xl mx-auto grid md:grid-cols-2 gap-10 items-center">
           <div>
             <p className="text-xs font-bold tracking-widest uppercase text-[#d6006f] mb-3">Para recreadores</p>
@@ -156,6 +178,7 @@ export default function Home() {
             {[
               { icon: Gift, t: '100% gratuito', d: 'Sem mensalidade e sem taxa para o recreador.' },
               { icon: UserCheck, t: 'Você decide', d: 'Aceite ou recuse cada convite com um toque, sem ligação nem grupo.' },
+              { icon: BellRing, t: 'Avisos no app', d: 'Se abrir uma vaga para você, ou se a empresa tirar você da escala, você fica sabendo.' },
               { icon: Wallet, t: 'Cachê claro antes de aceitar', d: 'Valor, horário e local aparecem no convite.' },
               { icon: Users, t: 'Várias equipes, um só perfil', d: 'Entre para quantas equipes quiser.' }
             ].map(i => (
@@ -169,7 +192,7 @@ export default function Home() {
       </section>
 
       {/* Preço */}
-      <section id="preco" className="bg-zinc-50 border-y border-zinc-200 py-16 md:py-24">
+      <section id="preco" className="py-16 md:py-24">
         <div className="container px-4 max-w-6xl mx-auto">
           <h2 className="text-3xl md:text-5xl font-black tracking-tight mb-3 text-center">Preço simples, um plano só</h2>
           <p className="text-lg text-zinc-500 mb-10 text-center">Teste antes de pagar. Cancele quando quiser.</p>
@@ -199,7 +222,7 @@ export default function Home() {
       </section>
 
       {/* FAQ */}
-      <section id="faq" className="py-16 md:py-24">
+      <section id="faq" className="bg-zinc-50 border-y border-zinc-200 py-16 md:py-24">
         <div className="container px-4 max-w-3xl mx-auto">
           <h2 className="text-3xl md:text-5xl font-black tracking-tight text-center mb-10">Perguntas frequentes</h2>
           <div className="space-y-3">
