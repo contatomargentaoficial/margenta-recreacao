@@ -42,11 +42,15 @@ export async function POST(request: Request) {
   // Só a dona do evento dispara os avisos dele
   const { data: evento } = await admin
     .from('eventos')
-    .select('id, titulo, data_evento, hora_inicio, valor_cache, proprietario_id')
+    .select('id, titulo, data_evento, hora_inicio, valor_cache, proprietario_id, status')
     .eq('id', eventoId)
     .maybeSingle();
   if (!evento || evento.proprietario_id !== quem.user.id) {
     return Response.json({ erro: 'evento_nao_encontrado' }, { status: 404 });
+  }
+  // O aviso precisa bater com o estado real do evento
+  if ((tipo === 'cancelado') !== (evento.status === 'cancelado')) {
+    return Response.json({ erro: 'estado_do_evento' }, { status: 409 });
   }
 
   const status = tipo === 'cancelado' ? ['pendente', 'confirmado'] : ['pendente'];

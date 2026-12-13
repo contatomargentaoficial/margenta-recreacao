@@ -1,4 +1,5 @@
 import type { User } from '@supabase/supabase-js';
+import { desligarAvisosDesteAparelho } from './push';
 import { supabase } from './supabase';
 
 export type TipoUsuario = 'proprietario' | 'recreador';
@@ -58,6 +59,8 @@ export async function entrar(email: string, senha: string) {
 }
 
 export async function sair() {
+  // Celular compartilhado: quem sai deixa de receber os avisos desta conta
+  await desligarAvisosDesteAparelho();
   await supabase.auth.signOut();
 }
 

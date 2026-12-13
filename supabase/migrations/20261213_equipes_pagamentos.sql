@@ -298,8 +298,9 @@ BEGIN
     SELECT e.id, pr.id, 'pendente'
       FROM profissionais pr
       JOIN eventos e
-        ON e.status = 'aberto'
-       AND e.data_evento >= public.hoje_br()
+        ON e.status IN ('aberto', 'preenchido')   -- preenchido também: se a vaga reabrir, a pessoa já está convidada
+       AND (e.data_evento + e.hora_fim + CASE WHEN e.hora_fim <= e.hora_inicio THEN INTERVAL '1 day' ELSE INTERVAL '0' END)
+           > (NOW() AT TIME ZONE 'America/Sao_Paulo')
        AND (CASE WHEN cardinality(e.talentos_exigidos) > 0 THEN e.talentos_exigidos
                  ELSE ARRAY[e.perfil_exigido::text] END) && pr.especialidades
        AND (pr.disponivel_rede IS TRUE
@@ -346,7 +347,8 @@ BEGIN
     IF v_evento IS NULL OR NOT public.evento_e_meu(v_evento) THEN RAISE EXCEPTION 'CONVITE_NAO_ENCONTRADO'; END IF;
     UPDATE convites_escala
        SET status = 'pendente', respondido_em = NULL, aviso = 'A empresa chamou você de novo para este evento.'
-     WHERE id = p_convite AND status IN ('removido', 'desistiu', 'recusado');
+     WHERE id = p_convite AND status IN ('removido', 'desistiu', 'recusado')
+       AND EXISTS (SELECT 1 FROM eventos WHERE id = v_evento AND status <> 'cancelado');
 END;
 $$;
 REVOKE EXECUTE ON FUNCTION public.empresa_reconvidar(UUID) FROM anon, public;
@@ -390,9 +392,36 @@ CREATE TABLE IF NOT EXISTS push_inscricoes (
 );
 CREATE INDEX IF NOT EXISTS idx_push_user ON push_inscricoes(user_id);
 
+-- Só endereços dos serviços de push de verdade (o servidor do site faz POST para eles)
+ALTER TABLE push_inscricoes DROP CONSTRAINT IF EXISTS push_endpoint_valido;
+ALTER TABLE push_inscricoes ADD CONSTRAINT push_endpoint_valido CHECK (
+  endpoint ~ '^https://(fcm\.googleapis\.com|android\.googleapis\.com|web\.push\.apple\.com|[a-z0-9.-]+\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com|[a-z0-9.-]+\.push\.apple\.com)/'
+);
+
 ALTER TABLE push_inscricoes ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS push_propria ON push_inscricoes;
-CREATE POLICY push_propria ON push_inscricoes FOR ALL TO authenticated
-  USING (user_id = auth.uid()) WITH CHECK (user_id = auth.uid());
+CREATE POLICY push_propria ON push_inscricoes FOR SELECT TO authenticated
+  USING (user_id = auth.uid());
+DROP POLICY IF EXISTS push_propria_apaga ON push_inscricoes;
+CREATE POLICY push_propria_apaga ON push_inscricoes FOR DELETE TO authenticated
+  USING (user_id = auth.uid());
 REVOKE ALL ON push_inscricoes FROM anon, authenticated;
-GRANT SELECT, INSERT, UPDATE, DELETE ON push_inscricoes TO authenticated;
+GRANT SELECT, DELETE ON push_inscricoes TO authenticated;   -- gravar só pela função abaixo
+
+-- Guarda este aparelho para a conta logada. Celular compartilhado: o aparelho passa
+-- para quem entrou por último (quem saiu deixa de receber). Máximo 5 aparelhos por conta.
+CREATE OR REPLACE FUNCTION public.registrar_push(p_endpoint TEXT, p_p256dh TEXT, p_auth TEXT)
+RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+BEGIN
+    IF auth.uid() IS NULL THEN RAISE EXCEPTION 'SEM_LOGIN'; END IF;
+    INSERT INTO push_inscricoes (user_id, endpoint, p256dh, auth)
+    VALUES (auth.uid(), p_endpoint, p_p256dh, p_auth)
+    ON CONFLICT (endpoint) DO UPDATE
+       SET user_id = auth.uid(), p256dh = EXCLUDED.p256dh, auth = EXCLUDED.auth, criado_em = NOW();
+    DELETE FROM push_inscricoes
+     WHERE user_id = auth.uid()
+       AND id NOT IN (SELECT id FROM push_inscricoes WHERE user_id = auth.uid() ORDER BY criado_em DESC LIMIT 5);
+END;
+$$;
+REVOKE EXECUTE ON FUNCTION public.registrar_push(TEXT, TEXT, TEXT) FROM anon, public;
+GRANT EXECUTE ON FUNCTION public.registrar_push(TEXT, TEXT, TEXT) TO authenticated;

@@ -3,6 +3,8 @@
 -- Pré-requisitos: 20261212_auth.sql, 20261212_rls.sql, 20261212_talentos.sql,
 --                 20261212_assinaturas.sql
 -- Rodar no SQL Editor do Supabase (é idempotente).
+-- ATENÇÃO: se rodar este arquivo de novo, rode 20261213_equipes_pagamentos.sql logo depois
+-- (ele substitui partes daqui; sem isso, regras de privacidade e data voltam atrás).
 --
 -- O que muda:
 --  1. Aceite só pelo banco (RPC): respeita vagas, choque de horário, evento passado
@@ -186,13 +188,15 @@ DECLARE
 BEGIN
     IF v_prof IS NULL THEN RAISE EXCEPTION 'CONVITE_NAO_ENCONTRADO'; END IF;
 
-    -- Trava a ficha do recreador: dois aceites dele ao mesmo tempo não furam o choque de horário
+    -- Ordem das travas: ficha do recreador -> evento -> convite (a mesma ordem da edição
+    -- do evento, que trava o evento e depois os convites; assim não há deadlock).
+    -- A ficha serializa dois aceites do mesmo recreador (choque de horário);
+    -- o evento serializa dois aceites para a mesma vaga.
     PERFORM 1 FROM profissionais WHERE id = v_prof FOR UPDATE;
-    SELECT * INTO c FROM convites_escala WHERE id = p_convite AND profissional_id = v_prof FOR UPDATE;
+    SELECT * INTO c FROM convites_escala WHERE id = p_convite AND profissional_id = v_prof;
     IF NOT FOUND THEN RAISE EXCEPTION 'CONVITE_NAO_ENCONTRADO'; END IF;
-
-    -- Trava o evento para dois aceites ao mesmo tempo não passarem da vaga
     SELECT * INTO e FROM eventos WHERE id = c.evento_id FOR UPDATE;
+    SELECT * INTO c FROM convites_escala WHERE id = p_convite FOR UPDATE;  -- relê já travado
     IF e.status = 'cancelado' THEN RAISE EXCEPTION 'EVENTO_CANCELADO'; END IF;
     IF e.status = 'finalizado' THEN RAISE EXCEPTION 'EVENTO_PASSADO'; END IF;
     -- Já terminou? (considera evento que passa da meia-noite)

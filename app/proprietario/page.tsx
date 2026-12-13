@@ -177,7 +177,13 @@ function PainelProprietario() {
         eventoId = data.id;
       }
       // Convida quem tem algum dos talentos (na edição, só quem ainda não foi convidado)
-      const novos = await dispararConvitesParaEvento(eventoId, talentos);
+      // O evento já está salvo: se convidar falhar, avisa sem dizer que "não salvou"
+      let novos = 0;
+      try {
+        novos = await dispararConvitesParaEvento(eventoId, talentos);
+      } catch {
+        toast.error('Evento salvo, mas os convites não foram enviados. Toque em Editar e Salvar para tentar de novo.');
+      }
       // Aviso no celular (não trava a tela)
       if (muda) void avisarRecreadores(eventoId, 'mudou');
       else if (novos > 0) void avisarRecreadores(eventoId, 'convite');

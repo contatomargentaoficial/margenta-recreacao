@@ -40,12 +40,25 @@ export async function ativarAvisos(): Promise<EstadoAvisos> {
   const sub = (await reg.pushManager.getSubscription())
     ?? (await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: chaveParaBytes(CHAVE_PUBLICA) }));
   const json = sub.toJSON();
-  const { error } = await supabase.from('push_inscricoes').upsert(
-    { endpoint: sub.endpoint, p256dh: json.keys?.p256dh ?? '', auth: json.keys?.auth ?? '' },
-    { onConflict: 'endpoint' },
-  );
+  const { error } = await supabase.rpc('registrar_push', {
+    p_endpoint: sub.endpoint, p_p256dh: json.keys?.p256dh ?? '', p_auth: json.keys?.auth ?? '',
+  });
   if (error) throw error;
   return 'ligado';
+}
+
+/** Ao sair da conta: este aparelho deixa de receber avisos dela. */
+export async function desligarAvisosDesteAparelho(): Promise<void> {
+  try {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = await reg?.pushManager.getSubscription();
+    if (!sub) return;
+    await supabase.from('push_inscricoes').delete().eq('endpoint', sub.endpoint);
+    await sub.unsubscribe();
+  } catch {
+    // sair da conta não pode falhar por causa disso
+  }
 }
 
 /** A empresa pede o envio dos avisos de um evento (sem travar a tela se falhar). */

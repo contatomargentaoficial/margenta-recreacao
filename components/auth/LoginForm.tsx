@@ -72,6 +72,8 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
   /** Recreador que já tem conta e abriu o link de uma empresa: entra na equipe dela. */
   async function entrarNaEquipeDoLink(tipoPerfil: TipoUsuario) {
     if (!empresaConvite || tipoPerfil !== 'recreador') return;
+    // Entrar na equipe mostra seu WhatsApp para a empresa: pergunta antes
+    if (!confirm(`Entrar na equipe ${nomeEmpresaConvite || 'desta empresa'}? Ela passa a ver seu WhatsApp e a te convidar para os eventos dela.`)) return;
     const { data, error } = await supabase.rpc('entrar_na_equipe', { p_empresa: empresaConvite });
     if (error) toast.error('Não foi possível entrar na equipe por este link. Peça um link novo à empresa.');
     else toast.success(`Pronto! Agora você faz parte da equipe ${data}.`);
