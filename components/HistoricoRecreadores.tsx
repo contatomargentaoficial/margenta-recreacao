@@ -8,6 +8,7 @@ import { traduzirErro } from '@/lib/api';
 import { avisarRecreadores } from '@/lib/push';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
+import { NomeRecreador } from '@/components/PerfilRecreador';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { formatDiaSemanaBR, linkWhatsApp, telefoneWhatsApp } from '@/lib/utils';
 
@@ -77,7 +78,7 @@ export function HistoricoRecreadores({ eventosAbertos, onClose }: { eventosAbert
                 <div key={l.profissional_id} className="rounded-xl border border-gray-100 p-3" data-testid="linha-historico">
                   <div className="flex items-start justify-between gap-3">
                     <div className="min-w-0">
-                      <p className="font-semibold text-gray-900 truncate">{l.nome}</p>
+                      <p className="truncate"><NomeRecreador id={l.profissional_id} nome={l.nome} /></p>
                       <p className="text-xs text-gray-500 truncate">{l.especialidades.join(', ')}</p>
                       <p className="text-xs text-gray-600 mt-1">
                         {l.eventos} evento{l.eventos > 1 ? 's' : ''}

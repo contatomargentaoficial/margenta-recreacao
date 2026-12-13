@@ -81,6 +81,9 @@ const ERROS: Record<string, string> = {
   SEM_TALENTO_DA_VAGA: 'Essa pessoa não tem nenhum dos talentos que este evento pede.',
   NOTA_GRANDE: 'A nota passou de 1000 caracteres. Encurte e tente de novo.',
   JANELA_INVALIDA: 'Escolha entre 1 e 168 horas.',
+  NAO_PODE_AVALIAR: 'Você só pode avaliar quem trabalhou em um evento seu que já aconteceu.',
+  NOTA_INVALIDA: 'Escolha de 1 a 5 estrelas.',
+  COMENTARIO_GRANDE: 'O comentário passou de 500 caracteres.',
   EMPRESA_NAO_ENCONTRADA: 'Link de equipe inválido. Peça um link novo à empresa.',
 };
 

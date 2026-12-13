@@ -1,5 +1,6 @@
 'use client';
 
+import { Estrelas, ListaAvaliacoes, type Avaliacao } from '@/components/PerfilRecreador';
 import { useState, useEffect, useCallback } from 'react';
 import {
   formatTimeBR, formatCurrencyBR, formatDiaSemanaBR, linkMapa, linkWhatsApp, telefoneWhatsApp, eventoAindaVale,
@@ -329,6 +330,15 @@ function Perfil({ cadastro, nome, email, userId, aoSalvar }: { cadastro: Cadastr
   const [pix, setPix] = useState(cadastro.pix_chave ?? '');
   const [rede, setRede] = useState(cadastro.disponivel_rede);
   const [pausado, setPausado] = useState(cadastro.status === 'indisponivel');
+  const [apresentacao, setApresentacao] = useState('');
+  const [aval, setAval] = useState<{ total: number; media: number | null; avaliacoes: Avaliacao[] } | null>(null);
+  useEffect(() => {
+    let vivo = true;
+    supabase.from('profissionais').select('apresentacao').eq('user_id', userId).maybeSingle()
+      .then(({ data }) => { if (vivo) setApresentacao((data?.apresentacao as string | null) ?? ''); });
+    supabase.rpc('minhas_avaliacoes').then(({ data }) => { if (vivo) setAval(data as typeof aval); });
+    return () => { vivo = false; };
+  }, [userId]);
   const [salvando, setSalvando] = useState(false);
   const [msg, setMsg] = useState('');
 
@@ -341,6 +351,7 @@ function Perfil({ cadastro, nome, email, userId, aoSalvar }: { cadastro: Cadastr
       especialidades: talentos,
       telefone,
       pix_chave: pix || null,
+      apresentacao: apresentacao.trim() || null,
       disponivel_rede: rede,
       status: pausado ? 'indisponivel' : 'ativo',
     }).eq('user_id', userId);
@@ -358,6 +369,13 @@ function Perfil({ cadastro, nome, email, userId, aoSalvar }: { cadastro: Cadastr
       <Input id="telefone" label="WhatsApp" type="tel" value={telefone} onChange={e => setTelefone(e.target.value)} placeholder="(11) 98888-0000" />
       <Input id="pix" label="Chave PIX (para receber o cachê)" value={pix} onChange={e => setPix(e.target.value)} />
       <p className="text-xs text-gray-500">Para empresas da rede, seu WhatsApp e seu PIX só aparecem depois que você aceita um evento delas (o PIX serve para te pagarem o cachê). Empresas de que você faz parte da equipe veem seu WhatsApp.</p>
+      <div>
+        <label htmlFor="apresentacao" className="text-sm font-semibold text-gray-700">Minha apresentação (as empresas leem)</label>
+        <textarea id="apresentacao" value={apresentacao} onChange={e => setApresentacao(e.target.value)} maxLength={300} rows={4}
+          placeholder="Conte em poucas palavras quem você é e como é o seu trabalho. É a sua propaganda para as empresas."
+          className="mt-1 w-full rounded-lg border border-gray-200 p-2 text-sm" />
+        <p className="text-right text-xs text-gray-400">{apresentacao.length}/300</p>
+      </div>
       <TalentoPicker label="Meus talentos" ajuda="Toque para marcar ou desmarcar." value={talentos} onChange={setTalentos} />
 
       <label className="flex items-start gap-3 text-sm text-gray-700">
@@ -368,6 +386,14 @@ function Perfil({ cadastro, nome, email, userId, aoSalvar }: { cadastro: Cadastr
         <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">
           Hoje nenhuma empresa consegue te convidar. Marque a opção acima ou peça o link da equipe a uma empresa.
         </p>
+      )}
+      {aval && (
+        <div>
+          <p className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-2">
+            Minhas avaliações {aval.media != null && <><Estrelas nota={aval.media} /><span className="font-normal text-gray-600">{aval.media} ({aval.total})</span></>}
+          </p>
+          <ListaAvaliacoes itens={aval.avaliacoes} />
+        </div>
       )}
       <MinhasEquipes />
       <CartaoAvisos />

@@ -16,6 +16,7 @@ import { HistoricoPagamentos } from '@/components/HistoricoPagamentos';
 import { Skeleton, SkeletonCartoes } from '@/components/ui/Skeleton';
 import { useLockScroll } from '@/lib/useLockScroll';
 import { avisarRecreadores } from '@/lib/push';
+import { NomeRecreador } from '@/components/PerfilRecreador';
 import { HistoricoRecreadores } from '@/components/HistoricoRecreadores';
 import {
   Plus, Calendar, Clock, MapPin, DollarSign, UserPlus, Users,
@@ -532,6 +533,7 @@ interface LinhaEscala {
   da_minha_equipe: boolean;
   pix_chave: string | null;
   talento: string | null;
+  profissional_id: string;
 }
 
 const ROTULO: Record<string, { t: string; c: string }> = {
@@ -621,7 +623,7 @@ function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void 
                 {doGrupo.map(l => (
               <div key={l.convite_id} className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 p-3">
                 <div className="min-w-0">
-                  <p className="font-semibold text-gray-900 truncate">{l.nome} {l.da_minha_equipe && <span className="text-xs font-normal text-indigo-600">· sua equipe</span>}</p>
+                  <p className="truncate"><NomeRecreador id={l.profissional_id} nome={l.nome} /> {l.da_minha_equipe && <span className="text-xs font-normal text-indigo-600">· sua equipe</span>}</p>
                   <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold ${ROTULO[l.status]?.c ?? ''}`}>{ROTULO[l.status]?.t ?? l.status}</span>
                   {l.aviso && l.status === 'pendente' && <p className="text-xs text-amber-700 mt-1">Aguardando novo aceite (evento mudou)</p>}
                 </div>
