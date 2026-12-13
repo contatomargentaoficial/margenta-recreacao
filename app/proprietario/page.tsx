@@ -16,10 +16,11 @@ import { HistoricoPagamentos } from '@/components/HistoricoPagamentos';
 import { Skeleton, SkeletonCartoes } from '@/components/ui/Skeleton';
 import { useLockScroll } from '@/lib/useLockScroll';
 import { avisarRecreadores } from '@/lib/push';
+import { HistoricoRecreadores } from '@/components/HistoricoRecreadores';
 import {
   Plus, Calendar, Clock, MapPin, DollarSign, UserPlus, Users,
   CheckCircle, XCircle, AlertCircle, Edit, Ban,
-  RefreshCw, X, LogOut, MessageCircle, Copy,
+  RefreshCw, X, LogOut, MessageCircle, Copy, Star, History,
 } from 'lucide-react';
 
 interface Evento {
@@ -40,6 +41,8 @@ interface Evento {
   observacoes?: string | null;
   contato_local?: string | null;
   pagamento_info?: string | null;
+  abrir_rede_em?: string | null;
+  rede_aberta_em?: string | null;
 }
 
 interface FormData {
@@ -105,10 +108,19 @@ function PainelProprietario() {
   const [aviso, setAviso] = useState<{ texto: string; evento?: Evento } | null>(null);
   const [escalaDe, setEscalaDe] = useState<Evento | null>(null);
   const [showEquipe, setShowEquipe] = useState(false);
+  const [showHistorico, setShowHistorico] = useState(false);
+  /** Horas só-favoritos pedidas no evento novo ('' = convida todos de uma vez). */
+  const [horasFavoritos, setHorasFavoritos] = useState('');
+  const [temFavoritos, setTemFavoritos] = useState(false);
   const { assinatura, recarregar: recarregarAssinatura } = useAssinatura(user.id);
   const [showAssinatura, setShowAssinatura] = useState(false);
   const [formData, setFormData] = useState<FormData>(FORM_VAZIO);
-  useLockScroll(showModal || !!escalaDe || showEquipe || showAssinatura);
+  useLockScroll(showModal || !!escalaDe || showEquipe || showAssinatura || showHistorico);
+
+  useEffect(() => {
+    supabase.from('empresa_recreador_notas').select('profissional_id', { count: 'exact', head: true }).eq('favorito', true)
+      .then(({ count }) => setTemFavoritos((count ?? 0) > 0));
+  }, [showHistorico]);
 
   const buscar = useCallback(() => supabase
     .from('eventos')
@@ -207,7 +219,7 @@ function PainelProprietario() {
       // O evento já está salvo: se convidar falhar, avisa sem dizer que "não salvou"
       let novos = 0;
       try {
-        novos = await dispararConvitesParaEvento(eventoId);
+        novos = await dispararConvitesParaEvento(eventoId, !editingEvento && horasFavoritos ? Number(horasFavoritos) : undefined);
       } catch {
         toast.error('Evento salvo, mas os convites não foram enviados. Toque em Editar e Salvar para tentar de novo.');
       }
@@ -238,6 +250,7 @@ function PainelProprietario() {
   const abrirNovo = () => {
     if (!podeCriarEvento(assinatura)) { setShowAssinatura(true); return; }
     setEditingEvento(null);
+    setHorasFavoritos('');
     setFormData(FORM_VAZIO);
     setFuncoes([novaFuncao()]);
     setErroForm('');
@@ -276,6 +289,14 @@ function PainelProprietario() {
       toast.success(`Evento "${evento.titulo}" cancelado.`);
       void avisarRecreadores(evento.id, 'cancelado');
     }
+    carregarEventos(true);
+  };
+
+  const abrirRede = async (evento: Evento) => {
+    const { data, error } = await supabase.rpc('abrir_rede_evento', { p_evento: evento.id });
+    if (error) { toast.error(traduzirErro(error)); return; }
+    toast.success(`Evento aberto para todos${data ? `: ${data} convite${data > 1 ? 's' : ''} novo${data > 1 ? 's' : ''}` : ''}.`);
+    if (data > 0) void avisarRecreadores(evento.id, 'convite');
     carregarEventos(true);
   };
 
@@ -332,6 +353,14 @@ function PainelProprietario() {
           </span>
         </button>
 
+        <button onClick={() => setShowHistorico(true)} className="mb-6 w-full flex items-center gap-3 rounded-xl border-2 border-dashed border-amber-200 bg-white p-4 text-left hover:border-amber-400">
+          <History className="w-6 h-6 text-amber-600 shrink-0" />
+          <span>
+            <span className="block font-bold text-gray-900">Já trabalharam comigo</span>
+            <span className="block text-sm text-gray-500">Seu histórico de recreadores: favoritos, notas privadas e convite direto.</span>
+          </span>
+        </button>
+
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
           <StatCard title="Próximos" value={proximos.length} icon={Calendar} color="bg-indigo-500" />
           <StatCard title="Completos" value={proximos.filter(e => e.status === 'preenchido').length} icon={CheckCircle} color="bg-emerald-500" />
@@ -344,7 +373,7 @@ function PainelProprietario() {
             proximos.length === 0 ? <div className="text-center py-16 text-gray-500">Nenhum evento futuro. Toque em “Novo” para criar.</div> :
             proximos.map(e => (
               <CartaoEvento key={e.id} e={e} empresa={nomeEmpresa}
-                onEscala={() => setEscalaDe(e)} onEditar={() => handleEdit(e)} onCancelar={() => handleCancelar(e)} />
+                onEscala={() => setEscalaDe(e)} onEditar={() => handleEdit(e)} onCancelar={() => handleCancelar(e)} onAbrirRede={() => abrirRede(e)} />
             ))
           }
           {!loading && passadosOuCancelados.length > 0 && (
@@ -376,6 +405,11 @@ function PainelProprietario() {
       </div>
 
       {escalaDe && <ModalEscala evento={escalaDe} onClose={() => { setEscalaDe(null); carregarEventos(true); }} />}
+      {showHistorico && (
+        <HistoricoRecreadores
+          eventosAbertos={proximos.filter(e => e.vagas_confirmadas < e.vagas_totais).map(e => ({ id: e.id, titulo: e.titulo, data_evento: e.data_evento }))}
+          onClose={() => setShowHistorico(false)} />
+      )}
       {showEquipe && <ModalEquipe empresaId={user.id} empresa={nomeEmpresa} onClose={() => setShowEquipe(false)} />}
 
       {showModal && (
@@ -405,6 +439,19 @@ function PainelProprietario() {
                   className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500" />
               </div>
               <FuncoesEvento value={funcoes} onChange={setFuncoes} />
+              {!editingEvento && temFavoritos && (
+                <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900 space-y-2">
+                  <label htmlFor="favoritos-primeiro" className="flex items-center gap-2 font-semibold"><Star className="w-4 h-4" /> Oferecer primeiro aos meus favoritos</label>
+                  <select id="favoritos-primeiro" value={horasFavoritos} onChange={e => setHorasFavoritos(e.target.value)}
+                    className="w-full rounded-xl border border-amber-200 bg-white p-2 text-gray-900">
+                    <option value="">Não, convidar todos de uma vez</option>
+                    <option value="6">Sim, por 6 horas</option>
+                    <option value="24">Sim, por 24 horas</option>
+                    <option value="48">Sim, por 48 horas</option>
+                  </select>
+                  <p className="text-xs text-amber-800">Depois desse prazo o evento abre sozinho para o resto da equipe e da rede.</p>
+                </div>
+              )}
               {erroForm && <p className="text-sm font-medium text-rose-600" role="alert">{erroForm}</p>}
               <Button type="submit" className="w-full py-4 mt-4" isLoading={submitting}>{editingEvento ? 'Salvar' : 'Criar e convidar'}</Button>
             </form>
@@ -415,9 +462,10 @@ function PainelProprietario() {
   );
 }
 
-function CartaoEvento({ e, empresa, onEscala, onEditar, onCancelar }: {
-  e: Evento; empresa: string; onEscala: () => void; onEditar: () => void; onCancelar: () => void;
+function CartaoEvento({ e, empresa, onEscala, onEditar, onCancelar, onAbrirRede }: {
+  e: Evento; empresa: string; onEscala: () => void; onEditar: () => void; onCancelar: () => void; onAbrirRede: () => void;
 }) {
+  const soFavoritos = !!e.abrir_rede_em && !e.rede_aberta_em && new Date(e.abrir_rede_em) > new Date();
   const faltam = Math.max(e.vagas_totais - e.vagas_confirmadas, 0);
   const status = faltam === 0
     ? { label: 'Completo', color: 'bg-emerald-100 text-emerald-800', Icon: CheckCircle }
@@ -451,6 +499,12 @@ function CartaoEvento({ e, empresa, onEscala, onEditar, onCancelar }: {
             <span key={t} className="px-2 py-0.5 rounded-full bg-indigo-50 text-xs font-semibold text-indigo-700">{n > 0 ? `${n}× ${t}` : t}</span>
           ))}
         </div>
+        {soFavoritos && (
+          <p className="mb-4 flex flex-wrap items-center gap-2 rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900">
+            <Star className="w-4 h-4" /> Só favoritos até {new Date(e.abrir_rede_em as string).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.
+            <button onClick={onAbrirRede} className="font-semibold underline">Abrir para todos agora</button>
+          </p>
+        )}
         <div className="flex flex-wrap gap-2 pt-4 border-t border-gray-100">
           <Button size="sm" onClick={onEscala}><Users className="w-4 h-4" /> Quem vai</Button>
           {faltam > 0 && (
