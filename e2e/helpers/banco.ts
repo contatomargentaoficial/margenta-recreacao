@@ -1,0 +1,174 @@
+/**
+ * Acesso ao banco de TESTE para preparar cenários e conferir resultados.
+ * Recusa rodar contra qualquer Supabase que não seja local, para nunca
+ * criar ou apagar dados no projeto de produção.
+ */
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { randomUUID } from 'node:crypto';
+
+const URL = process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321';
+const ANON = process.env.SUPABASE_ANON_KEY ?? '';
+const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY ?? '';
+
+export const SENHA = 'Teste@12345';
+
+function garantirBancoDeTeste() {
+  const host = new globalThis.URL(URL).hostname;
+  const local = ['127.0.0.1', 'localhost', '::1'].includes(host) || host.endsWith('.local');
+  if (!local && process.env.E2E_PERMITIR_REMOTO !== '1') {
+    throw new Error(
+      `Os testes E2E só rodam contra um Supabase local (recebido: ${host}). ` +
+        'Isso protege o banco de produção. Use `supabase start --workdir e2e`.'
+    );
+  }
+  if (!ANON || !SERVICE) {
+    throw new Error('Defina SUPABASE_ANON_KEY e SUPABASE_SERVICE_ROLE_KEY (saída de `supabase status -o env --workdir e2e`).');
+  }
+}
+
+let _admin: SupabaseClient | null = null;
+/** Cliente com chave de serviço: só para montar cenários (ignora RLS). */
+export function admin(): SupabaseClient {
+  garantirBancoDeTeste();
+  _admin ??= createClient(URL, SERVICE, { auth: { persistSession: false, autoRefreshToken: false } });
+  return _admin;
+}
+
+/** Cliente logado como um usuário real (respeita RLS), para testar as regras do banco. */
+export async function comoUsuario(email: string, senha = SENHA): Promise<SupabaseClient> {
+  garantirBancoDeTeste();
+  const c = createClient(URL, ANON, { auth: { persistSession: false, autoRefreshToken: false } });
+  const { error } = await c.auth.signInWithPassword({ email, password: senha });
+  if (error) throw error;
+  return c;
+}
+
+export const unico = (prefixo: string) => `${prefixo}-${randomUUID().slice(0, 8)}`;
+export const emailUnico = (prefixo: string) => `${unico(prefixo)}@example.com`;
+
+/** Data (AAAA-MM-DD) daqui a N dias, no fuso de Brasília (o mesmo do banco: hoje_br()). */
+export function daquiADias(n: number): string {
+  const hojeBR = new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo' }).format(new Date());
+  const d = new Date(`${hojeBR}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+export interface Empresa { id: string; email: string; nome: string; empresa_nome: string }
+export interface Recreador { user_id: string; profissional_id: string; email: string; nome: string }
+
+export async function criarEmpresa(): Promise<Empresa> {
+  const email = emailUnico('empresa');
+  const empresa_nome = unico('Empresa Teste');
+  const nome = 'Dona Teste';
+  const { data, error } = await admin().auth.admin.createUser({
+    email,
+    password: SENHA,
+    email_confirm: true,
+    user_metadata: { tipo: 'proprietario', nome, empresa_nome },
+  });
+  if (error) throw error;
+  return { id: data.user.id, email, nome, empresa_nome };
+}
+
+export async function criarAdmin(): Promise<Empresa> {
+  const e = await criarEmpresa();
+  const { error } = await admin().from('admins').insert({ user_id: e.id });
+  if (error) throw error;
+  return e;
+}
+
+export async function criarRecreador(opcoes: {
+  talentos: string[];
+  disponivel_rede?: boolean;
+  empresa_id?: string;
+}): Promise<Recreador> {
+  const email = emailUnico('recreador');
+  const nome = unico('Recreador');
+  const { data, error } = await admin().auth.admin.createUser({
+    email,
+    password: SENHA,
+    email_confirm: true,
+    user_metadata: {
+      tipo: 'recreador',
+      nome,
+      telefone: '(11) 98888-0000',
+      especialidades: opcoes.talentos,
+      disponivel_rede: opcoes.disponivel_rede ?? true,
+      empresa_id: opcoes.empresa_id,
+    },
+  });
+  if (error) throw error;
+  const { data: prof, error: e2 } = await admin()
+    .from('profissionais')
+    .select('id')
+    .eq('user_id', data.user.id)
+    .single();
+  if (e2) throw e2;
+  return { user_id: data.user.id, profissional_id: prof.id, email, nome };
+}
+
+/** Talento exclusivo do teste, para o convite não vazar para recreadores de outros testes. */
+export async function criarTalento(): Promise<string> {
+  const nome = unico('Talento');
+  const { error } = await admin().from('talentos').insert({ nome, criado_por: null });
+  if (error) throw error;
+  return nome;
+}
+
+export async function criarEvento(
+  empresaId: string,
+  talento: string,
+  extra: Partial<{ titulo: string; vagas_totais: number; data_evento: string; hora_inicio: string; hora_fim: string }> = {}
+): Promise<{ id: string; titulo: string }> {
+  const titulo = extra.titulo ?? unico('Festa');
+  const { data, error } = await admin()
+    .from('eventos')
+    .insert({
+      titulo,
+      cliente: 'Cliente Teste',
+      data_evento: extra.data_evento ?? daquiADias(30),
+      hora_inicio: extra.hora_inicio ?? '14:00',
+      hora_fim: extra.hora_fim ?? '18:00',
+      localizacao: 'Rua Teste, 100, Jundiaí',
+      valor_cache: 150,
+      perfil_exigido: talento,
+      talentos_exigidos: [talento],
+      vagas_totais: extra.vagas_totais ?? 1,
+      proprietario_id: empresaId,
+    })
+    .select('id')
+    .single();
+  if (error) throw error;
+  return { id: data.id, titulo };
+}
+
+export async function convidar(eventoId: string, profissionalIds: string[]) {
+  const { error } = await admin()
+    .from('convites_escala')
+    .insert(profissionalIds.map((p) => ({ evento_id: eventoId, profissional_id: p, status: 'pendente' })));
+  if (error) throw error;
+}
+
+export async function statusConvite(eventoId: string, profissionalId: string): Promise<string> {
+  const { data, error } = await admin()
+    .from('convites_escala')
+    .select('status')
+    .eq('evento_id', eventoId)
+    .eq('profissional_id', profissionalId)
+    .single();
+  if (error) throw error;
+  return data.status;
+}
+
+export async function evento(eventoId: string) {
+  const { data, error } = await admin().from('eventos').select('*').eq('id', eventoId).single();
+  if (error) throw error;
+  return data;
+}
+
+export async function assinatura(empresaId: string) {
+  const { data, error } = await admin().from('assinaturas').select('*').eq('empresa_id', empresaId).single();
+  if (error) throw error;
+  return data;
+}
