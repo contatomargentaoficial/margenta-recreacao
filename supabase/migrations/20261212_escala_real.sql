@@ -79,11 +79,28 @@ BEGIN
         END IF;
     END IF;
 
+    -- Cancelado é definitivo: não reabre nem muda os dados (só a contagem interna)
+    IF OLD.status = 'cancelado' AND (
+         NEW.status <> 'cancelado'
+         OR (NEW.titulo, NEW.cliente, NEW.data_evento, NEW.hora_inicio, NEW.hora_fim, NEW.localizacao,
+             NEW.valor_cache, NEW.vagas_totais, NEW.observacoes, NEW.contato_local, NEW.pagamento_info,
+             NEW.talentos_exigidos)
+            IS DISTINCT FROM
+            (OLD.titulo, OLD.cliente, OLD.data_evento, OLD.hora_inicio, OLD.hora_fim, OLD.localizacao,
+             OLD.valor_cache, OLD.vagas_totais, OLD.observacoes, OLD.contato_local, OLD.pagamento_info,
+             OLD.talentos_exigidos)) THEN
+        RAISE EXCEPTION 'EVENTO_CANCELADO' USING HINT = 'Evento cancelado não pode ser alterado. Crie um novo.';
+    END IF;
+
     IF NEW.vagas_totais IS NULL OR NEW.vagas_totais < 1 THEN
         RAISE EXCEPTION 'VAGAS_INVALIDAS' USING HINT = 'O evento precisa de pelo menos 1 vaga.';
     END IF;
 
     SELECT COUNT(*)::int INTO n FROM convites_escala WHERE evento_id = NEW.id AND status = 'confirmado';
+    IF NEW.vagas_totais < n AND NEW.vagas_totais IS DISTINCT FROM OLD.vagas_totais THEN
+        RAISE EXCEPTION 'VAGAS_MENOR_QUE_CONFIRMADOS'
+          USING HINT = 'Já há mais confirmados do que essas vagas. Tire alguém da escala antes.';
+    END IF;
     NEW.vagas_confirmadas := n;
     IF NEW.status NOT IN ('cancelado', 'finalizado') THEN
         NEW.status := CASE WHEN n >= NEW.vagas_totais THEN 'preenchido' ELSE 'aberto' END;
@@ -169,13 +186,20 @@ DECLARE
 BEGIN
     IF v_prof IS NULL THEN RAISE EXCEPTION 'CONVITE_NAO_ENCONTRADO'; END IF;
 
-    SELECT * INTO c FROM convites_escala WHERE id = p_convite AND profissional_id = v_prof;
+    -- Trava a ficha do recreador: dois aceites dele ao mesmo tempo não furam o choque de horário
+    PERFORM 1 FROM profissionais WHERE id = v_prof FOR UPDATE;
+    SELECT * INTO c FROM convites_escala WHERE id = p_convite AND profissional_id = v_prof FOR UPDATE;
     IF NOT FOUND THEN RAISE EXCEPTION 'CONVITE_NAO_ENCONTRADO'; END IF;
 
     -- Trava o evento para dois aceites ao mesmo tempo não passarem da vaga
     SELECT * INTO e FROM eventos WHERE id = c.evento_id FOR UPDATE;
     IF e.status = 'cancelado' THEN RAISE EXCEPTION 'EVENTO_CANCELADO'; END IF;
-    IF e.data_evento < public.hoje_br() THEN RAISE EXCEPTION 'EVENTO_PASSADO'; END IF;
+    IF e.status = 'finalizado' THEN RAISE EXCEPTION 'EVENTO_PASSADO'; END IF;
+    -- Já terminou? (considera evento que passa da meia-noite)
+    IF (e.data_evento + e.hora_fim + CASE WHEN e.hora_fim <= e.hora_inicio THEN INTERVAL '1 day' ELSE INTERVAL '0' END)
+         < (NOW() AT TIME ZONE 'America/Sao_Paulo') THEN
+        RAISE EXCEPTION 'EVENTO_PASSADO';
+    END IF;
     IF c.status = 'removido' THEN RAISE EXCEPTION 'RESPOSTA_INVALIDA'; END IF;
 
     IF p_resposta = 'confirmado' THEN
@@ -249,7 +273,8 @@ $$;
 -- ---------- 6. O QUE A EMPRESA VÊ ----------
 -- Escala do evento: nome e talentos de todos os convidados; WhatsApp só de quem
 -- confirmou (ou é da própria equipe). PIX e e-mail nunca.
-CREATE OR REPLACE FUNCTION public.escala_do_evento(p_evento UUID)
+DROP FUNCTION IF EXISTS public.escala_do_evento(UUID);
+CREATE FUNCTION public.escala_do_evento(p_evento UUID)
 RETURNS TABLE (convite_id UUID, status TEXT, respondido_em TIMESTAMPTZ, aviso TEXT,
                nome TEXT, especialidades TEXT[], telefone TEXT, da_minha_equipe BOOLEAN)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$

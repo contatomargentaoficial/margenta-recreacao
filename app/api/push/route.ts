@@ -1,0 +1,96 @@
+import { createClient } from '@supabase/supabase-js';
+import { sendNotification, setVapidDetails } from 'web-push';
+import { formatDiaSemanaBR, formatTimeBR, formatCurrencyBR } from '@/lib/utils';
+
+/**
+ * Envia aviso no celular dos recreadores de um evento.
+ * Quem chama é a empresa dona do evento (com o token de login dela).
+ * Corpo: { eventoId, tipo: 'convite' | 'mudou' | 'cancelado' }
+ *
+ * Precisa destas variáveis na Vercel (nunca no navegador, exceto a pública):
+ *   NEXT_PUBLIC_VAPID_PUBLIC_KEY, VAPID_PRIVATE_KEY, VAPID_SUBJECT (mailto:...),
+ *   SUPABASE_SERVICE_ROLE_KEY
+ */
+type Tipo = 'convite' | 'mudou' | 'cancelado';
+
+export async function POST(request: Request) {
+  const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const servico = process.env.SUPABASE_SERVICE_ROLE_KEY;
+  const vapidPub = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
+  const vapidPriv = process.env.VAPID_PRIVATE_KEY;
+  if (!url || !anon || !servico || !vapidPub || !vapidPriv) {
+    // Sem configuração, o app segue funcionando; só não manda aviso
+    return Response.json({ enviados: 0, motivo: 'push_nao_configurado' });
+  }
+
+  const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
+  if (!token) return Response.json({ erro: 'sem_login' }, { status: 401 });
+
+  let corpo: { eventoId?: string; tipo?: Tipo };
+  try { corpo = await request.json(); } catch { return Response.json({ erro: 'corpo_invalido' }, { status: 400 }); }
+  const { eventoId, tipo } = corpo;
+  if (!eventoId || !tipo || !['convite', 'mudou', 'cancelado'].includes(tipo)) {
+    return Response.json({ erro: 'corpo_invalido' }, { status: 400 });
+  }
+
+  // Quem está pedindo? (confere o login com o próprio Supabase)
+  const admin = createClient(url, servico, { auth: { persistSession: false } });
+  const { data: quem, error: erroLogin } = await admin.auth.getUser(token);
+  if (erroLogin || !quem.user) return Response.json({ erro: 'sem_login' }, { status: 401 });
+
+  // Só a dona do evento dispara os avisos dele
+  const { data: evento } = await admin
+    .from('eventos')
+    .select('id, titulo, data_evento, hora_inicio, valor_cache, proprietario_id')
+    .eq('id', eventoId)
+    .maybeSingle();
+  if (!evento || evento.proprietario_id !== quem.user.id) {
+    return Response.json({ erro: 'evento_nao_encontrado' }, { status: 404 });
+  }
+
+  const status = tipo === 'cancelado' ? ['pendente', 'confirmado'] : ['pendente'];
+  let consulta = admin
+    .from('convites_escala')
+    .select('profissional:profissionais(user_id)')
+    .eq('evento_id', eventoId)
+    .in('status', status);
+  if (tipo === 'mudou') consulta = consulta.not('aviso', 'is', null);
+  const { data: convites } = await consulta;
+  const userIds = (convites ?? [])
+    .map(c => (c.profissional as unknown as { user_id: string | null } | null)?.user_id)
+    .filter((id): id is string => !!id);
+  if (userIds.length === 0) return Response.json({ enviados: 0 });
+
+  const { data: inscricoes } = await admin
+    .from('push_inscricoes')
+    .select('id, endpoint, p256dh, auth')
+    .in('user_id', userIds);
+
+  const { data: perfil } = await admin.from('perfis').select('empresa_nome, nome').eq('id', quem.user.id).maybeSingle();
+  const empresa = perfil?.empresa_nome || perfil?.nome || 'Uma empresa';
+  const quando = `${formatDiaSemanaBR(evento.data_evento)}, ${formatTimeBR(evento.hora_inicio)}`;
+  const mensagem = {
+    convite: { title: `Vaga nova: ${evento.titulo}`, body: `${empresa} · ${quando} · ${formatCurrencyBR(Number(evento.valor_cache))}. Toque para responder.` },
+    mudou: { title: `Evento mudou: ${evento.titulo}`, body: `${empresa} alterou o evento (${quando}). Confira e confirme de novo.` },
+    cancelado: { title: `Evento cancelado: ${evento.titulo}`, body: `${empresa} cancelou o evento de ${quando}.` },
+  }[tipo];
+
+  setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:contatomargentaoficial@gmail.com', vapidPub, vapidPriv);
+  const payload = JSON.stringify({ ...mensagem, url: '/recreador', tag: `evento-${evento.id}` });
+
+  let enviados = 0;
+  const vencidas: string[] = [];
+  await Promise.all((inscricoes ?? []).map(async i => {
+    try {
+      await sendNotification({ endpoint: i.endpoint, keys: { p256dh: i.p256dh, auth: i.auth } }, payload, { TTL: 60 * 60 * 24 });
+      enviados++;
+    } catch (err) {
+      const codigo = (err as { statusCode?: number }).statusCode;
+      if (codigo === 404 || codigo === 410) vencidas.push(i.id); // aparelho desinstalou ou trocou
+    }
+  }));
+  if (vencidas.length) await admin.from('push_inscricoes').delete().in('id', vencidas);
+
+  return Response.json({ enviados });
+}

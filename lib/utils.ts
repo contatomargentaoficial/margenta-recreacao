@@ -80,3 +80,12 @@ export function linkWhatsApp(texto: string, telefone?: string | null): string {
   const num = telefoneWhatsApp(telefone);
   return `https://wa.me/${num ?? ''}?text=${encodeURIComponent(texto)}`;
 }
+
+/** O evento ainda não passou? Considera festa que vira a meia-noite (fim <= início). */
+export function eventoAindaVale(dataEvento: string, horaInicio: string, horaFim: string): boolean {
+  const hoje = hojeISO();
+  if (dataEvento >= hoje) return true;
+  const [y, m, d] = hoje.split('-').map(Number);
+  const ontem = new Date(Date.UTC(y, m - 1, d - 1)).toISOString().slice(0, 10);
+  return dataEvento === ontem && horaFim.slice(0, 5) <= horaInicio.slice(0, 5);
+}

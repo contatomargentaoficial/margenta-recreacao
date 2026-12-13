@@ -2,6 +2,10 @@
 -- MARGENTA RECREAÇÃO - REGRAS DE SEGURANÇA (RLS)
 -- Substitui o acesso aberto (anon_all_*) por regras por usuário logado.
 -- Pré-requisito: 20261212_auth.sql
+--
+-- ATENÇÃO: NÃO rodar de novo depois de 20261212_escala_real.sql e 20261213_equipes_pagamentos.sql.
+-- Este arquivo devolve permissões que aquelas migrações fecharam (telefone/PIX abertos,
+-- convite editável direto). Se precisar reaplicar, rode em seguida as duas de novo.
 -- ========================================================
 
 -- Funções auxiliares (SECURITY DEFINER evita recursão entre políticas)

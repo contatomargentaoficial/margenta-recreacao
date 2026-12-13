@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { PWAProvider } from "@/components/PWAProvider";
+import { Toaster } from "sonner";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
@@ -20,6 +21,7 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   themeColor: "#4f46e5",
+  viewportFit: "cover", // sem isso o iPhone ignora as safe areas (env(safe-area-inset-*))
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
@@ -27,10 +29,11 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
     <html lang="pt-BR" className={`${inter.variable} h-full antialiased`}>
       <head>
         <link rel="icon" href="/favicon.ico" sizes="any" />
-        <link rel="apple-touch-icon" href="/icon-192.png" />
+        <link rel="apple-touch-icon" href="/icon-192.svg" />
       </head>
       <body className="min-h-full flex flex-col bg-gray-50 font-sans text-gray-900">
         <PWAProvider>{children}</PWAProvider>
+        <Toaster position="top-right" />
       </body>
     </html>
   );

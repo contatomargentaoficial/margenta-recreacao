@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
-import { formatTimeBR, formatCurrencyBR, formatDiaSemanaBR, hojeISO, linkWhatsApp, telefoneWhatsApp } from '@/lib/utils';
+import { formatTimeBR, formatCurrencyBR, formatDiaSemanaBR, hojeISO, linkWhatsApp, telefoneWhatsApp, eventoAindaVale } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -12,10 +12,14 @@ import { dispararConvitesParaEvento, traduzirErro } from '@/lib/api';
 import { TalentoPicker } from '@/components/TalentoPicker';
 import { PlanoBanner, ModalPagamentoPix, useAssinatura, podeCriarEvento, mensagemLimitePlano } from '@/components/PlanoBanner';
 import { toast } from 'sonner';
+import { HistoricoPagamentos } from '@/components/HistoricoPagamentos';
+import { Skeleton, SkeletonCartoes } from '@/components/ui/Skeleton';
+import { useLockScroll } from '@/lib/useLockScroll';
+import { avisarRecreadores } from '@/lib/push';
 import {
   Plus, Calendar, Clock, MapPin, DollarSign, UserPlus, Users,
-  CheckCircle, XCircle, AlertCircle, Edit, Ban, Trash2,
-  RefreshCw, Loader2, X, LogOut, MessageCircle, Copy,
+  CheckCircle, XCircle, AlertCircle, Edit, Ban,
+  RefreshCw, X, LogOut, MessageCircle, Copy,
 } from 'lucide-react';
 
 interface Evento {
@@ -86,6 +90,7 @@ function PainelProprietario() {
   const { assinatura, recarregar: recarregarAssinatura } = useAssinatura(user.id);
   const [showAssinatura, setShowAssinatura] = useState(false);
   const [formData, setFormData] = useState<FormData>(FORM_VAZIO);
+  useLockScroll(showModal || !!escalaDe || showEquipe || showAssinatura);
 
   const buscar = useCallback(() => supabase
     .from('eventos')
@@ -122,7 +127,10 @@ function PainelProprietario() {
     e.preventDefault();
     setErroForm('');
     if (talentos.length === 0) { setErroForm('Escolha pelo menos um talento para o evento.'); return; }
-    if (!editingEvento && formData.data_evento < hojeISO()) { setErroForm('A data do evento já passou.'); return; }
+    // Na edição, só reclama se a data foi mudada para o passado
+    if (formData.data_evento < hojeISO() && (!editingEvento || formData.data_evento !== editingEvento.data_evento)) {
+      setErroForm('A data do evento já passou.'); return;
+    }
     if (formData.hora_fim === formData.hora_inicio) { setErroForm('O horário de fim precisa ser diferente do início.'); return; }
     if (Number(formData.vagas_totais) < 1) { setErroForm('O evento precisa de pelo menos 1 vaga.'); return; }
     if (!(Number(formData.valor_cache) > 0)) { setErroForm('Informe o cachê.'); return; }
@@ -144,11 +152,11 @@ function PainelProprietario() {
     };
 
     // Mudança que pesa na decisão de quem já confirmou: avisa antes de salvar
-    if (editingEvento && editingEvento.vagas_confirmadas > 0) {
-      const o = editingEvento;
-      const muda = o.data_evento !== payload.data_evento || formatTimeBR(o.hora_inicio) !== formatTimeBR(payload.hora_inicio)
-        || formatTimeBR(o.hora_fim) !== formatTimeBR(payload.hora_fim) || o.localizacao !== payload.localizacao
-        || Number(o.valor_cache) !== payload.valor_cache;
+    const o = editingEvento;
+    const muda = !!o && (o.data_evento !== payload.data_evento || formatTimeBR(o.hora_inicio) !== formatTimeBR(payload.hora_inicio)
+      || formatTimeBR(o.hora_fim) !== formatTimeBR(payload.hora_fim) || o.localizacao !== payload.localizacao
+      || Number(o.valor_cache) !== payload.valor_cache);
+    if (o && o.vagas_confirmadas > 0) {
       if (muda && !confirm(`Você mudou data, horário, local ou cachê. ${o.vagas_confirmadas} recreador(es) confirmado(s) vão precisar aceitar de novo. Continuar?`)) return;
     }
 
@@ -169,7 +177,10 @@ function PainelProprietario() {
         eventoId = data.id;
       }
       // Convida quem tem algum dos talentos (na edição, só quem ainda não foi convidado)
-      const novos = await dispararConvitesParaEvento(eventoId, talentos, user.id);
+      const novos = await dispararConvitesParaEvento(eventoId, talentos);
+      // Aviso no celular (não trava a tela)
+      if (muda) void avisarRecreadores(eventoId, 'mudou');
+      else if (novos > 0) void avisarRecreadores(eventoId, 'convite');
       const salvo = { ...payload, id: eventoId } as unknown as Evento;
       setAviso({
         evento: salvo,
@@ -227,29 +238,19 @@ function PainelProprietario() {
       toast.error(traduzirErro(error, 'Não foi possível cancelar. Tente de novo.'));
     } else {
       toast.success(`Evento "${evento.titulo}" cancelado.`);
+      void avisarRecreadores(evento.id, 'cancelado');
     }
     carregarEventos(true);
   };
 
-  const handleExcluir = async (evento: Evento) => {
-    if (!confirm(`Excluir "${evento.titulo}" de vez? O histórico deste evento some.`)) return;
-    const { error } = await supabase.from('eventos').delete().eq('id', evento.id).eq('proprietario_id', user.id);
-    if (error) {
-      toast.error('Não foi possível excluir. Tente de novo.');
-    } else {
-      toast.success(`Evento "${evento.titulo}" excluído.`);
-    }
-    carregarEventos(true);
-  };
-
-  const hoje = hojeISO();
-  const proximos = eventos.filter(e => e.data_evento >= hoje && e.status !== 'cancelado');
-  const passadosOuCancelados = eventos.filter(e => e.data_evento < hoje || e.status === 'cancelado').reverse();
+  const vale = (e: Evento) => eventoAindaVale(e.data_evento, e.hora_inicio, e.hora_fim);
+  const proximos = eventos.filter(e => vale(e) && e.status !== 'cancelado');
+  const passadosOuCancelados = eventos.filter(e => !vale(e) || e.status === 'cancelado').reverse();
   const vagasFaltando = proximos.reduce((acc, e) => acc + Math.max(e.vagas_totais - e.vagas_confirmadas, 0), 0);
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <header className="bg-indigo-600 text-white py-4 sticky top-0 z-40 shadow-lg">
+      <header className="bg-indigo-600 text-white py-4 safe-top sticky top-0 z-40 shadow-lg">
         <div className="container px-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center font-bold">M</div>
@@ -303,7 +304,7 @@ function PainelProprietario() {
         </div>
 
         <div className="space-y-4">
-          {loading ? <div className="text-center py-20"><Loader2 className="w-8 h-8 animate-spin mx-auto text-indigo-600" /></div> :
+          {loading ? <SkeletonCartoes /> :
             proximos.length === 0 ? <div className="text-center py-16 text-gray-500">Nenhum evento futuro. Toque em “Novo” para criar.</div> :
             proximos.map(e => (
               <CartaoEvento key={e.id} e={e} empresa={nomeEmpresa}
@@ -322,7 +323,6 @@ function PainelProprietario() {
                     </div>
                     <div className="flex gap-1">
                       <Button variant="ghost" size="sm" onClick={() => setEscalaDe(e)} title="Ver escala"><Users className="w-4 h-4" /></Button>
-                      <Button variant="ghost" size="sm" onClick={() => handleExcluir(e)} className="text-rose-600" title="Excluir"><Trash2 className="w-4 h-4" /></Button>
                     </div>
                   </div>
                 ))}
@@ -331,6 +331,13 @@ function PainelProprietario() {
           )}
         </div>
       </main>
+
+      <div className="container px-4 pb-10">
+        <details className="rounded-xl bg-white border border-gray-200 p-4">
+          <summary className="font-semibold text-gray-700 cursor-pointer">Meus pagamentos</summary>
+          <div className="mt-4"><HistoricoPagamentos /></div>
+        </details>
+      </div>
 
       {escalaDe && <ModalEscala evento={escalaDe} onClose={() => { setEscalaDe(null); carregarEventos(true); }} />}
       {showEquipe && <ModalEquipe empresaId={user.id} empresa={nomeEmpresa} onClose={() => setShowEquipe(false)} />}
@@ -346,7 +353,7 @@ function PainelProprietario() {
               <Input id="titulo" label="Título (o recreador vê)" placeholder="Ex.: Aniversário 5 anos, tema dinossauro" value={formData.titulo} onChange={set('titulo')} required />
               <Input id="cliente" label="Cliente (só você vê)" value={formData.cliente} onChange={set('cliente')} required />
               <div className="grid grid-cols-2 gap-4">
-                <Input id="data" label="Data" type="date" min={editingEvento ? undefined : hojeISO()} value={formData.data_evento} onChange={set('data_evento')} required />
+                <Input id="data" label="Data" type="date" min={editingEvento && editingEvento.data_evento < hojeISO() ? undefined : hojeISO()} value={formData.data_evento} onChange={set('data_evento')} required />
                 <Input id="cache" label="Cachê por pessoa (R$)" type="number" min="1" step="0.01" value={formData.valor_cache} onChange={set('valor_cache')} required />
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -440,6 +447,7 @@ interface LinhaEscala {
   especialidades: string[];
   telefone: string | null;
   da_minha_equipe: boolean;
+  pix_chave: string | null;
 }
 
 const ROTULO: Record<string, { t: string; c: string }> = {
@@ -482,6 +490,17 @@ function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void 
     }
   };
 
+  const chamarDeNovo = async (l: LinhaEscala) => {
+    const { error } = await supabase.rpc('empresa_reconvidar', { p_convite: l.convite_id });
+    if (error) toast.error(traduzirErro(error));
+    else { toast.success(`${l.nome} foi chamado de novo.`); carregar(); }
+  };
+
+  const copiarPix = async (l: LinhaEscala) => {
+    try { await navigator.clipboard.writeText(l.pix_chave ?? ''); toast.success(`PIX de ${l.nome} copiado.`); }
+    catch { toast.error('Não foi possível copiar. Selecione o PIX e copie.'); }
+  };
+
   const confirmados = linhas.filter(l => l.status === 'confirmado');
   const msgEquipe = `Oi! Sobre "${evento.titulo}" (${formatDiaSemanaBR(evento.data_evento)}, ${formatTimeBR(evento.hora_inicio)}): `;
 
@@ -497,7 +516,7 @@ function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void 
         </CardHeader>
         <div className="p-6 space-y-3">
           {erro && <p className="text-sm text-rose-600" role="alert">{erro}</p>}
-          {carregando ? <Loader2 className="w-6 h-6 animate-spin mx-auto text-indigo-600" /> :
+          {carregando ? <div className="space-y-2"><Skeleton className="h-14" /><Skeleton className="h-14" /><Skeleton className="h-14" /></div> :
             linhas.length === 0 ? <p className="text-sm text-gray-500">Ninguém foi convidado ainda. Convide sua equipe ou divulgue no WhatsApp.</p> :
             linhas.map(l => (
               <div key={l.convite_id} className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 p-3">
@@ -513,13 +532,19 @@ function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void 
                       <MessageCircle className="w-4 h-4" /> WhatsApp
                     </a>
                   )}
-                  {(l.status === 'confirmado' || l.status === 'pendente') && (
+                  {l.pix_chave && (
+                    <Button variant="secondary" size="sm" onClick={() => copiarPix(l)} title={`PIX: ${l.pix_chave}`}><Copy className="w-4 h-4" /> PIX</Button>
+                  )}
+                  {(l.status === 'confirmado' || l.status === 'pendente') && evento.status !== 'cancelado' && (
                     <Button variant="ghost" size="sm" className="text-rose-600" onClick={() => remover(l)} title="Tirar da escala"><X className="w-4 h-4" /></Button>
+                  )}
+                  {(l.status === 'removido' || l.status === 'desistiu') && evento.status !== 'cancelado' && (
+                    <Button variant="ghost" size="sm" onClick={() => chamarDeNovo(l)} title="Chamar de novo">Chamar de novo</Button>
                   )}
                 </div>
               </div>
             ))}
-          <p className="text-xs text-gray-500 pt-2">O WhatsApp de quem é da rede aparece quando a pessoa confirma. Se alguém tirar da escala ou desistir, a vaga reabre e os outros convidados podem aceitar.</p>
+          <p className="text-xs text-gray-500 pt-2">O WhatsApp de quem é da rede aparece quando a pessoa confirma; o PIX, só de quem confirmou. Se alguém tirar da escala ou desistir, a vaga reabre e os outros convidados podem aceitar.</p>
         </div>
       </Card>
     </div>

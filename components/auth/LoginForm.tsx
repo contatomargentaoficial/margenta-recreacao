@@ -13,6 +13,7 @@ import {
   type TipoUsuario,
 } from '@/lib/auth';
 import { cn } from '@/lib/utils';
+import { toast } from 'sonner';
 import { TalentoPicker } from '@/components/TalentoPicker';
 
 type Modo = 'entrar' | 'cadastrar' | 'novaSenha';
@@ -39,7 +40,10 @@ const VISUAL = {
 export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
   const router = useRouter();
   const params = useSearchParams();
-  const empresaConvite = tipo === 'recreador' ? params.get('empresa') ?? undefined : undefined;
+  const empresaDoLink = tipo === 'recreador' ? params.get('empresa') ?? undefined : undefined;
+  // undefined = conferindo; null = link inválido; texto = nome da empresa
+  const [nomeEmpresaConvite, setNomeEmpresaConvite] = useState<string | null | undefined>(undefined);
+  const empresaConvite = empresaDoLink && nomeEmpresaConvite !== null ? empresaDoLink : undefined;
   const visual = VISUAL[tipo];
   const outroTipo: TipoUsuario = tipo === 'proprietario' ? 'recreador' : 'proprietario';
   const [modo, setModo] = useState<Modo>(params.get('modo') === 'cadastrar' || empresaConvite ? 'cadastrar' : 'entrar');
@@ -51,13 +55,27 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
   const [telefone, setTelefone] = useState('');
   const [pix, setPix] = useState('');
   const [especialidades, setEspecialidades] = useState<string[]>([]);
-  // Quem entra pelo link da empresa começa privado (a equipe não fica exposta aos concorrentes).
-  // Sem link de empresa, "privado" deixaria a pessoa invisível, então nem aparece.
-  const [disponivelRede, setDisponivelRede] = useState(!empresaConvite);
+  // Privado por padrão: aparecer para a rede é escolha do recreador (opt-in).
+  const [disponivelRede, setDisponivelRede] = useState(false);
 
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
+
+  // Mostra quem está convidando (dá confiança para se cadastrar)
+  useEffect(() => {
+    if (!empresaDoLink) return;
+    supabase.rpc('nome_empresa_convite', { p_empresa: empresaDoLink })
+      .then(({ data, error }) => setNomeEmpresaConvite(error ? undefined : typeof data === 'string' ? data : null));
+  }, [empresaDoLink]);
+
+  /** Recreador que já tem conta e abriu o link de uma empresa: entra na equipe dela. */
+  async function entrarNaEquipeDoLink(tipoPerfil: TipoUsuario) {
+    if (!empresaConvite || tipoPerfil !== 'recreador') return;
+    const { data, error } = await supabase.rpc('entrar_na_equipe', { p_empresa: empresaConvite });
+    if (error) toast.error('Não foi possível entrar na equipe por este link. Peça um link novo à empresa.');
+    else toast.success(`Pronto! Agora você faz parte da equipe ${data}.`);
+  }
 
   // Já logado (ou voltando do link de confirmação de e-mail): vai direto para o painel certo
   useEffect(() => {
@@ -69,7 +87,10 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
       const { data } = await supabase.auth.getUser();
       if (!data.user) return;
       const perfil = await buscarPerfil(data.user);
-      if (perfil?.tipo === tipo) router.replace(rotaDoTipo(perfil.tipo));
+      if (perfil?.tipo === tipo) {
+        await entrarNaEquipeDoLink(perfil.tipo);
+        router.replace(rotaDoTipo(perfil.tipo));
+      }
     }
     irParaPainel();
     const { data: sub } = supabase.auth.onAuthStateChange((evento) => {
@@ -80,6 +101,7 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
       if (evento === 'SIGNED_IN') irParaPainel();
     });
     return () => sub.subscription.unsubscribe();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- roda uma vez por tela; o link não muda
   }, [router, tipo]);
 
   async function handleSubmit(ev: React.FormEvent) {
@@ -114,6 +136,7 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
               : 'Esta conta é de empresa. Use a área da empresa (link abaixo).'
           );
         }
+        await entrarNaEquipeDoLink(perfil.tipo);
         router.replace(rotaDoTipo(perfil.tipo));
         return;
       }
@@ -181,9 +204,15 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
               {erro}
             </div>
           )}
-          {empresaConvite && modo === 'cadastrar' && (
+          {empresaDoLink && nomeEmpresaConvite === null && (
+            <div className="mb-4 rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800" role="alert">
+              Este link de equipe não é válido (pode ter sido cortado). Peça o link de novo à empresa, ou continue o cadastro normalmente.
+            </div>
+          )}
+          {empresaConvite && modo !== 'novaSenha' && (
             <div className="mb-4 rounded-xl bg-indigo-50 border border-indigo-200 p-3 text-sm text-indigo-800">
-              Você foi convidado por uma empresa. Sua conta ficará ligada a ela.
+              Você foi convidado pela empresa <strong>{nomeEmpresaConvite || 'que te mandou o link'}</strong>.{' '}
+              {modo === 'cadastrar' ? 'Já tem conta? Toque em “Entrar” lá embaixo e você entra na equipe.' : 'Entre com sua conta e você entra na equipe.'}
             </div>
           )}
 
@@ -226,6 +255,15 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
                   onChange={setEspecialidades}
                 />
 
+                {!empresaConvite && (
+                  <label className="flex items-start gap-3 rounded-xl border-2 border-gray-200 p-3 text-sm text-gray-700 cursor-pointer">
+                    <input type="checkbox" className="mt-1 accent-indigo-600" checked={disponivelRede} onChange={(e) => setDisponivelRede(e.target.checked)} />
+                    <span>
+                      <span className="flex items-center gap-1.5 font-semibold text-gray-900"><Globe className="w-4 h-4" /> Aparecer para as empresas da rede Margenta</span>
+                      <span className="block text-xs text-gray-600 mt-0.5">Opcional. Sem marcar, você só recebe convites das empresas que te mandarem o link delas. Dá para mudar depois no Perfil.</span>
+                    </span>
+                  </label>
+                )}
                 {empresaConvite && <fieldset>
                   <legend className="block text-sm font-semibold text-gray-700 mb-2">Quem pode ver seu perfil?</legend>
                   <div className="space-y-2">
@@ -258,6 +296,11 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
               </>
             )}
 
+            {modo === 'cadastrar' && (
+              <p className="text-xs text-gray-500">
+                Ao criar a conta, você concorda com os <Link href="/privacidade" className="underline" target="_blank">termos de uso e privacidade</Link>.
+              </p>
+            )}
             <Button type="submit" className="w-full py-3.5" isLoading={enviando}>
               {modo === 'novaSenha' ? 'Salvar nova senha' : modo === 'entrar' ? 'Entrar' : 'Criar conta grátis'}
             </Button>

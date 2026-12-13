@@ -2,7 +2,7 @@
 
 import { useState, useEffect, useCallback } from 'react';
 import {
-  formatTimeBR, formatCurrencyBR, formatDiaSemanaBR, hojeISO, linkMapa, linkWhatsApp, telefoneWhatsApp,
+  formatTimeBR, formatCurrencyBR, formatDiaSemanaBR, linkMapa, linkWhatsApp, telefoneWhatsApp, eventoAindaVale,
 } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -12,8 +12,12 @@ import { AuthGuard, useSessao } from '@/components/auth/AuthGuard';
 import { sair } from '@/lib/auth';
 import { TalentoPicker } from '@/components/TalentoPicker';
 import { responderConvite, traduzirErro, type RespostaConvite } from '@/lib/api';
+import { toast } from 'sonner';
+import { SkeletonCartoes } from '@/components/ui/Skeleton';
+import { ativarAvisos, estadoAvisos, type EstadoAvisos } from '@/lib/push';
+import { BellRing } from 'lucide-react';
 import {
-  Calendar, Clock, MapPin, Wallet, Building2, Info, Phone, AlertTriangle, Loader2, RefreshCw,
+  Calendar, Clock, MapPin, Wallet, Building2, Info, Phone, AlertTriangle, RefreshCw,
 } from 'lucide-react';
 
 /** Uma linha de meus_convites(): convite + tudo que o recreador precisa para decidir. */
@@ -97,19 +101,18 @@ function AppRecreador() {
     return () => { vivo = false; document.removeEventListener('visibilitychange', aoVoltar); };
   }, [aplicar]);
 
-  const hoje = hojeISO();
-  const futuro = (c: Convite) => c.data_evento >= hoje;
+  const futuro = (c: Convite) => eventoAindaVale(c.data_evento, c.hora_inicio, c.hora_fim);
   const ativo = (c: Convite) => c.evento_status !== 'cancelado';
   const pendentes = convites.filter(c => c.status === 'pendente' && futuro(c) && ativo(c));
   const confirmados = convites.filter(c => c.status === 'confirmado' && futuro(c) && ativo(c));
-  const recusados = convites.filter(c => c.status === 'recusado' && futuro(c) && ativo(c));
+  const recusados = convites.filter(c => (c.status === 'recusado' || c.status === 'desistiu') && futuro(c) && ativo(c));
   // Avisos: evento cancelado, tirado da escala (só os que ainda não passaram)
   const avisos = convites.filter(c => futuro(c) && c.aviso && (c.evento_status === 'cancelado' || c.status === 'removido'));
   const ganhosConfirmados = confirmados.reduce((s, c) => s + Number(c.valor_cache), 0);
 
   return (
     <div className="min-h-screen bg-gray-50 pb-20">
-      <header className="bg-indigo-600 text-white sticky top-0 z-40 p-4">
+      <header className="bg-indigo-600 text-white sticky top-0 z-40 p-4 safe-top">
         <div className="flex items-start justify-between">
           <div>
             <h1 className="font-bold text-lg">Margenta Recreação</h1>
@@ -135,10 +138,11 @@ function AppRecreador() {
           </p>
         )}
 
-        {loading ? <div className="text-center py-10"><Loader2 className="w-8 h-8 animate-spin mx-auto" /></div> : (
+        {loading ? <SkeletonCartoes quantidade={2} /> : (
           <>
             {activeTab === 'convites' && (
               <div className="space-y-4">
+                <CartaoAvisos compacto />
                 {avisos.map(c => (
                   <div key={c.convite_id} className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-800">
                     <p className="font-bold">{c.titulo} · {formatDiaSemanaBR(c.data_evento)}</p>
@@ -150,7 +154,7 @@ function AppRecreador() {
 
                 {recusados.length > 0 && (
                   <details className="rounded-xl bg-white border border-gray-200 p-3">
-                    <summary className="text-sm font-semibold text-gray-700 cursor-pointer">Recusados ({recusados.length})</summary>
+                    <summary className="text-sm font-semibold text-gray-700 cursor-pointer">Recusados ou desistidos ({recusados.length})</summary>
                     <div className="mt-3 space-y-3">
                       {recusados.map(c => <CartaoConvite key={c.convite_id} c={c} meusTalentos={cadastro?.especialidades ?? []} aoMudar={() => carregar(true)} />)}
                     </div>
@@ -198,6 +202,11 @@ function CartaoConvite({ c, meusTalentos, aoMudar }: { c: Convite; meusTalentos:
     setEnviando(resposta);
     try {
       await responderConvite(c.convite_id, resposta);
+      toast.success(
+        resposta === 'confirmado' ? `Confirmado! "${c.titulo}" está na sua agenda.`
+          : resposta === 'recusado' ? 'Convite recusado.'
+          : 'Pronto. A empresa vê que você não vai mais.'
+      );
       setConfirmar(null);
       aoMudar();
     } catch (err) {
@@ -272,7 +281,7 @@ function CartaoConvite({ c, meusTalentos, aoMudar }: { c: Convite; meusTalentos:
           <Button variant="secondary" size="md" className="flex-1" onClick={() => setConfirmar('recusado')}>Recusar</Button>
           <Button variant="success" size="md" className="flex-[2]" isLoading={enviando === 'confirmado'} disabled={c.vagas_restantes <= 0} onClick={() => responder('confirmado')}>Aceitar</Button>
         </div>
-      ) : c.status === 'recusado' ? (
+      ) : c.status === 'recusado' || c.status === 'desistiu' ? (
         <Button variant="outline" size="sm" className="w-full" isLoading={enviando === 'confirmado'} disabled={c.vagas_restantes <= 0} onClick={() => responder('confirmado')}>Mudei de ideia, quero ir</Button>
       ) : c.status === 'confirmado' ? (
         <Button variant="ghost" size="sm" className="w-full text-rose-600" onClick={() => setConfirmar('desistiu')}>Não vou mais poder ir</Button>
@@ -299,13 +308,12 @@ function Perfil({ cadastro, nome, email, userId, aoSalvar }: { cadastro: Cadastr
       especialidades: talentos,
       telefone,
       pix_chave: pix || null,
-      // Sem empresa, "privado" deixaria a pessoa invisível para sempre
-      disponivel_rede: cadastro.tem_empresa ? rede : true,
+      disponivel_rede: rede,
       status: pausado ? 'indisponivel' : 'ativo',
     }).eq('user_id', userId);
     setSalvando(false);
-    setMsg(error ? 'Não foi possível salvar. Tente de novo.' : 'Dados salvos!');
-    if (!error) aoSalvar();
+    if (error) toast.error('Não foi possível salvar. Tente de novo.');
+    else { toast.success('Dados salvos!'); aoSalvar(); }
   };
 
   return (
@@ -316,15 +324,20 @@ function Perfil({ cadastro, nome, email, userId, aoSalvar }: { cadastro: Cadastr
       </div>
       <Input id="telefone" label="WhatsApp" type="tel" value={telefone} onChange={e => setTelefone(e.target.value)} placeholder="(11) 98888-0000" />
       <Input id="pix" label="Chave PIX (para receber o cachê)" value={pix} onChange={e => setPix(e.target.value)} />
-      <p className="text-xs text-gray-500">Seu WhatsApp só aparece para a empresa depois que você aceita um evento dela. O PIX não aparece para nenhuma empresa no sistema.</p>
+      <p className="text-xs text-gray-500">Para empresas da rede, seu WhatsApp e seu PIX só aparecem depois que você aceita um evento delas (o PIX serve para te pagarem o cachê). Empresas de que você faz parte da equipe veem seu WhatsApp.</p>
       <TalentoPicker label="Meus talentos" ajuda="Toque para marcar ou desmarcar." value={talentos} onChange={setTalentos} />
 
-      {cadastro.tem_empresa && (
-        <label className="flex items-start gap-3 text-sm text-gray-700">
-          <input type="checkbox" className="mt-1" checked={rede} onChange={e => setRede(e.target.checked)} />
-          <span>Também quero receber convites de outras empresas da rede Margenta</span>
-        </label>
+      <label className="flex items-start gap-3 text-sm text-gray-700">
+        <input type="checkbox" className="mt-1" checked={rede} onChange={e => setRede(e.target.checked)} />
+        <span>Aparecer para todas as empresas da rede Margenta (mais convites)</span>
+      </label>
+      {!rede && !cadastro.tem_empresa && (
+        <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">
+          Hoje nenhuma empresa consegue te convidar. Marque a opção acima ou peça o link da equipe a uma empresa.
+        </p>
       )}
+      <MinhasEquipes />
+      <CartaoAvisos />
       <label className="flex items-start gap-3 text-sm text-gray-700">
         <input type="checkbox" className="mt-1" checked={pausado} onChange={e => setPausado(e.target.checked)} />
         <span>Pausar convites (férias, doença, agenda cheia)</span>
@@ -334,5 +347,91 @@ function Perfil({ cadastro, nome, email, userId, aoSalvar }: { cadastro: Cadastr
       <Button className="w-full" onClick={salvar} isLoading={salvando}>Salvar</Button>
       <Button variant="secondary" className="w-full" onClick={sair}>Sair da conta</Button>
     </Card>
+  );
+}
+
+/** Empresas de que o recreador faz parte, com a opção de sair. */
+function MinhasEquipes() {
+  const [equipes, setEquipes] = useState<{ empresa_id: string; empresa_nome: string }[] | null>(null);
+
+  const buscar = () => supabase.rpc('minhas_equipes');
+  useEffect(() => {
+    let vivo = true;
+    buscar().then(({ data }) => { if (vivo) setEquipes((data as { empresa_id: string; empresa_nome: string }[]) ?? []); });
+    return () => { vivo = false; };
+  }, []);
+
+  const sairDa = async (e: { empresa_id: string; empresa_nome: string }) => {
+    if (!confirm(`Sair da equipe ${e.empresa_nome}? Você deixa de receber os convites dela.`)) return;
+    const { error } = await supabase.rpc('sair_da_equipe', { p_empresa: e.empresa_id });
+    if (error) { toast.error('Não foi possível sair. Tente de novo.'); return; }
+    toast.success(`Você saiu da equipe ${e.empresa_nome}.`);
+    const { data } = await buscar();
+    setEquipes((data as { empresa_id: string; empresa_nome: string }[]) ?? []);
+  };
+
+  if (!equipes || equipes.length === 0) return null;
+  return (
+    <div>
+      <p className="text-sm font-semibold text-gray-700 mb-2">Equipes de que você faz parte</p>
+      <ul className="space-y-2">
+        {equipes.map(e => (
+          <li key={e.empresa_id} className="flex items-center justify-between rounded-lg border border-gray-100 p-2 text-sm">
+            <span className="font-medium text-gray-900">{e.empresa_nome}</span>
+            <button onClick={() => sairDa(e)} className="text-xs font-semibold text-rose-600">Sair</button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/** Convida a ligar os avisos no celular. `compacto` some quando já está ligado ou não dá para ligar. */
+function CartaoAvisos({ compacto = false }: { compacto?: boolean }) {
+  const [estado, setEstado] = useState<EstadoAvisos | null>(null);
+  const [ligando, setLigando] = useState(false);
+
+  useEffect(() => {
+    let vivo = true;
+    estadoAvisos().then(e => { if (vivo) setEstado(e); });
+    return () => { vivo = false; };
+  }, []);
+
+  const ligar = async () => {
+    setLigando(true);
+    try {
+      const e = await ativarAvisos();
+      setEstado(e);
+      if (e === 'ligado') toast.success('Avisos ligados! Você vai saber na hora quando surgir vaga.');
+      else if (e === 'negado') toast.error('O celular bloqueou os avisos. Libere nas configurações do navegador.');
+    } catch {
+      toast.error('Não foi possível ligar os avisos. Tente de novo.');
+    } finally {
+      setLigando(false);
+    }
+  };
+
+  if (!estado || estado === 'indisponivel') return null;
+  if (compacto && estado === 'ligado') return null;
+  if (compacto && estado === 'negado') return null;
+
+  return (
+    <div className="rounded-xl border border-indigo-200 bg-indigo-50 p-3 text-sm text-indigo-900 space-y-2">
+      <p className="flex items-center gap-2 font-semibold"><BellRing className="w-4 h-4" />
+        {estado === 'ligado' ? 'Avisos no celular ligados' : 'Saiba na hora quando surgir vaga'}
+      </p>
+      {estado === 'desligado' && (
+        <>
+          <p className="text-xs">Quem responde primeiro fica com a vaga. Ligue os avisos para não perder.</p>
+          <Button size="sm" className="w-full" onClick={ligar} isLoading={ligando}>Ligar avisos</Button>
+        </>
+      )}
+      {estado === 'precisa_instalar' && (
+        <p className="text-xs">No iPhone: toque em Compartilhar e depois em “Adicionar à Tela de Início”. Abra o app por lá e ligue os avisos.</p>
+      )}
+      {estado === 'negado' && (
+        <p className="text-xs">Os avisos estão bloqueados neste navegador. Libere em Configurações do site e volte aqui.</p>
+      )}
+    </div>
   );
 }
