@@ -90,8 +90,9 @@ test.describe('Avisos de desistência/recusa e reconvite', () => {
     await (await comoUsuario(confirmado.email)).rpc('responder_convite', { p_convite: (await conviteDe(ev.id, confirmado.profissional_id)).id, p_resposta: 'desistiu' });
 
     expect((await conviteDe(ev.id, novo.profissional_id)).status).toBe('pendente');
-    // a empresa continua sem poder listar a rede aberta
-    const lista = await c.from('profissionais').select('id').eq('id', novo.profissional_id);
+    // a empresa só enxerga quem foi convidado: quem está na rede e não se encaixa segue invisível
+    const fora = await criarRecreador({ talentos: [await criarTalento()] });
+    const lista = await c.from('profissionais').select('id').eq('id', fora.profissional_id);
     expect(lista.data ?? []).toHaveLength(0);
   });
 
