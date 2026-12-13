@@ -55,8 +55,8 @@ export async function definirVagasEvento(eventoId: string, vagas: VagaTalento[])
  * já com a vaga do talento anotada no convite. Quem já foi convidado não recebe outro.
  * Devolve quantos convites novos foram criados.
  */
-export async function dispararConvitesParaEvento(eventoId: string): Promise<number> {
-  const { data, error } = await supabase.rpc('convidar_evento', { p_evento: eventoId });
+export async function dispararConvitesParaEvento(eventoId: string, favoritosHoras?: number): Promise<number> {
+  const { data, error } = await supabase.rpc('convidar_evento', { p_evento: eventoId, p_favoritos_horas: favoritosHoras ?? null });
   if (error) throw error;
   return (data as number) ?? 0;
 }
@@ -76,6 +76,11 @@ const ERROS: Record<string, string> = {
   VAGAS_INVALIDAS: 'O evento precisa de pelo menos 1 vaga.',
   DATA_PASSADA: 'A data do evento já passou.',
   VAGAS_MENOR_QUE_CONFIRMADOS: 'Já há confirmados em um talento a mais do que essas vagas. Tire alguém da escala antes de reduzir ou remover o talento.',
+  RECREADOR_NAO_ENCONTRADO: 'Essa pessoa não está no seu histórico nem na sua equipe.',
+  RECREADOR_INDISPONIVEL: 'Essa pessoa saiu da sua equipe e fechou o perfil para a rede: não dá para convidar.',
+  SEM_TALENTO_DA_VAGA: 'Essa pessoa não tem nenhum dos talentos que este evento pede.',
+  NOTA_GRANDE: 'A nota passou de 1000 caracteres. Encurte e tente de novo.',
+  JANELA_INVALIDA: 'Escolha entre 1 e 168 horas.',
   EMPRESA_NAO_ENCONTRADA: 'Link de equipe inválido. Peça um link novo à empresa.',
 };
 

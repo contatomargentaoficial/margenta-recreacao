@@ -16,6 +16,7 @@ import { toast } from 'sonner';
 import { SkeletonCartoes } from '@/components/ui/Skeleton';
 import { ativarAvisos, estadoAvisos, type EstadoAvisos } from '@/lib/push';
 import { BellRing } from 'lucide-react';
+import { EmpresasOndeTrabalhei } from '@/components/EmpresasOndeTrabalhei';
 import {
   Calendar, Clock, MapPin, Wallet, Building2, Info, Phone, AlertTriangle, RefreshCw,
 } from 'lucide-react';
@@ -70,7 +71,7 @@ export default function RecreadorPage() {
 
 function AppRecreador() {
   const { user, perfil } = useSessao();
-  const [activeTab, setActiveTab] = useState<'convites' | 'agenda' | 'perfil'>('convites');
+  const [activeTab, setActiveTab] = useState<'convites' | 'agenda' | 'empresas' | 'perfil'>('convites');
   const [convites, setConvites] = useState<Convite[]>([]);
   const [cadastro, setCadastro] = useState<Cadastro | null>(null);
   const [loading, setLoading] = useState(true);
@@ -128,6 +129,7 @@ function AppRecreador() {
         <div className="flex mt-4 border-t border-indigo-500/30 pt-2">
           <Aba ativa={activeTab === 'convites'} onClick={() => setActiveTab('convites')}>Convites ({pendentes.length})</Aba>
           <Aba ativa={activeTab === 'agenda'} onClick={() => setActiveTab('agenda')}>Agenda ({confirmados.length})</Aba>
+          <Aba ativa={activeTab === 'empresas'} onClick={() => setActiveTab('empresas')}>Empresas</Aba>
           <Aba ativa={activeTab === 'perfil'} onClick={() => setActiveTab('perfil')}>Perfil</Aba>
         </div>
       </header>
@@ -174,6 +176,8 @@ function AppRecreador() {
                 {confirmados.length === 0 && <p className="text-center text-sm text-gray-500 py-10">Nenhum evento confirmado ainda.</p>}
               </div>
             )}
+
+            {activeTab === 'empresas' && <EmpresasOndeTrabalhei />}
 
             {activeTab === 'perfil' && cadastro && (
               <Perfil cadastro={cadastro} nome={perfil.nome} email={user.email ?? ''} userId={user.id} aoSalvar={() => carregar(true)} />
