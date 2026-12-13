@@ -1,5 +1,6 @@
 'use client';
 
+import { FotoEDocumentos } from '@/components/DocumentosRecreador';
 import { Estrelas, ListaAvaliacoes, type Avaliacao } from '@/components/PerfilRecreador';
 import { useState, useEffect, useCallback } from 'react';
 import {
@@ -372,6 +373,7 @@ function Perfil({ cadastro, nome, email, userId, aoSalvar }: { cadastro: Cadastr
         <p className="font-bold text-gray-900">{nome}</p>
         <p className="text-sm text-gray-500">{email}</p>
       </div>
+      <FotoEDocumentos userId={userId} nome={nome} />
       <Input id="telefone" label="WhatsApp" type="tel" value={telefone} onChange={e => setTelefone(e.target.value)} placeholder="(11) 98888-0000" />
       <Input id="pix" label="Chave PIX (para receber o cachê)" value={pix} onChange={e => setPix(e.target.value)} />
       <p className="text-xs text-gray-500">Para empresas da rede, seu WhatsApp e seu PIX só aparecem depois que você aceita um evento delas (o PIX serve para te pagarem o cachê). Empresas de que você faz parte da equipe veem seu WhatsApp.</p>

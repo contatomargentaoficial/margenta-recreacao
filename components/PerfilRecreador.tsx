@@ -7,11 +7,12 @@ import { supabase } from '@/lib/supabase';
 import { traduzirErro } from '@/lib/api';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
+import { Avatar, SeloVerificado } from '@/components/FotoRecreador';
 import { Skeleton } from '@/components/ui/Skeleton';
 
 export interface Avaliacao { empresa: string; nota: number; comentario: string | null; data: string; minha?: boolean }
 interface Perfil {
-  id: string; nome: string; especialidades: string[]; apresentacao: string | null;
+  id: string; nome: string; especialidades: string[]; apresentacao: string | null; foto: string | null; verificado: boolean;
   total: number; media: number | null; pode_avaliar: boolean;
   minha_avaliacao: { nota: number; comentario: string | null } | null;
   avaliacoes: Avaliacao[];
@@ -107,6 +108,10 @@ export function PerfilRecreadorModal({ id, onClose }: { id: string; onClose: () 
           {!p && !erro && <Skeleton className="h-24 w-full" />}
           {p && (
             <>
+              <div className="flex items-center gap-3">
+                <Avatar path={p.foto} nome={p.nome} tamanho={72} />
+                {p.verificado && <SeloVerificado />}
+              </div>
               <div className="flex flex-wrap gap-1">
                 {p.especialidades.map(t => <span key={t} className="rounded-full bg-indigo-50 px-2 py-0.5 text-xs font-semibold text-indigo-700">{t}</span>)}
               </div>

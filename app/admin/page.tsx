@@ -8,6 +8,7 @@ import { sair } from '@/lib/auth';
 import { Button } from '@/components/ui/Button';
 import { formatDateBR } from '@/lib/utils';
 import { toast } from 'sonner';
+import { AdminDocumentos } from '@/components/AdminDocumentos';
 import { HistoricoPagamentos } from '@/components/HistoricoPagamentos';
 
 interface Linha {
@@ -137,6 +138,8 @@ export default function AdminPage() {
             </div>
           </div>
         ))}
+
+        <AdminDocumentos />
 
         <section className="pt-6">
           <h2 className="mb-3 font-bold text-gray-900">Histórico de pagamentos</h2>
