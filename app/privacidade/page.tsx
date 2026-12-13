@@ -44,7 +44,7 @@ export default function Privacidade() {
           <ul className="list-disc pl-5 space-y-1">
             <li>Empresa: nome, nome da empresa, e-mail, CPF ou CNPJ, endereço (CEP, rua, número, complemento, bairro, cidade e estado), eventos criados e situação da assinatura.</li>
             <li>Recreador: nome, e-mail, WhatsApp, chave PIX (opcional), apresentação, talentos, foto e respostas aos convites.</li>
-            <li>Documentos do recreador (RG ou CNH, frente e verso, e CPF), enviados por ele para a conferência do selo Verificado.</li>
+            <li>Documentos do recreador, enviados por ele para a conferência do selo Verificado: CNH (frente e verso) ou RG (frente e verso) mais o CPF. Quem envia a CNH não precisa enviar o CPF separado.</li>
             <li>Avisos no celular: o código do aparelho, se você ligar os avisos.</li>
             <li>Seu aceite destes termos: data e versão do texto.</li>
             <li>Evento: data, horário, endereço, cachê, instruções e o nome do cliente.</li>

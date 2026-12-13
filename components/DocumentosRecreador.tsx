@@ -9,13 +9,20 @@ import { traduzirErro } from '@/lib/api';
 import { Avatar, SeloVerificado } from '@/components/FotoRecreador';
 import { Button } from '@/components/ui/Button';
 
+export type Modelo = 'cnh' | 'rg';
+/** CNH: frente e verso (já traz o CPF). RG: frente, verso e o CPF em foto separada. */
 export const TIPOS_DOC = [
-  { tipo: 'doc_frente', rotulo: 'RG ou CNH (frente)' },
-  { tipo: 'doc_verso', rotulo: 'RG ou CNH (verso)' },
+  { tipo: 'doc_frente', rotulo: 'Documento (frente)' },
+  { tipo: 'doc_verso', rotulo: 'Documento (verso)' },
   { tipo: 'cpf', rotulo: 'CPF (documento ou cartão)' },
 ] as const;
+export const tiposDoModelo = (m: Modelo | null | undefined) => (m === 'cnh' ? TIPOS_DOC.filter(t => t.tipo !== 'cpf') : TIPOS_DOC);
+export const rotuloDoc = (tipo: string, m: Modelo | null | undefined) => {
+  const nome = m === 'cnh' ? 'CNH' : m === 'rg' ? 'RG' : 'Documento';
+  return tipo === 'cpf' ? 'CPF (documento ou cartão)' : `${nome} (${tipo === 'doc_frente' ? 'frente' : 'verso'})`;
+};
 
-interface Estado { foto: string | null; verificado: boolean; documentos: { tipo: string; status: 'enviado' | 'aprovado' | 'recusado'; motivo: string | null }[] }
+interface Estado { foto: string | null; verificado: boolean; modelo: Modelo | null; documentos: { tipo: string; status: 'enviado' | 'aprovado' | 'recusado'; motivo: string | null }[] }
 const ROTULO = { enviado: 'Em análise', aprovado: 'Aprovado', recusado: 'Recusado' } as const;
 const COR = { enviado: 'text-amber-700', aprovado: 'text-emerald-700', recusado: 'text-rose-700' } as const;
 
@@ -50,6 +57,11 @@ export function FotoEDocumentos({ userId, nome }: { userId: string; nome: string
     setOcupado('');
   };
 
+  const escolher = async (m: Modelo) => {
+    const { error } = await supabase.rpc('definir_modelo_documento', { p_modelo: m });
+    if (error) toast.error(traduzirErro(error)); else await carregar();
+  };
+
   const enviarDoc = async (tipo: string, f: File | undefined) => {
     if (!f) return;
     if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/.test(f.type)) { toast.error('Envie JPG, PNG, WebP ou PDF.'); return; }
@@ -82,12 +94,24 @@ export function FotoEDocumentos({ userId, nome }: { userId: string; nome: string
       <div>
         <p className="flex items-center gap-2 text-sm font-semibold text-gray-700"><FileCheck2 className="h-4 w-4" /> Meus documentos {e?.verificado && <SeloVerificado />}</p>
         <p className="mb-2 text-xs text-gray-500">Para ganhar o selo <b>Verificado</b>. Só você e a equipe Margenta veem os arquivos; as empresas veem apenas o selo.</p>
+        {!e?.modelo ? (
+          <div className="flex gap-2" role="group" aria-label="Qual documento você vai enviar?">
+            <Button size="sm" variant="secondary" data-testid="modelo-cnh" onClick={() => escolher('cnh')}>Tenho CNH</Button>
+            <Button size="sm" variant="secondary" data-testid="modelo-rg" onClick={() => escolher('rg')}>Vou enviar o RG</Button>
+          </div>
+        ) : (
+        <>
+        <p className="mb-2 text-xs text-gray-600">
+          {e.modelo === 'cnh' ? 'Com a CNH você não precisa enviar o CPF.' : 'Com o RG, envie também o CPF.'}{' '}
+          <button type="button" className="font-semibold text-indigo-700 underline" data-testid="trocar-modelo"
+            onClick={() => escolher(e.modelo === 'cnh' ? 'rg' : 'cnh')}>{e.modelo === 'cnh' ? 'Usar RG' : 'Usar CNH'}</button>
+        </p>
         <ul className="space-y-2">
-          {TIPOS_DOC.map(t => {
+          {tiposDoModelo(e.modelo).map(t => {
             const d = e?.documentos.find(x => x.tipo === t.tipo);
             return (
               <li key={t.tipo} className="flex items-center justify-between gap-2 text-sm" data-testid={`doc-${t.tipo}`}>
-                <span className="text-gray-800">{t.rotulo}
+                <span className="text-gray-800">{rotuloDoc(t.tipo, e.modelo)}
                   {d && <span className={`ml-2 text-xs font-semibold ${COR[d.status]}`}>{ROTULO[d.status]}</span>}
                   {d?.status === 'recusado' && d.motivo && <span className="block text-xs text-rose-700">{d.motivo}</span>}
                 </span>
@@ -100,6 +124,8 @@ export function FotoEDocumentos({ userId, nome }: { userId: string; nome: string
             );
           })}
         </ul>
+        </>
+        )}
       </div>
     </section>
   );
