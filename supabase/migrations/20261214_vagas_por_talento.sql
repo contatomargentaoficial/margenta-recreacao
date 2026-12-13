@@ -76,6 +76,7 @@ CREATE OR REPLACE FUNCTION public.aplicar_vagas(p_evento UUID, p_vagas JSONB)
 RETURNS VOID LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
     novos TEXT[];
+    qtds INTEGER[];
     n_itens INTEGER;
     n_dist INTEGER;
     total INTEGER;
@@ -87,15 +88,14 @@ BEGIN
     PERFORM 1 FROM eventos WHERE id = p_evento FOR UPDATE;          -- mesma trava do aceite
     IF NOT FOUND THEN RAISE EXCEPTION 'EVENTO_NAO_ENCONTRADO'; END IF;
 
-    CREATE TEMP TABLE IF NOT EXISTS _vagas_novas (talento TEXT, vagas INTEGER, ordem INTEGER) ON COMMIT DROP;
-    DELETE FROM _vagas_novas;
-    INSERT INTO _vagas_novas
-    SELECT trim(a.x->>'talento'), (a.x->>'vagas')::int, a.o::int
-      FROM jsonb_array_elements(p_vagas) WITH ORDINALITY a(x, o);
-
-    SELECT COUNT(*), COUNT(DISTINCT talento), COALESCE(SUM(vagas), 0)
-      INTO n_itens, n_dist, total FROM _vagas_novas;
-    IF EXISTS (SELECT 1 FROM _vagas_novas WHERE talento IS NULL OR talento = '' OR vagas IS NULL OR vagas < 1)
+    -- (sem tabela temporária: o Supabase bloqueia DELETE sem WHERE)
+    SELECT array_agg(trim(a.x->>'talento') ORDER BY a.o), array_agg((a.x->>'vagas')::int ORDER BY a.o)
+      INTO novos, qtds FROM jsonb_array_elements(p_vagas) WITH ORDINALITY a(x, o);
+    n_itens := cardinality(novos);
+    SELECT COUNT(DISTINCT t) INTO n_dist FROM unnest(novos) t;
+    SELECT COALESCE(SUM(q), 0) INTO total FROM unnest(qtds) q;
+    IF EXISTS (SELECT 1 FROM unnest(novos) t WHERE t IS NULL OR t = '')
+       OR EXISTS (SELECT 1 FROM unnest(qtds) q WHERE q IS NULL OR q < 1)
        OR n_itens <> n_dist THEN
         RAISE EXCEPTION 'VAGAS_INVALIDAS';
     END IF;
@@ -105,17 +105,16 @@ BEGIN
         SELECT 1 FROM (SELECT talento, COUNT(*) AS n FROM convites_escala
                         WHERE evento_id = p_evento AND status = 'confirmado' AND talento IS NOT NULL
                         GROUP BY talento) c
-          LEFT JOIN _vagas_novas v ON v.talento = c.talento
+          LEFT JOIN unnest(novos, qtds) AS v(talento, vagas) ON v.talento = c.talento
          WHERE v.talento IS NULL OR c.n > v.vagas
     ) THEN
         RAISE EXCEPTION 'VAGAS_MENOR_QUE_CONFIRMADOS'
           USING HINT = 'Já há mais confirmados do que essas vagas. Tire alguém da escala antes.';
     END IF;
 
-    SELECT array_agg(talento ORDER BY ordem) INTO novos FROM _vagas_novas;
     DELETE FROM evento_vagas WHERE evento_id = p_evento AND talento <> ALL(novos);
     INSERT INTO evento_vagas (evento_id, talento, vagas, ordem)
-    SELECT p_evento, talento, vagas, ordem FROM _vagas_novas
+    SELECT p_evento, v.talento, v.vagas, v.ordem::int FROM unnest(novos, qtds) WITH ORDINALITY AS v(talento, vagas, ordem)
     ON CONFLICT (evento_id, talento) DO UPDATE SET vagas = EXCLUDED.vagas, ordem = EXCLUDED.ordem;
 
     -- Convites pendentes de um talento que saiu: muda para outra vaga da pessoa ou remove
