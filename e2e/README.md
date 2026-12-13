@@ -8,6 +8,7 @@ Testam, como um usuário de verdade, os fluxos que não podem quebrar:
 | `02-evento-convite` | Empresa cria evento → convite chega ao recreador com o talento → aceite, recusa, desistência, **limite de vagas** (inclusive dois aceitando ao mesmo tempo) |
 | `03-plano-admin` | **Teste grátis de 1 evento** e bloqueio (tela e banco), "Já paguei", **/admin libera e bloqueia**, empresa não consegue se liberar sozinha |
 | `04-link-equipe-privacidade` | Link de convite da equipe, recreador privado invisível para concorrentes, telefone/PIX protegidos, visitante sem login |
+| `13-avisos-desistencia-recusa` | Avisos de desistência (empresa) e de recusa pela empresa (recreador); vaga que abre reavisa/reconvida sem reenviar a quem recusou |
 
 ## Banco de teste (nunca produção)
 

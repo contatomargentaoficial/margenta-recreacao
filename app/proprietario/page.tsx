@@ -12,6 +12,7 @@ import { FuncoesEvento, novaFuncao, type Funcao } from '@/components/FuncoesEven
 import { definirVagasEvento, dispararConvitesParaEvento, traduzirErro } from '@/lib/api';
 import { PlanoBanner, ModalPagamentoPix, useAssinatura, podeCriarEvento, mensagemLimitePlano } from '@/components/PlanoBanner';
 import { toast } from 'sonner';
+import { CaixaAvisos } from '@/components/CaixaAvisos';
 import { HistoricoPagamentos } from '@/components/HistoricoPagamentos';
 import { Skeleton, SkeletonCartoes } from '@/components/ui/Skeleton';
 import { useLockScroll } from '@/lib/useLockScroll';
@@ -339,6 +340,7 @@ function PainelProprietario() {
       <main className="container px-4 py-6">
         <CompletarCadastroEmpresa userId={user.id} />
         <PlanoBanner assinatura={assinatura} abrirPagamento={() => setShowAssinatura(true)} />
+        <div className="mb-6 empty:hidden"><CaixaAvisos aoMudar={() => carregarEventos(true)} /></div>
         {showAssinatura && (
           <ModalPagamentoPix empresaId={user.id} valor={assinatura?.valor ?? 150}
             onClose={() => setShowAssinatura(false)} onInformado={recarregarAssinatura} />
@@ -585,6 +587,7 @@ function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void 
       toast.error(traduzirErro(error));
     } else {
       toast.success(`${l.nome} removido da escala.`);
+      void avisarRecreadores(evento.id, 'avisos');
       carregar();
     }
   };
