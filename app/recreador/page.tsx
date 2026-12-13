@@ -1,38 +1,57 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { formatDateBR, formatTimeBR, formatCurrencyBR } from '@/lib/utils';
+import { useState, useEffect, useCallback } from 'react';
+import {
+  formatTimeBR, formatCurrencyBR, formatDiaSemanaBR, hojeISO, linkMapa, linkWhatsApp, telefoneWhatsApp,
+} from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
-import { Card, CardHeader, CardContent } from '@/components/ui/Card';
+import { Card } from '@/components/ui/Card';
+import { Input } from '@/components/ui/Input';
 import { supabase } from '@/lib/supabase';
 import { AuthGuard, useSessao } from '@/components/auth/AuthGuard';
 import { sair } from '@/lib/auth';
 import { TalentoPicker } from '@/components/TalentoPicker';
+import { responderConvite, traduzirErro, type RespostaConvite } from '@/lib/api';
 import {
-  Calendar, Clock, MapPin, DollarSign, CheckCircle, XCircle,
-  AlertCircle, User, Star, Navigation, Bell, Menu, X,
-  Check, X as XIcon, Loader2, Heart, Shield
+  Calendar, Clock, MapPin, Wallet, Building2, Info, Phone, AlertTriangle, Loader2, RefreshCw,
 } from 'lucide-react';
 
-interface Evento {
-  id: string;
+/** Uma linha de meus_convites(): convite + tudo que o recreador precisa para decidir. */
+interface Convite {
+  convite_id: string;
+  status: 'pendente' | 'confirmado' | 'recusado' | 'desistiu' | 'removido';
+  aviso: string | null;
+  evento_id: string;
   titulo: string;
-  cliente: string;
+  empresa_nome: string | null;
   data_evento: string;
   hora_inicio: string;
   hora_fim: string;
   localizacao: string;
   valor_cache: number;
-  perfil_exigido: string;
-  talentos_exigidos?: string[];
-  observacoes: string;
+  talentos: string[];
+  observacoes: string | null;
+  pagamento_info: string | null;
+  contato_local: string | null;
+  evento_status: string;
+  vagas_restantes: number;
 }
 
-interface Convite {
-  id: string;
-  evento_id: string;
-  status: 'pendente' | 'confirmado' | 'recusado';
-  evento: Evento;
+interface Cadastro {
+  telefone: string;
+  pix_chave: string | null;
+  especialidades: string[];
+  status: string;
+  disponivel_rede: boolean;
+  tem_empresa: boolean;
+}
+
+async function buscarDados() {
+  const [conv, cad] = await Promise.all([
+    supabase.rpc('meus_convites'),
+    supabase.rpc('meu_cadastro').maybeSingle(),
+  ]);
+  return { conv, cad };
 }
 
 export default function RecreadorPage() {
@@ -47,130 +66,273 @@ function AppRecreador() {
   const { user, perfil } = useSessao();
   const [activeTab, setActiveTab] = useState<'convites' | 'agenda' | 'perfil'>('convites');
   const [convites, setConvites] = useState<Convite[]>([]);
+  const [cadastro, setCadastro] = useState<Cadastro | null>(null);
   const [loading, setLoading] = useState(true);
-  const [meusTalentos, setMeusTalentos] = useState<string[]>([]);
-  const [salvandoTalentos, setSalvandoTalentos] = useState(false);
-  const [msgPerfil, setMsgPerfil] = useState('');
+  const [erroCarga, setErroCarga] = useState('');
+
+  const aplicar = useCallback((r: Awaited<ReturnType<typeof buscarDados>>) => {
+    if (r.conv.error || r.cad.error) {
+      setErroCarga('Não foi possível carregar. Verifique a internet e toque em atualizar.');
+    } else {
+      setErroCarga('');
+      setConvites((r.conv.data as Convite[]) ?? []);
+      setCadastro((r.cad.data as Cadastro) ?? null);
+    }
+    setLoading(false);
+  }, []);
+
+  const carregar = useCallback(async (silencioso = false) => {
+    if (!silencioso) setLoading(true);
+    aplicar(await buscarDados());
+  }, [aplicar]);
 
   useEffect(() => {
-    async function carregarDados() {
-      setLoading(true);
-      try {
-        const { data: prof } = await supabase
-          .from('profissionais')
-          .select('id, especialidades')
-          .eq('user_id', user.id)
-          .maybeSingle();
-        if (!prof) {
-          setConvites([]);
-          return;
-        }
-        setMeusTalentos(prof.especialidades ?? []);
-        const { data, error } = await supabase
-          .from('convites_escala')
-          .select('*, evento:eventos(*)')
-          .eq('profissional_id', prof.id);
-        if (error) throw error;
-        setConvites((data as any) || []);
-      } catch (err) {
-        console.error('Erro:', err);
-      } finally {
-        setLoading(false);
-      }
-    }
-    carregarDados();
-  }, [user.id]);
+    let vivo = true;
+    buscarDados().then(r => { if (vivo) aplicar(r); });
+    // Ao voltar para o app (ex.: depois de abrir o WhatsApp), busca convites novos
+    const aoVoltar = () => {
+      if (document.visibilityState === 'visible') buscarDados().then(r => { if (vivo) aplicar(r); });
+    };
+    document.addEventListener('visibilitychange', aoVoltar);
+    return () => { vivo = false; document.removeEventListener('visibilitychange', aoVoltar); };
+  }, [aplicar]);
 
-  const handleResponder = async (conviteId: string, status: 'confirmado' | 'recusado') => {
-    try {
-      await supabase
-        .from('convites_escala')
-        .update({ status, respondido_em: new Date().toISOString() })
-        .eq('id', conviteId);
-
-      setConvites(convites.map(c => c.id === conviteId ? { ...c, status } : c));
-    } catch (err) {
-      console.error(err);
-    }
-  };
-
-  const salvarTalentos = async () => {
-    setMsgPerfil('');
-    if (meusTalentos.length === 0) {
-      setMsgPerfil('Escolha pelo menos um talento.');
-      return;
-    }
-    setSalvandoTalentos(true);
-    const { error } = await supabase.from('profissionais').update({ especialidades: meusTalentos }).eq('user_id', user.id);
-    setSalvandoTalentos(false);
-    setMsgPerfil(error ? 'Não foi possível salvar. Tente de novo.' : 'Talentos salvos! Você vai receber convites de eventos que pedem qualquer um deles.');
-  };
-
-  const convitesPendentes = convites.filter(c => c.status === 'pendente');
-  const convitesConfirmados = convites.filter(c => c.status === 'confirmado');
-  const convitesRecusados = convites.filter(c => c.status === 'recusado');
+  const hoje = hojeISO();
+  const futuro = (c: Convite) => c.data_evento >= hoje;
+  const ativo = (c: Convite) => c.evento_status !== 'cancelado';
+  const pendentes = convites.filter(c => c.status === 'pendente' && futuro(c) && ativo(c));
+  const confirmados = convites.filter(c => c.status === 'confirmado' && futuro(c) && ativo(c));
+  const recusados = convites.filter(c => c.status === 'recusado' && futuro(c) && ativo(c));
+  // Avisos: evento cancelado, tirado da escala (só os que ainda não passaram)
+  const avisos = convites.filter(c => futuro(c) && c.aviso && (c.evento_status === 'cancelado' || c.status === 'removido'));
+  const ganhosConfirmados = confirmados.reduce((s, c) => s + Number(c.valor_cache), 0);
 
   return (
     <div className="min-h-screen bg-gray-50 pb-20">
       <header className="bg-indigo-600 text-white sticky top-0 z-40 p-4">
-        <h1 className="font-bold text-lg">Margenta Recreação</h1>
-        <p className="text-xs text-indigo-100">Olá, {perfil.nome.split(' ')[0]}!</p>
+        <div className="flex items-start justify-between">
+          <div>
+            <h1 className="font-bold text-lg">Margenta Recreação</h1>
+            <p className="text-xs text-indigo-100">Olá, {perfil.nome.split(' ')[0]}!</p>
+          </div>
+          <button onClick={() => carregar()} className="p-2 rounded-lg hover:bg-white/10" aria-label="Atualizar" title="Atualizar">
+            <RefreshCw className="w-5 h-5" />
+          </button>
+        </div>
 
         <div className="flex mt-4 border-t border-indigo-500/30 pt-2">
-            <button onClick={() => setActiveTab('convites')} className={`flex-1 py-2 text-xs font-medium ${activeTab === 'convites' ? 'text-white' : 'text-indigo-200'}`}>Convites ({convitesPendentes.length})</button>
-            <button onClick={() => setActiveTab('agenda')} className={`flex-1 py-2 text-xs font-medium ${activeTab === 'agenda' ? 'text-white' : 'text-indigo-200'}`}>Agenda</button>
-            <button onClick={() => setActiveTab('perfil')} className={`flex-1 py-2 text-xs font-medium ${activeTab === 'perfil' ? 'text-white' : 'text-indigo-200'}`}>Perfil</button>
+          <Aba ativa={activeTab === 'convites'} onClick={() => setActiveTab('convites')}>Convites ({pendentes.length})</Aba>
+          <Aba ativa={activeTab === 'agenda'} onClick={() => setActiveTab('agenda')}>Agenda ({confirmados.length})</Aba>
+          <Aba ativa={activeTab === 'perfil'} onClick={() => setActiveTab('perfil')}>Perfil</Aba>
         </div>
       </header>
 
-      <main className="p-4">
-        {loading ? <div className="text-center py-10"><Loader2 className="w-8 h-8 animate-spin mx-auto"/></div> :
-         activeTab === 'convites' && (
-          <div className="space-y-4">
-             {convitesPendentes.map(c => (
-               <Card key={c.id} className="p-4 border-yellow-200">
-                  <h3 className="font-bold">{c.evento.titulo}</h3>
-                  <p className="text-sm text-gray-500">{formatDateBR(c.evento.data_evento)} · {formatTimeBR(c.evento.hora_inicio)} às {formatTimeBR(c.evento.hora_fim)}</p>
-                  <p className="text-sm text-gray-500">{c.evento.localizacao} · <strong className="text-gray-900">{formatCurrencyBR(c.evento.valor_cache)}</strong></p>
-                  <div className="flex flex-wrap gap-1.5 my-2">
-                    {(c.evento.talentos_exigidos?.length ? c.evento.talentos_exigidos : [c.evento.perfil_exigido]).map(t => (
-                      <span key={t} className={`px-2 py-0.5 rounded-full text-xs font-semibold ${meusTalentos.includes(t) ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600'}`}>{t}</span>
-                    ))}
-                  </div>
-                  <div className="flex gap-2">
-                    <Button variant="danger" size="sm" onClick={() => handleResponder(c.id, 'recusado')}>Recusar</Button>
-                    <Button variant="success" size="sm" onClick={() => handleResponder(c.id, 'confirmado')}>Aceitar</Button>
-                  </div>
-               </Card>
-             ))}
-             {convitesPendentes.length === 0 && <p className="text-center text-sm text-gray-500 py-10">Nenhum convite pendente.</p>}
-          </div>
+      <main className="p-4 space-y-4">
+        {erroCarga && <p className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-700" role="alert">{erroCarga}</p>}
+        {cadastro?.status === 'indisponivel' && (
+          <p className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800">
+            Você pausou os convites. Para voltar a receber, vá em Perfil.
+          </p>
         )}
-        {!loading && activeTab === 'agenda' && (
-          <div className="space-y-3">
-            {convitesConfirmados.map(c => (
-              <Card key={c.id} className="p-4">
-                <h3 className="font-bold">{c.evento.titulo}</h3>
-                <p className="text-sm text-gray-500">{formatDateBR(c.evento.data_evento)} · {formatTimeBR(c.evento.hora_inicio)} às {formatTimeBR(c.evento.hora_fim)}</p>
-                <p className="text-sm text-gray-500">{c.evento.localizacao}</p>
-              </Card>
-            ))}
-            {convitesConfirmados.length === 0 && <p className="text-center text-sm text-gray-500 py-10">Nenhum evento confirmado ainda.</p>}
-          </div>
-        )}
-        {!loading && activeTab === 'perfil' && (
-          <Card className="p-5 space-y-4">
-            <div>
-              <p className="font-bold text-gray-900">{perfil.nome}</p>
-              <p className="text-sm text-gray-500">{user.email}</p>
-            </div>
-            <TalentoPicker label="Meus talentos" ajuda="Toque para marcar ou desmarcar." value={meusTalentos} onChange={setMeusTalentos} />
-            {msgPerfil && <p className="text-sm text-indigo-700" role="status">{msgPerfil}</p>}
-            <Button className="w-full" onClick={salvarTalentos} isLoading={salvandoTalentos}>Salvar talentos</Button>
-            <Button variant="secondary" className="w-full" onClick={sair}>Sair da conta</Button>
-          </Card>
+
+        {loading ? <div className="text-center py-10"><Loader2 className="w-8 h-8 animate-spin mx-auto" /></div> : (
+          <>
+            {activeTab === 'convites' && (
+              <div className="space-y-4">
+                {avisos.map(c => (
+                  <div key={c.convite_id} className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-800">
+                    <p className="font-bold">{c.titulo} · {formatDiaSemanaBR(c.data_evento)}</p>
+                    <p>{c.aviso}</p>
+                  </div>
+                ))}
+                {pendentes.map(c => <CartaoConvite key={c.convite_id} c={c} meusTalentos={cadastro?.especialidades ?? []} aoMudar={() => carregar(true)} />)}
+                {pendentes.length === 0 && <p className="text-center text-sm text-gray-500 py-10">Nenhum convite novo. Quando uma empresa chamar, ele aparece aqui.</p>}
+
+                {recusados.length > 0 && (
+                  <details className="rounded-xl bg-white border border-gray-200 p-3">
+                    <summary className="text-sm font-semibold text-gray-700 cursor-pointer">Recusados ({recusados.length})</summary>
+                    <div className="mt-3 space-y-3">
+                      {recusados.map(c => <CartaoConvite key={c.convite_id} c={c} meusTalentos={cadastro?.especialidades ?? []} aoMudar={() => carregar(true)} />)}
+                    </div>
+                  </details>
+                )}
+              </div>
+            )}
+
+            {activeTab === 'agenda' && (
+              <div className="space-y-3">
+                {confirmados.length > 0 && (
+                  <p className="text-sm text-gray-600">A receber nos próximos eventos: <strong className="text-gray-900">{formatCurrencyBR(ganhosConfirmados)}</strong></p>
+                )}
+                {confirmados.map(c => <CartaoConvite key={c.convite_id} c={c} meusTalentos={cadastro?.especialidades ?? []} aoMudar={() => carregar(true)} />)}
+                {confirmados.length === 0 && <p className="text-center text-sm text-gray-500 py-10">Nenhum evento confirmado ainda.</p>}
+              </div>
+            )}
+
+            {activeTab === 'perfil' && cadastro && (
+              <Perfil cadastro={cadastro} nome={perfil.nome} email={user.email ?? ''} userId={user.id} aoSalvar={() => carregar(true)} />
+            )}
+          </>
         )}
       </main>
     </div>
+  );
+}
+
+function Aba({ ativa, onClick, children }: { ativa: boolean; onClick: () => void; children: React.ReactNode }) {
+  return (
+    <button onClick={onClick} className={`flex-1 py-2 text-xs font-medium ${ativa ? 'text-white border-b-2 border-white' : 'text-indigo-200'}`}>
+      {children}
+    </button>
+  );
+}
+
+/** Cartão do convite: mostra tudo que pesa na decisão e as ações possíveis em cada situação. */
+function CartaoConvite({ c, meusTalentos, aoMudar }: { c: Convite; meusTalentos: string[]; aoMudar: () => void }) {
+  const [enviando, setEnviando] = useState<RespostaConvite | null>(null);
+  const [confirmar, setConfirmar] = useState<'recusado' | 'desistiu' | null>(null);
+  const [erro, setErro] = useState('');
+
+  const responder = async (resposta: RespostaConvite) => {
+    setErro('');
+    setEnviando(resposta);
+    try {
+      await responderConvite(c.convite_id, resposta);
+      setConfirmar(null);
+      aoMudar();
+    } catch (err) {
+      setErro(traduzirErro(err));
+      aoMudar();
+    } finally {
+      setEnviando(null);
+    }
+  };
+
+  const zap = telefoneWhatsApp(c.contato_local);
+
+  return (
+    <Card className={`p-4 space-y-3 ${c.status === 'pendente' ? 'border-amber-200' : c.status === 'confirmado' ? 'border-emerald-200' : ''}`}>
+      {c.aviso && c.status === 'pendente' && (
+        <p className="flex gap-2 rounded-lg bg-amber-50 p-2 text-xs font-medium text-amber-800"><AlertTriangle className="w-4 h-4 shrink-0" /> {c.aviso}</p>
+      )}
+      <div>
+        <h3 className="font-bold text-gray-900">{c.titulo}</h3>
+        <p className="flex items-center gap-1.5 text-sm text-gray-600"><Building2 className="w-4 h-4" /> {c.empresa_nome ?? 'Empresa'}</p>
+      </div>
+
+      <div className="space-y-1.5 text-sm text-gray-700">
+        <p className="flex items-center gap-2"><Calendar className="w-4 h-4 text-indigo-500" /> <span className="capitalize">{formatDiaSemanaBR(c.data_evento)}</span></p>
+        <p className="flex items-center gap-2"><Clock className="w-4 h-4 text-indigo-500" /> {formatTimeBR(c.hora_inicio)} às {formatTimeBR(c.hora_fim)}</p>
+        <p className="flex items-start gap-2">
+          <MapPin className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" />
+          <span>{c.localizacao} · <a href={linkMapa(c.localizacao)} target="_blank" rel="noopener noreferrer" className="font-semibold text-indigo-600 underline">ver no mapa</a></span>
+        </p>
+        <p className="flex items-center gap-2"><Wallet className="w-4 h-4 text-indigo-500" /> <strong className="text-gray-900">{formatCurrencyBR(c.valor_cache)}</strong>
+          {c.pagamento_info && <span className="text-gray-600">· {c.pagamento_info}</span>}
+        </p>
+        {c.observacoes && <p className="flex items-start gap-2"><Info className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" /> {c.observacoes}</p>}
+        {c.status === 'confirmado' && c.contato_local && (
+          <p className="flex items-start gap-2"><Phone className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" />
+            <span>No dia, procurar: {c.contato_local}
+              {zap && <> · <a href={linkWhatsApp(`Oi! Sou recreador(a) escalado(a) para "${c.titulo}".`, c.contato_local)} target="_blank" rel="noopener noreferrer" className="font-semibold text-emerald-700 underline">WhatsApp</a></>}
+            </span>
+          </p>
+        )}
+      </div>
+
+      <div className="flex flex-wrap gap-1.5">
+        {c.talentos.map(t => (
+          <span key={t} className={`px-2 py-0.5 rounded-full text-xs font-semibold ${meusTalentos.includes(t) ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600'}`}>{t}</span>
+        ))}
+        {c.status !== 'confirmado' && (
+          <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-600">
+            {c.vagas_restantes > 0 ? `${c.vagas_restantes} vaga${c.vagas_restantes > 1 ? 's' : ''} restante${c.vagas_restantes > 1 ? 's' : ''}` : 'Vagas preenchidas'}
+          </span>
+        )}
+      </div>
+
+      {erro && <p className="text-sm font-medium text-rose-600" role="alert">{erro}</p>}
+
+      {/* Confirmação para ações que não dá para desfazer sozinho */}
+      {confirmar ? (
+        <div className="rounded-lg bg-gray-50 p-3 space-y-2">
+          <p className="text-sm font-semibold text-gray-800">
+            {confirmar === 'recusado' ? 'Recusar este convite?' : 'Avisar a empresa que você não vai mais?'}
+          </p>
+          {confirmar === 'desistiu' && <p className="text-xs text-gray-600">Sua vaga volta a ficar aberta para outra pessoa.</p>}
+          <div className="flex gap-2">
+            <Button variant="secondary" size="sm" className="flex-1" onClick={() => setConfirmar(null)}>Voltar</Button>
+            <Button variant="danger" size="sm" className="flex-1" isLoading={enviando === confirmar} onClick={() => responder(confirmar)}>
+              {confirmar === 'recusado' ? 'Sim, recusar' : 'Sim, não vou'}
+            </Button>
+          </div>
+        </div>
+      ) : c.status === 'pendente' ? (
+        <div className="flex gap-2">
+          <Button variant="secondary" size="md" className="flex-1" onClick={() => setConfirmar('recusado')}>Recusar</Button>
+          <Button variant="success" size="md" className="flex-[2]" isLoading={enviando === 'confirmado'} disabled={c.vagas_restantes <= 0} onClick={() => responder('confirmado')}>Aceitar</Button>
+        </div>
+      ) : c.status === 'recusado' ? (
+        <Button variant="outline" size="sm" className="w-full" isLoading={enviando === 'confirmado'} disabled={c.vagas_restantes <= 0} onClick={() => responder('confirmado')}>Mudei de ideia, quero ir</Button>
+      ) : c.status === 'confirmado' ? (
+        <Button variant="ghost" size="sm" className="w-full text-rose-600" onClick={() => setConfirmar('desistiu')}>Não vou mais poder ir</Button>
+      ) : null}
+    </Card>
+  );
+}
+
+function Perfil({ cadastro, nome, email, userId, aoSalvar }: { cadastro: Cadastro; nome: string; email: string; userId: string; aoSalvar: () => void }) {
+  const [talentos, setTalentos] = useState(cadastro.especialidades ?? []);
+  const [telefone, setTelefone] = useState(cadastro.telefone ?? '');
+  const [pix, setPix] = useState(cadastro.pix_chave ?? '');
+  const [rede, setRede] = useState(cadastro.disponivel_rede);
+  const [pausado, setPausado] = useState(cadastro.status === 'indisponivel');
+  const [salvando, setSalvando] = useState(false);
+  const [msg, setMsg] = useState('');
+
+  const salvar = async () => {
+    setMsg('');
+    if (talentos.length === 0) { setMsg('Escolha pelo menos um talento.'); return; }
+    if (!telefoneWhatsApp(telefone)) { setMsg('Informe um WhatsApp com DDD, para a empresa falar com você.'); return; }
+    setSalvando(true);
+    const { error } = await supabase.from('profissionais').update({
+      especialidades: talentos,
+      telefone,
+      pix_chave: pix || null,
+      // Sem empresa, "privado" deixaria a pessoa invisível para sempre
+      disponivel_rede: cadastro.tem_empresa ? rede : true,
+      status: pausado ? 'indisponivel' : 'ativo',
+    }).eq('user_id', userId);
+    setSalvando(false);
+    setMsg(error ? 'Não foi possível salvar. Tente de novo.' : 'Dados salvos!');
+    if (!error) aoSalvar();
+  };
+
+  return (
+    <Card className="p-5 space-y-4">
+      <div>
+        <p className="font-bold text-gray-900">{nome}</p>
+        <p className="text-sm text-gray-500">{email}</p>
+      </div>
+      <Input id="telefone" label="WhatsApp" type="tel" value={telefone} onChange={e => setTelefone(e.target.value)} placeholder="(11) 98888-0000" />
+      <Input id="pix" label="Chave PIX (para receber o cachê)" value={pix} onChange={e => setPix(e.target.value)} />
+      <p className="text-xs text-gray-500">Seu WhatsApp só aparece para a empresa depois que você aceita um evento dela. O PIX não aparece para nenhuma empresa no sistema.</p>
+      <TalentoPicker label="Meus talentos" ajuda="Toque para marcar ou desmarcar." value={talentos} onChange={setTalentos} />
+
+      {cadastro.tem_empresa && (
+        <label className="flex items-start gap-3 text-sm text-gray-700">
+          <input type="checkbox" className="mt-1" checked={rede} onChange={e => setRede(e.target.checked)} />
+          <span>Também quero receber convites de outras empresas da rede Margenta</span>
+        </label>
+      )}
+      <label className="flex items-start gap-3 text-sm text-gray-700">
+        <input type="checkbox" className="mt-1" checked={pausado} onChange={e => setPausado(e.target.checked)} />
+        <span>Pausar convites (férias, doença, agenda cheia)</span>
+      </label>
+
+      {msg && <p className="text-sm text-indigo-700" role="status">{msg}</p>}
+      <Button className="w-full" onClick={salvar} isLoading={salvando}>Salvar</Button>
+      <Button variant="secondary" className="w-full" onClick={sair}>Sair da conta</Button>
+    </Card>
   );
 }

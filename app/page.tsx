@@ -1,15 +1,15 @@
 import Link from 'next/link';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { Zap, Calendar, Users, CheckCircle, Smartphone, Shield, ArrowRight, Star, MapPin, Clock } from 'lucide-react';
+import { Zap, Calendar, Users, CheckCircle, Smartphone, Shield, ArrowRight, Star, Clock } from 'lucide-react';
 
 const features = [
   { icon: Zap, title: 'Convite Instantâneo', desc: 'Diga adeus ao grupo caótico do WhatsApp. Um toque e a escala está feita.' },
   { icon: CheckCircle, title: 'Resposta em 1 Toque', desc: 'O recreador vê valor, hora e local. Aceita ou recusa com um toque no celular.' },
-  { icon: Calendar, title: 'Agenda Visual', desc: 'Painel simples com semáforo: vermelho (faltam vagas), amarelo (aguardando) e verde (completo).' },
+  { icon: Calendar, title: 'Quem vai, em um só lugar', desc: 'Veja quem confirmou, quantas vagas faltam e fale com cada um no WhatsApp com um toque.' },
   { icon: Smartphone, title: 'App sem instalar', desc: 'Funciona direto no navegador como PWA. Instala na tela inicial sem passar pela loja.' },
-  { icon: Users, title: 'Sua equipe organizada', desc: 'Especialidades, chave PIX, avaliação e histórico de cada freelancer em um só lugar.' },
-  { icon: Shield, title: '100% Gratuito', desc: 'Sem taxa, sem comissão, sem mensalidade. O que entra no seu bolso fica no seu bolso.' }
+  { icon: Users, title: 'Sua equipe organizada', desc: 'Convide seu time por link. Os talentos de cada um ficam no app, e sua equipe fica só com você.' },
+  { icon: Shield, title: 'Grátis para o recreador', desc: 'O recreador nunca paga nada. A empresa testa com 1 evento grátis e depois assina por R$ 150/mês.' }
 ];
 
 export default function Home() {
@@ -28,14 +28,14 @@ export default function Home() {
               Escale recreadores<br />em <span className="text-amber-300">30 segundos</span>
             </h1>
             <p className="text-xl md:text-2xl text-indigo-100 mb-10 max-w-2xl mx-auto leading-relaxed">
-              Você cria o evento. O recreador recebe o alerta no celular.<br />Um toque e está confirmado. Simples assim.
+              Você cria o evento e avisa a equipe no WhatsApp com um toque.<br />O recreador vê data, local e cachê e confirma no celular.
             </p>
             <div className="flex flex-col sm:flex-row items-center justify-center gap-4">
               <Link href="/login/empresa"><Button size="lg" className="w-full sm:w-auto px-10">Quero escalar minha equipe <ArrowRight className="w-5 h-5 ml-2" /></Button></Link>
               <Link href="/login/recreador"><Button size="lg" variant="outline" className="w-full sm:w-auto px-10 bg-white/10 border-white/30 text-white hover:bg-white/20">Entrar como recreador</Button></Link>
             </div>
             <div className="mt-8 flex flex-wrap justify-center gap-4 text-sm text-indigo-200">
-              <span className="flex items-center gap-1"><Shield className="w-4 h-4" /> 100% gratuito</span>
+              <span className="flex items-center gap-1"><Shield className="w-4 h-4" /> 1 evento grátis para testar</span>
               <span className="flex items-center gap-1"><Clock className="w-4 h-4" /> Sem cadastro complicado</span>
               <span className="flex items-center gap-1"><CheckCircle className="w-4 h-4" /> Funciona no celular</span>
             </div>
@@ -69,8 +69,8 @@ export default function Home() {
           <div className="grid md:grid-cols-3 gap-8 max-w-5xl mx-auto">
             {[
               { n: '1', t: 'Você cria o evento', d: 'Informe data, horário, local, tipo de profissional e valor do cachê.' },
-              { n: '2', t: 'O recreador recebe', d: 'Alerta no celular com todos os detalhes. Um toque para confirmar presença.' },
-              { n: '3', t: 'Escala fechada!', d: 'Você acompanha em tempo real quem confirmou. Precisou trocar? Chama o próximo.' }
+              { n: '2', t: 'O recreador confirma', d: 'Ele vê data, local, cachê e instruções no celular. Quem confirma primeiro fica com a vaga.' },
+              { n: '3', t: 'Escala fechada!', d: 'Você vê quem confirmou, com o WhatsApp de cada um. Alguém desistiu? A vaga reabre para os outros.' }
             ].map(s => (
               <div key={s.n} className="text-center">
                 <div className="w-16 h-16 bg-indigo-600 text-white rounded-full flex items-center justify-center text-2xl font-black mx-auto mb-5 ring-8 ring-indigo-100">{s.n}</div>
@@ -88,11 +88,11 @@ export default function Home() {
           <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -mr-20 -mt-20 blur-2xl" />
           <div className="relative">
             <Star className="w-12 h-12 mx-auto mb-4 text-amber-300 fill-amber-300" />
-            <h2 className="text-3xl md:text-4xl font-black mb-4">100% gratuito. Para sempre.</h2>
-            <p className="text-indigo-100 text-lg mb-8 max-w-xl mx-auto">Sem mensalidade, sem comissão sobre o cachê, sem taxa escondida. A Margenta foi feita para profissionais de recreação.</p>
+            <h2 className="text-3xl md:text-4xl font-black mb-4">Preço simples, sem surpresa</h2>
+            <p className="text-indigo-100 text-lg mb-8 max-w-xl mx-auto">Recreador: grátis, sempre. Empresa: crie 1 evento grátis para testar e depois assine por R$ 150/mês, com eventos ilimitados. Sem fidelidade e sem taxa sobre o cachê do recreador.</p>
             <div className="flex flex-col sm:flex-row justify-center gap-4">
               <Link href="/login/empresa"><Button size="lg" className="bg-white text-indigo-600 hover:bg-indigo-50 px-10 shadow-xl">Começar agora</Button></Link>
-              <Link href="/recreador"><Button size="lg" variant="outline" className="border-white text-white hover:bg-white/10 px-10">Ver o app do recreador</Button></Link>
+              <Link href="/login/recreador"><Button size="lg" variant="outline" className="border-white text-white hover:bg-white/10 px-10">Sou recreador</Button></Link>
             </div>
           </div>
         </div>
@@ -101,7 +101,7 @@ export default function Home() {
       <footer className="bg-gray-900 text-gray-400 py-10">
         <div className="container px-4 flex flex-col md:flex-row items-center justify-between gap-4">
           <p className="font-bold text-white">Margenta Recreação</p>
-          <p className="text-sm">Escalação de recreadores — 100% gratuito • Open Source</p>
+          <p className="text-sm">Escalação de recreadores • <Link href="/privacidade" className="underline hover:text-white">Termos e privacidade</Link></p>
           <div className="flex gap-4 text-sm">
             <Link href="/login/empresa" className="hover:text-white">Proprietário</Link>
             <Link href="/recreador" className="hover:text-white">Recreador</Link>

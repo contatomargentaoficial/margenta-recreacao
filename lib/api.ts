@@ -41,66 +41,24 @@ export interface ConviteDB {
   profissional?: ProfissionalDB;
 }
 
-// Eventos
-export async function fetchEventos(): Promise<EventoDB[]> {
-  const { data, error } = await supabase
-    .from('eventos')
-    .select('*', { count: 'exact' }) // Forçar sem cache
-    .order('data_evento', { ascending: true });
-  if (error) throw error;
-  return data || [];
-}
-
-export async function criarEvento(evento: Omit<EventoDB, 'id' | 'vagas_confirmadas' | 'status'>): Promise<EventoDB | null> {
-  const { data, error } = await supabase
-    .from('eventos')
-    .insert([{ ...evento, vagas_confirmadas: 0, status: 'aberto' }])
-    .select()
-    .single();
-  if (error) throw error;
-
-  // Disparar convites automaticamente para profissionais compatíveis
-  if (data) {
-    await dispararConvitesParaEvento(data.id, data.talentos_exigidos ?? [data.perfil_exigido]);
-  }
-
-  return data;
-}
-
-// Profissionais
-export async function registrarProfissional(dados: ProfissionalDB): Promise<ProfissionalDB | null> {
-  const { data, error } = await supabase
-    .from('profissionais')
-    .insert([dados])
-    .select()
-    .single();
-  if (error) throw error;
-  return data;
-}
-
-export async function fetchProfissionais(): Promise<ProfissionalDB[]> {
-  const { data, error } = await supabase
-    .from('profissionais')
-    .select('*');
-  if (error) throw error;
-  return data || [];
-}
-
 // Convites e Matchmaking
 /**
  * Convida todos os recreadores ativos que têm pelo menos um dos talentos pedidos.
  * As regras do banco (RLS) só deixam a empresa ver os recreadores abertos na rede
  * e os privados dela, então os privados de outras empresas nunca são convidados.
  * Quem já foi convidado para o evento não recebe outro convite.
+ * Fichas sem login só são convidadas se forem da própria equipe (sem login, ninguém responde).
  * Devolve quantos convites novos foram criados.
  */
-export async function dispararConvitesParaEvento(eventoId: string, talentos: string[]): Promise<number> {
+export async function dispararConvitesParaEvento(eventoId: string, talentos: string[], empresaId: string): Promise<number> {
   if (talentos.length === 0) return 0;
   const { data: profissionais, error: profError } = await supabase
     .from('profissionais')
     .select('id')
     .overlaps('especialidades', talentos)
-    .eq('status', 'ativo');
+    .eq('status', 'ativo')
+    // Só quem tem login (consegue responder) ou é da própria equipe da empresa
+    .or(`user_id.not.is.null,empresa_id.eq.${empresaId}`);
 
   if (profError) throw profError;
   if (!profissionais || profissionais.length === 0) return 0;
@@ -120,19 +78,29 @@ export async function dispararConvitesParaEvento(eventoId: string, talentos: str
   return data?.length ?? 0;
 }
 
-export async function fetchConvitesPorProfissional(profissionalId: string): Promise<ConviteDB[]> {
-  const { data, error } = await supabase
-    .from('convites_escala')
-    .select('*, evento:eventos(*)')
-    .eq('profissional_id', profissionalId);
-  if (error) throw error;
-  return data || [];
+/** Erros do banco traduzidos para a tela. */
+const ERROS: Record<string, string> = {
+  VAGAS_ESGOTADAS: 'As vagas deste evento já foram preenchidas.',
+  CHOQUE_HORARIO: 'Você já confirmou outro evento nesse horário.',
+  EVENTO_PASSADO: 'Este evento já aconteceu.',
+  EVENTO_CANCELADO: 'Este evento foi cancelado pela empresa.',
+  CONVITE_NAO_ENCONTRADO: 'Convite não encontrado. Atualize a tela.',
+  RESPOSTA_INVALIDA: 'Não dá para fazer isso com este convite agora. Atualize a tela.',
+  EVENTO_NAO_ENCONTRADO: 'Evento não encontrado.',
+  PLANO_TROCA_DATA: 'Este evento já aconteceu. No teste grátis ou com pagamento em atraso, assine para criar outro evento.',
+  VAGAS_INVALIDAS: 'O evento precisa de pelo menos 1 vaga.',
+};
+
+export function traduzirErro(err: unknown, padrao = 'Algo deu errado. Verifique a internet e tente de novo.'): string {
+  const msg = (err as { message?: string })?.message ?? '';
+  const codigo = Object.keys(ERROS).find(k => msg.includes(k));
+  return codigo ? ERROS[codigo] : padrao;
 }
 
-export async function responderConvite(conviteId: string, status: 'confirmado' | 'recusado'): Promise<void> {
-  const { error } = await supabase
-    .from('convites_escala')
-    .update({ status, respondido_em: new Date().toISOString() })
-    .eq('id', conviteId);
+export type RespostaConvite = 'confirmado' | 'recusado' | 'desistiu';
+
+/** Responde pelo banco: respeita vagas, choque de horário e evento passado/cancelado. */
+export async function responderConvite(conviteId: string, resposta: RespostaConvite): Promise<void> {
+  const { error } = await supabase.rpc('responder_convite', { p_convite: conviteId, p_resposta: resposta });
   if (error) throw error;
 }

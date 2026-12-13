@@ -51,7 +51,9 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
   const [telefone, setTelefone] = useState('');
   const [pix, setPix] = useState('');
   const [especialidades, setEspecialidades] = useState<string[]>([]);
-  const [disponivelRede, setDisponivelRede] = useState(true);
+  // Quem entra pelo link da empresa começa privado (a equipe não fica exposta aos concorrentes).
+  // Sem link de empresa, "privado" deixaria a pessoa invisível, então nem aparece.
+  const [disponivelRede, setDisponivelRede] = useState(!empresaConvite);
 
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
@@ -224,12 +226,12 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
                   onChange={setEspecialidades}
                 />
 
-                <fieldset>
+                {empresaConvite && <fieldset>
                   <legend className="block text-sm font-semibold text-gray-700 mb-2">Quem pode ver seu perfil?</legend>
                   <div className="space-y-2">
                     {[
-                      { v: true, icon: Globe, t: 'Disponível na rede Margenta', d: 'Todas as empresas da rede podem te convidar. Mais oportunidades.' },
-                      { v: false, icon: Lock, t: 'Privado', d: 'Só a empresa que te cadastrou ou convidou vê seu perfil.' },
+                      { v: false, icon: Lock, t: 'Só a empresa que me convidou', d: 'Você recebe convites só dessa empresa.' },
+                      { v: true, icon: Globe, t: 'Essa empresa e a rede Margenta', d: 'Outras empresas também podem te convidar. Mais oportunidades.' },
                     ].map(({ v, icon: Icon, t, d }) => (
                       <label
                         key={t}
@@ -252,7 +254,7 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
                       </label>
                     ))}
                   </div>
-                </fieldset>
+                </fieldset>}
               </>
             )}
 

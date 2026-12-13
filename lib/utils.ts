@@ -50,3 +50,33 @@ export function getStatusLabel(status: string): string {
   };
   return labels[status] || status;
 }
+
+/** "sáb., 14/12" — dia da semana ajuda o recreador a encaixar na agenda. */
+export function formatDiaSemanaBR(dateStr: string): string {
+  const [y, m, d] = dateStr.split('-').map(Number);
+  const dia = new Date(y, m - 1, d).toLocaleDateString('pt-BR', { weekday: 'short' });
+  return `${dia} ${formatDateBR(dateStr)}`;
+}
+
+/** Hoje no formato AAAA-MM-DD, no fuso de Brasília. */
+export function hojeISO(): string {
+  return new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+}
+
+/** Abre o endereço no app de mapas do celular. */
+export function linkMapa(endereco: string): string {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(endereco)}`;
+}
+
+/** Só os dígitos, com 55 na frente quando for número brasileiro sem DDI. */
+export function telefoneWhatsApp(telefone: string | null | undefined): string | null {
+  const dig = (telefone ?? '').replace(/\D/g, '');
+  if (dig.length < 10) return null;
+  return dig.length <= 11 ? `55${dig}` : dig;
+}
+
+/** Link do WhatsApp: com número abre a conversa; sem número abre para escolher o contato ou grupo. */
+export function linkWhatsApp(texto: string, telefone?: string | null): string {
+  const num = telefoneWhatsApp(telefone);
+  return `https://wa.me/${num ?? ''}?text=${encodeURIComponent(texto)}`;
+}

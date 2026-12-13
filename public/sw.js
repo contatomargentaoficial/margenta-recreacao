@@ -1,7 +1,7 @@
 // Service Worker para PWA - Margenta Recreação
 // Cache-first strategy para assets estáticos, network-first para API
 
-const CACHE_NAME = 'margenta-v2';
+const CACHE_NAME = 'margenta-v3';
 const STATIC_ASSETS = [
   '/manifest.json',
 ];
@@ -38,11 +38,9 @@ self.addEventListener('fetch', (event) => {
   // Skip non-GET requests
   if (request.method !== 'GET') return;
 
-  // Skip Supabase API calls - always network first
-  if (url.hostname.includes('supabase.co')) {
-    event.respondWith(networkFirst(request));
-    return;
-  }
+  // Supabase (convites, telefones, PIX): nunca passa pelo cache do aparelho.
+  // Num celular compartilhado, os dados não podem ficar guardados depois de sair da conta.
+  if (url.hostname.includes('supabase.co')) return;
 
   // Só arquivos com hash do build (imutáveis) usam cache-first.
   // Páginas e o resto vão sempre à rede primeiro, para nunca servir versão velha.

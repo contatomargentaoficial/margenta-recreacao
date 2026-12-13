@@ -32,12 +32,8 @@ export function PWAProvider({ children }: { children: React.ReactNode }) {
       });
     }
 
-    // Request notification permission
-    if ('Notification' in window && Notification.permission === 'default') {
-      Notification.requestPermission().then((permission) => {
-        console.log('Notification permission:', permission);
-      });
-    }
+    // Permissão de notificação: só pedir quando o push estiver pronto e a pessoa tocar num botão.
+    // Pedir ao abrir a página faz muita gente negar para sempre (e no iPhone nem funciona).
   }, []);
 
   return <>{children}</>;
