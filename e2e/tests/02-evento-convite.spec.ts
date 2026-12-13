@@ -45,12 +45,17 @@ test.describe('Evento, convite e aceite', () => {
     const talentoEvento = await criarTalento();
     const outroTalento = await criarTalento();
     const empresa = await criarEmpresa();
-    await criarRecreador({ talentos: [outroTalento] });
-    const titulo = unico('Festa Sem Match');
+    const semMatch = await criarRecreador({ talentos: [outroTalento], disponivel_rede: true });
+    const comMatch = await criarRecreador({ talentos: [talentoEvento], disponivel_rede: true });
+    const titulo = unico('Festa Match');
 
     await entrarComoEmpresa(page, empresa.email);
     await criarEventoPelaTela(page, { titulo, talento: talentoEvento, data: daquiADias(21) });
-    await expect(page.getByText(/ainda não há recreadores com esses talentos/)).toBeVisible();
+    await expect(page.getByText(`1 recreador convidado para "${titulo}"`)).toBeVisible();
+    const { data: convites } = await admin().from('convites_escala').select('profissional_id, eventos!inner(titulo)').eq('eventos.titulo', titulo);
+    const ids = (convites ?? []).map((c) => c.profissional_id);
+    expect(ids).toContain(comMatch.profissional_id);
+    expect(ids).not.toContain(semMatch.profissional_id);
   });
 
   test('recreador recusa e depois muda de ideia', async ({ page }) => {

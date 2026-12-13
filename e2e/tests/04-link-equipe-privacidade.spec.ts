@@ -52,6 +52,14 @@ test.describe('Link de convite da equipe e privacidade', () => {
   });
 
   test('visitante sem login não lê dados de recreadores nem eventos', async () => {
+    // Existem recreadores e eventos no banco...
+    const talento = await criarTalento();
+    const empresa = await criarEmpresa();
+    await criarRecreador({ talentos: [talento], disponivel_rede: true });
+    const { criarEvento } = await import('../helpers/banco');
+    await criarEvento(empresa.id, talento);
+    expect((await admin().from('profissionais').select('id').limit(1)).data).toHaveLength(1);
+    // ...mas o visitante sem login não vê nenhum
     const { createClient } = await import('@supabase/supabase-js');
     const anon = createClient(process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321', process.env.SUPABASE_ANON_KEY ?? '');
     const prof = await anon.from('profissionais').select('id, telefone').limit(5);

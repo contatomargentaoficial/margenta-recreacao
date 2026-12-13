@@ -105,6 +105,13 @@ test.describe('Painel /admin (liberação da mensalidade)', () => {
     const a = await assinatura(empresa.id);
     expect(a.status).toBe('ativa');
     expect(a.pagamento_informado_em).toBeNull();
+    const vence = new Date(`${daquiADias(0)}T12:00:00Z`);
+    vence.setUTCMonth(vence.getUTCMonth() + 1);
+    expect(a.proximo_vencimento).toBe(vence.toISOString().slice(0, 10));
+    const { data: pags } = await admin().from('pagamentos').select('valor, meses, periodo_fim').eq('empresa_id', empresa.id);
+    expect(pags).toHaveLength(1);
+    expect(pags![0]).toMatchObject({ meses: 1, periodo_fim: a.proximo_vencimento });
+    expect(Number(pags![0].valor)).toBe(150);
 
     // Empresa liberada cria o 2º evento pela tela
     await pE.reload();

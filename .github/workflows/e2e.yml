@@ -77,6 +77,8 @@ jobs:
       - name: Rodar testes E2E
         working-directory: e2e
         run: npx playwright test
+        env:
+          E2E_MOSTRAR_BUGS: '1'   # temporário: mostra o erro real de cada bug conhecido
 
       - name: Relatório dos testes
         if: ${{ !cancelled() }}
