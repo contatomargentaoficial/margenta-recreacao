@@ -18,7 +18,10 @@ async function trabalhar(empresa: Awaited<ReturnType<typeof criarEmpresa>>, tale
   expect(resp.error).toBeNull();
   if (passado) {
     const ontem = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
-    await admin().from('eventos').update({ data_evento: ontem }).eq('id', ev.id);
+    const up = await admin().from('eventos').update({ data_evento: ontem }).eq('id', ev.id);
+    expect(up.error).toBeNull();
+    // mudar a data volta o convite para pendente (regra do sistema): confirma de novo, como se tivesse acontecido
+    await admin().from('convites_escala').update({ status: 'confirmado' }).eq('evento_id', ev.id).eq('profissional_id', r.profissional_id);
   }
   return r;
 }
