@@ -4,12 +4,12 @@ import { Card } from '@/components/ui/Card';
 import { Zap, Calendar, Users, CheckCircle, Smartphone, Shield, ArrowRight, Star, Clock } from 'lucide-react';
 
 const features = [
-  { icon: Zap, title: 'Convite para quem combina', desc: 'O app convida sua equipe e os recreadores com o talento certo. Você só avisa no WhatsApp com um toque.' },
-  { icon: CheckCircle, title: 'Resposta em 1 Toque', desc: 'O recreador vê valor, hora e local. Aceita ou recusa com um toque no celular.' },
+  { icon: Zap, title: 'Só convite que combina com você', desc: 'Quando uma equipe cria um evento, o convite chega no seu celular se você tem o talento procurado (garçom, mágico, pintor de rosto...). Você vê data, local e cachê antes de decidir.' },
+  { icon: CheckCircle, title: 'Resposta em 1 Toque', desc: 'Gostou? Aceite com um toque. Não pode? Recuse e pronto. Sem ligação, sem grupo de WhatsApp para rolar.' },
   { icon: Calendar, title: 'Quem vai, em um só lugar', desc: 'Veja quem confirmou, quantas vagas faltam e fale com cada um no WhatsApp com um toque.' },
   { icon: Smartphone, title: 'App sem instalar', desc: 'Funciona direto no navegador como PWA. Instala na tela inicial sem passar pela loja.' },
   { icon: Users, title: 'Sua equipe organizada', desc: 'Convide seu time por link. Os talentos de cada um ficam no app, e sua equipe fica só com você.' },
-  { icon: Shield, title: 'Grátis para o recreador', desc: 'O recreador nunca paga nada. A empresa testa com 1 evento grátis e depois assina por R$ 150/mês.' }
+  { icon: Shield, title: '100% grátis para você', desc: 'Receba convites de várias equipes, entre para quantas quiser e escolha quando quer ficar visível. Você nunca paga mensalidade nem taxa.' }
 ];
 
 export default function Home() {
@@ -35,7 +35,7 @@ export default function Home() {
               <Link href="/login/recreador"><Button size="lg" variant="outline" className="w-full sm:w-auto px-10 bg-white/10 border-white/30 text-white hover:bg-white/20">Entrar como recreador</Button></Link>
             </div>
             <div className="mt-8 flex flex-wrap justify-center gap-4 text-sm text-indigo-200">
-              <span className="flex items-center gap-1"><Shield className="w-4 h-4" /> 1 evento grátis para testar</span>
+              <span className="flex items-center gap-1"><Shield className="w-4 h-4" /> Teste com 1 evento</span>
               <span className="flex items-center gap-1"><Clock className="w-4 h-4" /> Sem cadastro complicado</span>
               <span className="flex items-center gap-1"><CheckCircle className="w-4 h-4" /> Funciona no celular</span>
             </div>
@@ -88,8 +88,8 @@ export default function Home() {
           <div className="absolute top-0 right-0 w-64 h-64 bg-white/10 rounded-full -mr-20 -mt-20 blur-2xl" />
           <div className="relative">
             <Star className="w-12 h-12 mx-auto mb-4 text-amber-300 fill-amber-300" />
-            <h2 className="text-3xl md:text-4xl font-black mb-4">Preço simples, sem surpresa</h2>
-            <p className="text-indigo-100 text-lg mb-8 max-w-xl mx-auto">Recreador: grátis, sempre. Empresa: crie 1 evento grátis para testar e depois assine por R$ 150/mês, com eventos ilimitados. Sem fidelidade e sem taxa sobre o cachê do recreador.</p>
+            <h2 className="text-3xl md:text-4xl font-black mb-4">Para empresas: teste e depois assine</h2>
+            <p className="text-indigo-100 text-lg mb-8 max-w-xl mx-auto">Crie 1 evento para testar. Gostou? R$ 150/mês, com eventos ilimitados e sem fidelidade.</p>
             <div className="flex flex-col sm:flex-row justify-center gap-4">
               <Link href="/login/empresa"><Button size="lg" className="bg-white text-indigo-600 hover:bg-indigo-50 px-10 shadow-xl">Começar agora</Button></Link>
               <Link href="/login/recreador"><Button size="lg" variant="outline" className="border-white text-white hover:bg-white/10 px-10">Sou recreador</Button></Link>
