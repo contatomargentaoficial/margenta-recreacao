@@ -1,0 +1,15 @@
+{
+  "name": "margenta-e2e",
+  "private": true,
+  "description": "Testes ponta a ponta (Playwright) dos fluxos críticos da Margenta Recreação",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --ui",
+    "report": "playwright show-report"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0",
+    "@supabase/supabase-js": "^2.120.0",
+    "@types/node": "^20"
+  }
+}
