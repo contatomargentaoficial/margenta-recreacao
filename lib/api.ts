@@ -70,6 +70,7 @@ const ERROS: Record<string, string> = {
   EVENTO_CANCELADO: 'Este evento foi cancelado pela empresa.',
   CONVITE_NAO_ENCONTRADO: 'Convite não encontrado. Atualize a tela.',
   RESPOSTA_INVALIDA: 'Não dá para fazer isso com este convite agora. Atualize a tela.',
+  VAGA_INVALIDA: 'Essa vaga não está disponível para você neste evento. Atualize a tela.',
   EVENTO_NAO_ENCONTRADO: 'Evento não encontrado.',
   PLANO_TROCA_DATA: 'Este evento já aconteceu. No teste grátis ou com pagamento em atraso, assine para criar outro evento.',
   VAGAS_INVALIDAS: 'O evento precisa de pelo menos 1 vaga.',
@@ -88,7 +89,7 @@ export function traduzirErro(err: unknown, padrao = 'Algo deu errado. Verifique 
 export type RespostaConvite = 'confirmado' | 'recusado' | 'desistiu';
 
 /** Responde pelo banco: respeita vagas, choque de horário e evento passado/cancelado. */
-export async function responderConvite(conviteId: string, resposta: RespostaConvite): Promise<void> {
-  const { error } = await supabase.rpc('responder_convite', { p_convite: conviteId, p_resposta: resposta });
+export async function responderConvite(conviteId: string, resposta: RespostaConvite, talento?: string): Promise<void> {
+  const { error } = await supabase.rpc('responder_convite', { p_convite: conviteId, p_resposta: resposta, p_talento: talento ?? null });
   if (error) throw error;
 }
