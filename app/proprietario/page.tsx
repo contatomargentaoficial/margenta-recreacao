@@ -330,6 +330,9 @@ function PainelProprietario() {
                 <ShieldCheck className="w-4 h-4 sm:mr-1" /><span className="hidden sm:inline">Admin</span>
               </Link>
             )}
+            <Link href="/proprietario/crm" className="inline-flex items-center rounded-md px-3 py-1.5 text-sm font-medium text-white hover:bg-white/10" title="Meus clientes">
+              <Users className="w-4 h-4 sm:mr-1" /><span className="hidden sm:inline">Clientes</span>
+            </Link>
             <Button variant="ghost" size="sm" onClick={() => carregarEventos()} className="text-white hover:bg-white/10" aria-label="Atualizar" title="Atualizar"><RefreshCw className="w-4 h-4" /></Button>
             <Button variant="ghost" size="sm" onClick={sair} className="text-white hover:bg-white/10" aria-label="Sair" title="Sair"><LogOut className="w-4 h-4 sm:mr-1" /><span className="hidden sm:inline">Sair</span></Button>
             <Button size="sm" onClick={abrirNovo} className="bg-white text-indigo-600 hover:bg-indigo-50"><Plus className="w-4 h-4 mr-1" /> Novo</Button>

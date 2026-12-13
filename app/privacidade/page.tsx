@@ -64,6 +64,16 @@ export default function Privacidade() {
         </section>
 
         <section className="space-y-2">
+          <h2 className="text-xl font-bold text-gray-900">Clientes da empresa (CRM)</h2>
+          <ul className="list-disc pl-5 space-y-1">
+            <li>A empresa pode cadastrar no sistema os seus próprios clientes (nome, telefone, observações e eventos contratados). Esses dados são da empresa: ela decide o que guarda e responde por eles perante o cliente.</li>
+            <li>A Margenta só armazena esses dados para a empresa usar. Eles ficam com acesso restrito à empresa que os cadastrou. Recreadores, outras empresas, a vitrine pública e a equipe da Margenta não os veem, e não os usamos para outra finalidade.</li>
+            <li>A empresa deve ter base legal para cadastrar e contatar o cliente (por exemplo, o pedido de orçamento ou o contrato) e apagar quando ele pedir. Se você é cliente de uma empresa e quer corrigir ou apagar seus dados, fale com ela.</li>
+            <li>Ao excluir a conta da empresa, os clientes cadastrados são apagados junto.</li>
+          </ul>
+        </section>
+
+        <section className="space-y-2">
           <h2 className="text-xl font-bold text-gray-900">Foto e documentos</h2>
           <ul className="list-disc pl-5 space-y-1">
             <li>Os documentos ficam em armazenamento privado. Só você e a equipe da Margenta que faz a conferência conseguem abrir. Nenhuma empresa vê seus documentos.</li>
