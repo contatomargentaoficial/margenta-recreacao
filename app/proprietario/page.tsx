@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/Input';
 import { supabase } from '@/lib/supabase';
 import { AuthGuard, useSessao } from '@/components/auth/AuthGuard';
 import { sair } from '@/lib/auth';
-import { dispararConvitesParaEvento, traduzirErro } from '@/lib/api';
+import { definirVagasEvento, dispararConvitesParaEvento, traduzirErro } from '@/lib/api';
 import { TalentoPicker } from '@/components/TalentoPicker';
 import { PlanoBanner, ModalPagamentoPix, useAssinatura, podeCriarEvento, mensagemLimitePlano } from '@/components/PlanoBanner';
 import { toast } from 'sonner';
@@ -33,6 +33,7 @@ interface Evento {
   valor_cache: number;
   perfil_exigido: string;
   talentos_exigidos?: string[];
+  evento_vagas?: { talento: string; vagas: number; ordem: number }[];
   vagas_totais: number;
   vagas_confirmadas: number;
   status: string;
@@ -49,7 +50,6 @@ interface FormData {
   hora_fim: string;
   localizacao: string;
   valor_cache: string;
-  vagas_totais: string;
   observacoes: string;
   contato_local: string;
   pagamento_info: string;
@@ -57,7 +57,7 @@ interface FormData {
 
 const FORM_VAZIO: FormData = {
   titulo: '', cliente: '', data_evento: '', hora_inicio: '', hora_fim: '', localizacao: '',
-  valor_cache: '', vagas_totais: '1', observacoes: '', contato_local: '', pagamento_info: '',
+  valor_cache: '', observacoes: '', contato_local: '', pagamento_info: '',
 };
 
 /** Texto pronto para a empresa mandar no grupo de WhatsApp da equipe. */
@@ -83,6 +83,8 @@ function PainelProprietario() {
   const [editingEvento, setEditingEvento] = useState<Evento | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [talentos, setTalentos] = useState<string[]>([]);
+  /** Quantas vagas de cada talento (padrão 1). */
+  const [vagasPorTalento, setVagasPorTalento] = useState<Record<string, number>>({});
   const [erroForm, setErroForm] = useState('');
   const [aviso, setAviso] = useState<{ texto: string; evento?: Evento } | null>(null);
   const [escalaDe, setEscalaDe] = useState<Evento | null>(null);
@@ -94,7 +96,7 @@ function PainelProprietario() {
 
   const buscar = useCallback(() => supabase
     .from('eventos')
-    .select('*')
+    .select('*, evento_vagas(talento, vagas, ordem)')
     .eq('proprietario_id', user.id)
     .order('data_evento', { ascending: true })
     .order('hora_inicio', { ascending: true }), [user.id]);
@@ -132,7 +134,9 @@ function PainelProprietario() {
       setErroForm('A data do evento já passou.'); return;
     }
     if (formData.hora_fim === formData.hora_inicio) { setErroForm('O horário de fim precisa ser diferente do início.'); return; }
-    if (Number(formData.vagas_totais) < 1) { setErroForm('O evento precisa de pelo menos 1 vaga.'); return; }
+    const vagasLista = talentos.map(t => ({ talento: t, vagas: Math.floor(vagasPorTalento[t] ?? 1) }));
+    if (vagasLista.some(v => !(v.vagas >= 1))) { setErroForm('Cada talento precisa de pelo menos 1 vaga.'); return; }
+    const totalVagas = vagasLista.reduce((a, v) => a + v.vagas, 0);
     if (!(Number(formData.valor_cache) > 0)) { setErroForm('Informe o cachê.'); return; }
 
     const payload = {
@@ -143,9 +147,6 @@ function PainelProprietario() {
       hora_fim: formData.hora_fim,
       localizacao: formData.localizacao.trim(),
       valor_cache: Number(formData.valor_cache),
-      perfil_exigido: talentos.join(', '),
-      talentos_exigidos: talentos,
-      vagas_totais: Number(formData.vagas_totais),
       observacoes: formData.observacoes.trim() || null,
       contato_local: formData.contato_local.trim() || null,
       pagamento_info: formData.pagamento_info.trim() || null,
@@ -170,17 +171,25 @@ function PainelProprietario() {
       } else {
         const { data, error } = await supabase
           .from('eventos')
-          .insert([{ ...payload, proprietario_id: user.id }])
+          // talentos e vagas entram de verdade em definirVagasEvento, logo abaixo
+          .insert([{ ...payload, perfil_exigido: talentos.join(', '), talentos_exigidos: talentos, vagas_totais: totalVagas, proprietario_id: user.id }])
           .select('id')
           .single();
         if (error) throw error;
         eventoId = data.id;
       }
+      // Vagas por talento: o banco confere que ninguém confirmado fica sem vaga
+      try {
+        await definirVagasEvento(eventoId, vagasLista);
+      } catch (errVagas) {
+        if (!editingEvento) toast.error('Evento criado, mas as vagas por talento não foram salvas. Toque em Editar e Salvar de novo.');
+        throw errVagas;
+      }
       // Convida quem tem algum dos talentos (na edição, só quem ainda não foi convidado)
       // O evento já está salvo: se convidar falhar, avisa sem dizer que "não salvou"
       let novos = 0;
       try {
-        novos = await dispararConvitesParaEvento(eventoId, talentos);
+        novos = await dispararConvitesParaEvento(eventoId);
       } catch {
         toast.error('Evento salvo, mas os convites não foram enviados. Toque em Editar e Salvar para tentar de novo.');
       }
@@ -212,6 +221,7 @@ function PainelProprietario() {
     setEditingEvento(null);
     setFormData(FORM_VAZIO);
     setTalentos([]);
+    setVagasPorTalento({});
     setErroForm('');
     setShowModal(true);
   };
@@ -219,7 +229,9 @@ function PainelProprietario() {
   const handleEdit = (evento: Evento) => {
     setEditingEvento(evento);
     setErroForm('');
-    setTalentos(evento.talentos_exigidos?.length ? evento.talentos_exigidos : evento.perfil_exigido ? [evento.perfil_exigido] : []);
+    const vs = [...(evento.evento_vagas ?? [])].sort((a, b) => a.ordem - b.ordem);
+    setTalentos(vs.length ? vs.map(v => v.talento) : evento.talentos_exigidos?.length ? evento.talentos_exigidos : evento.perfil_exigido ? [evento.perfil_exigido] : []);
+    setVagasPorTalento(Object.fromEntries(vs.map(v => [v.talento, v.vagas])));
     setFormData({
       titulo: evento.titulo,
       cliente: evento.cliente,
@@ -228,7 +240,6 @@ function PainelProprietario() {
       hora_fim: formatTimeBR(evento.hora_fim),
       localizacao: evento.localizacao,
       valor_cache: String(evento.valor_cache),
-      vagas_totais: String(evento.vagas_totais),
       observacoes: evento.observacoes ?? '',
       contato_local: evento.contato_local ?? '',
       pagamento_info: evento.pagamento_info ?? '',
@@ -367,10 +378,7 @@ function PainelProprietario() {
                 <Input id="fim" label="Fim" type="time" value={formData.hora_fim} onChange={set('hora_fim')} required />
               </div>
               <Input id="local" label="Endereço" placeholder="Rua, número, bairro, cidade" value={formData.localizacao} onChange={set('localizacao')} required />
-              <div className="grid grid-cols-2 gap-4">
-                <Input id="vagas" label="Vagas" type="number" min="1" value={formData.vagas_totais} onChange={set('vagas_totais')} required />
-                <Input id="pagamento" label="Pagamento do cachê" placeholder="Ex.: PIX até 2 dias depois" value={formData.pagamento_info} onChange={set('pagamento_info')} />
-              </div>
+              <Input id="pagamento" label="Pagamento do cachê" placeholder="Ex.: PIX até 2 dias depois" value={formData.pagamento_info} onChange={set('pagamento_info')} />
               <Input id="contato" label="Contato no dia (aparece para quem confirmar)" placeholder="Ex.: Carla (11) 98888-0000" value={formData.contato_local} onChange={set('contato_local')} />
               <div>
                 <label htmlFor="obs" className="block text-sm font-semibold text-gray-700 mb-1.5">Instruções para o recreador</label>
@@ -380,11 +388,25 @@ function PainelProprietario() {
               </div>
               <TalentoPicker
                 label="Talentos que o evento precisa"
-                ajuda="Marque quantos quiser. Convidamos quem tem qualquer um deles. Não achou? Crie um novo."
+                ajuda="Marque os talentos e diga quantas vagas de cada. Convidamos quem tem o talento. Não achou? Crie um novo."
                 value={talentos}
                 onChange={setTalentos}
                 podeCriar
               />
+              {talentos.length > 0 && (
+                <div className="space-y-2 rounded-xl bg-gray-50 p-3">
+                  {talentos.map(t => (
+                    <div key={t} className="flex items-center justify-between gap-3">
+                      <label htmlFor={`vagas-${t}`} className="text-sm font-semibold text-gray-700 truncate">Vagas de {t}</label>
+                      <input id={`vagas-${t}`} type="number" min="1" max="500" aria-label={`Vagas de ${t}`}
+                        value={vagasPorTalento[t] ?? 1}
+                        onChange={ev => setVagasPorTalento(m => ({ ...m, [t]: Number(ev.target.value) }))}
+                        className="w-20 rounded-lg border border-gray-200 px-3 py-2 text-center" />
+                    </div>
+                  ))}
+                  <p className="text-xs text-gray-500">Total: {talentos.reduce((a, t) => a + (vagasPorTalento[t] ?? 1), 0)} vaga(s)</p>
+                </div>
+              )}
               {erroForm && <p className="text-sm font-medium text-rose-600" role="alert">{erroForm}</p>}
               <Button type="submit" className="w-full py-4 mt-4" isLoading={submitting}>{editingEvento ? 'Salvar' : 'Criar e convidar'}</Button>
             </form>
@@ -424,8 +446,11 @@ function CartaoEvento({ e, empresa, onEscala, onEditar, onCancelar }: {
           <div className="flex items-center gap-2"><DollarSign className="w-4 h-4 text-indigo-500" /> {formatCurrencyBR(e.valor_cache)}</div>
         </div>
         <div className="flex flex-wrap gap-1.5 mb-4">
-          {(e.talentos_exigidos?.length ? e.talentos_exigidos : [e.perfil_exigido]).map(t => (
-            <span key={t} className="px-2 py-0.5 rounded-full bg-indigo-50 text-xs font-semibold text-indigo-700">{t}</span>
+          {(e.evento_vagas?.length
+            ? [...e.evento_vagas].sort((a, b) => a.ordem - b.ordem).map(v => ({ t: v.talento, n: v.vagas }))
+            : (e.talentos_exigidos?.length ? e.talentos_exigidos : [e.perfil_exigido]).map(t => ({ t, n: 0 }))
+          ).map(({ t, n }) => (
+            <span key={t} className="px-2 py-0.5 rounded-full bg-indigo-50 text-xs font-semibold text-indigo-700">{n > 0 ? `${n}× ${t}` : t}</span>
           ))}
         </div>
         <div className="flex flex-wrap gap-2 pt-4 border-t border-gray-100">
@@ -454,6 +479,7 @@ interface LinhaEscala {
   telefone: string | null;
   da_minha_equipe: boolean;
   pix_chave: string | null;
+  talento: string | null;
 }
 
 const ROTULO: Record<string, { t: string; c: string }> = {
@@ -508,6 +534,12 @@ function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void 
   };
 
   const confirmados = linhas.filter(l => l.status === 'confirmado');
+  const vagasEvento = [...(evento.evento_vagas ?? [])].sort((a, b) => a.ordem - b.ordem);
+  const grupos = [
+    ...vagasEvento.map(v => ({ talento: v.talento, vagas: v.vagas as number | null })),
+    ...Array.from(new Set(linhas.map(l => l.talento ?? 'Sem talento definido')))
+      .filter(t => !vagasEvento.some(v => v.talento === t)).map(t => ({ talento: t, vagas: null })),
+  ];
   const msgEquipe = `Oi! Sobre "${evento.titulo}" (${formatDiaSemanaBR(evento.data_evento)}, ${formatTimeBR(evento.hora_inicio)}): `;
 
   return (
@@ -524,7 +556,17 @@ function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void 
           {erro && <p className="text-sm text-rose-600" role="alert">{erro}</p>}
           {carregando ? <div className="space-y-2"><Skeleton className="h-14" /><Skeleton className="h-14" /><Skeleton className="h-14" /></div> :
             linhas.length === 0 ? <p className="text-sm text-gray-500">Ninguém foi convidado ainda. Convide sua equipe ou divulgue no WhatsApp.</p> :
-            linhas.map(l => (
+            grupos.map(g => {
+              const doGrupo = linhas.filter(l => (l.talento ?? 'Sem talento definido') === g.talento);
+              const conf = doGrupo.filter(l => l.status === 'confirmado').length;
+              return (
+              <section key={g.talento} aria-label={`Vaga de ${g.talento}`} className="space-y-2">
+                <h3 className="flex items-center justify-between text-sm font-bold text-gray-800 pt-2">
+                  <span>{g.talento}</span>
+                  <span className={conf === g.vagas ? 'text-emerald-700' : 'text-amber-700'}>{g.vagas ? `${conf}/${g.vagas} confirmados` : `${conf} confirmados`}</span>
+                </h3>
+                {doGrupo.length === 0 && <p className="text-xs text-gray-500">Ninguém convidado para esta vaga ainda.</p>}
+                {doGrupo.map(l => (
               <div key={l.convite_id} className="flex items-center justify-between gap-3 rounded-xl border border-gray-100 p-3">
                 <div className="min-w-0">
                   <p className="font-semibold text-gray-900 truncate">{l.nome} {l.da_minha_equipe && <span className="text-xs font-normal text-indigo-600">· sua equipe</span>}</p>
@@ -549,7 +591,10 @@ function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void 
                   )}
                 </div>
               </div>
-            ))}
+                ))}
+              </section>
+              );
+            })}
           <p className="text-xs text-gray-500 pt-2">O WhatsApp de quem é da rede aparece quando a pessoa confirma; o PIX, só de quem confirmou. Se alguém tirar da escala ou desistir, a vaga reabre e os outros convidados podem aceitar.</p>
         </div>
       </Card>

@@ -11,6 +11,7 @@ export interface EventoDB {
   valor_cache: number;
   perfil_exigido: string;
   talentos_exigidos?: string[];
+  evento_vagas?: { talento: string; vagas: number; ordem: number }[];
   vagas_totais: number;
   vagas_confirmadas: number;
   status: string;
@@ -41,47 +42,29 @@ export interface ConviteDB {
   profissional?: ProfissionalDB;
 }
 
-// Convites e Matchmaking
+export interface VagaTalento { talento: string; vagas: number }
+
+/** Grava as vagas do evento, uma quantidade por talento (ex.: 1 mágico, 2 garçons). */
+export async function definirVagasEvento(eventoId: string, vagas: VagaTalento[]): Promise<void> {
+  const { error } = await supabase.rpc('definir_vagas_evento', { p_evento: eventoId, p_vagas: vagas });
+  if (error) throw error;
+}
+
 /**
- * Convida todos os recreadores ativos que têm pelo menos um dos talentos pedidos.
- * As regras do banco (RLS) só deixam a empresa ver os recreadores abertos na rede
- * e os privados dela, então os privados de outras empresas nunca são convidados.
- * Quem já foi convidado para o evento não recebe outro convite.
- * Fichas sem login não são convidadas (sem login, ninguém responde).
+ * Convida quem tem algum dos talentos do evento (rede aberta ou equipe da empresa),
+ * já com a vaga do talento anotada no convite. Quem já foi convidado não recebe outro.
  * Devolve quantos convites novos foram criados.
  */
-export async function dispararConvitesParaEvento(eventoId: string, talentos: string[]): Promise<number> {
-  if (talentos.length === 0) return 0;
-  const { data: profissionais, error: profError } = await supabase
-    .from('profissionais')
-    .select('id')
-    .overlaps('especialidades', talentos)
-    .eq('status', 'ativo')
-    // Só quem tem login consegue responder. O banco (RLS) já limita a quem está
-    // aberto na rede ou é da equipe desta empresa.
-    .not('user_id', 'is', null);
-
-  if (profError) throw profError;
-  if (!profissionais || profissionais.length === 0) return 0;
-
-  const convites = profissionais.map(p => ({
-    evento_id: eventoId,
-    profissional_id: p.id,
-    status: 'pendente',
-  }));
-
-  const { data, error: conviteError } = await supabase
-    .from('convites_escala')
-    .upsert(convites, { onConflict: 'evento_id,profissional_id', ignoreDuplicates: true })
-    .select('id');
-
-  if (conviteError) throw conviteError;
-  return data?.length ?? 0;
+export async function dispararConvitesParaEvento(eventoId: string): Promise<number> {
+  const { data, error } = await supabase.rpc('convidar_evento', { p_evento: eventoId });
+  if (error) throw error;
+  return (data as number) ?? 0;
 }
 
 /** Erros do banco traduzidos para a tela. */
 const ERROS: Record<string, string> = {
-  VAGAS_ESGOTADAS: 'As vagas deste evento já foram preenchidas.',
+  VAGAS_ESGOTADAS: 'As vagas para o seu talento neste evento já foram preenchidas.',
+  USE_VAGAS_POR_TALENTO: 'O app foi atualizado. Recarregue a página e tente de novo.',
   CHOQUE_HORARIO: 'Você já confirmou outro evento nesse horário.',
   EVENTO_PASSADO: 'Este evento já aconteceu.',
   EVENTO_CANCELADO: 'Este evento foi cancelado pela empresa.',
@@ -91,12 +74,13 @@ const ERROS: Record<string, string> = {
   PLANO_TROCA_DATA: 'Este evento já aconteceu. No teste grátis ou com pagamento em atraso, assine para criar outro evento.',
   VAGAS_INVALIDAS: 'O evento precisa de pelo menos 1 vaga.',
   DATA_PASSADA: 'A data do evento já passou.',
-  VAGAS_MENOR_QUE_CONFIRMADOS: 'Já há mais confirmados do que essas vagas. Tire alguém da escala antes de reduzir.',
+  VAGAS_MENOR_QUE_CONFIRMADOS: 'Já há confirmados em um talento a mais do que essas vagas. Tire alguém da escala antes de reduzir ou remover o talento.',
   EMPRESA_NAO_ENCONTRADA: 'Link de equipe inválido. Peça um link novo à empresa.',
 };
 
 export function traduzirErro(err: unknown, padrao = 'Algo deu errado. Verifique a internet e tente de novo.'): string {
   const msg = (err as { message?: string })?.message ?? '';
+  if (/value too long|22001/i.test(msg)) return 'Algum texto ficou grande demais. Encurte e tente de novo.';
   const codigo = Object.keys(ERROS).find(k => msg.includes(k));
   return codigo ? ERROS[codigo] : padrao;
 }
