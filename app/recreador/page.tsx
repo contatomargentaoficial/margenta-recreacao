@@ -128,7 +128,7 @@ function AppRecreador() {
         </div>
 
         <div className="flex mt-4 border-t border-indigo-500/30 pt-2">
-          <Aba ativa={activeTab === 'convites'} onClick={() => setActiveTab('convites')}>Convites ({pendentes.length})</Aba>
+          <Aba ativa={activeTab === 'convites'} onClick={() => setActiveTab('convites')}>Convites ({pendentes.filter(c => !semLugarNoConvite(c)).length})</Aba>
           <Aba ativa={activeTab === 'agenda'} onClick={() => setActiveTab('agenda')}>Agenda ({confirmados.length})</Aba>
           <Aba ativa={activeTab === 'empresas'} onClick={() => setActiveTab('empresas')}>Empresas</Aba>
           <Aba ativa={activeTab === 'perfil'} onClick={() => setActiveTab('perfil')}>Perfil</Aba>
@@ -198,6 +198,12 @@ function Aba({ ativa, onClick, children }: { ativa: boolean; onClick: () => void
   );
 }
 
+/** Sem lugar para este recreador: nenhuma vaga dele (ou do evento) sobrou. */
+function semLugarNoConvite(c: Convite): boolean {
+  const opcoes = c.opcoes ?? [];
+  return c.status !== 'confirmado' && opcoes.length > 1 ? !opcoes.some(o => o.restantes > 0) : c.vagas_restantes <= 0;
+}
+
 /** Cartão do convite: mostra tudo que pesa na decisão e as ações possíveis em cada situação. */
 function CartaoConvite({ c, meusTalentos, aoMudar }: { c: Convite; meusTalentos: string[]; aoMudar: () => void }) {
   const [enviando, setEnviando] = useState<RespostaConvite | null>(null);
@@ -209,7 +215,7 @@ function CartaoConvite({ c, meusTalentos, aoMudar }: { c: Convite; meusTalentos:
   const padrao = opcoes.find(o => o.talento === c.talento && o.restantes > 0) ?? opcoes.find(o => o.restantes > 0) ?? opcoes[0];
   const vaga = opcoes.find(o => o.talento === escolhida && o.restantes > 0) ?? padrao;
   const variasVagas = c.status !== 'confirmado' && opcoes.length > 1;
-  const semLugar = variasVagas ? !opcoes.some(o => o.restantes > 0) : c.vagas_restantes <= 0;
+  const semLugar = semLugarNoConvite(c);
 
   const responder = async (resposta: RespostaConvite) => {
     setErro('');

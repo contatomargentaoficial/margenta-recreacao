@@ -150,6 +150,8 @@ test.describe('Vida real da escala', () => {
     const empresa = await criarEmpresa();
     const r = await criarRecreador({ talentos: [talento] });
 
+    // O app pergunta antes de mostrar o WhatsApp para a empresa: o recreador aceita
+    page.on('dialog', (d) => { void d.accept(); });
     await page.goto(`/login/recreador?empresa=${empresa.id}`);
     // Tela abre em "cadastrar" por causa do link; quem já tem conta troca para entrar
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
@@ -158,7 +160,6 @@ test.describe('Vida real da escala', () => {
     await page.locator('#senha').fill('Teste@12345');
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await expect(page).toHaveURL(/\/recreador$/);
-    // Obs.: hoje o aviso aparece 2x (achado de QA); aqui só conferimos que aparece
     await expect(page.getByText(`Agora você faz parte da equipe ${empresa.empresa_nome}`).first()).toBeVisible();
 
     const { data } = await admin().from('equipe_membros').select('profissional_id').eq('empresa_id', empresa.id);

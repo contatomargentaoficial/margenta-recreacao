@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Briefcase, Smile, Lock, Globe, MailCheck, ArrowRight } from 'lucide-react';
@@ -70,8 +70,11 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
   }, [empresaDoLink]);
 
   /** Recreador que já tem conta e abriu o link de uma empresa: entra na equipe dela. */
+  // Entrar (submit) e o evento SIGNED_IN chegam juntos: só um dos dois pergunta e avisa
+  const entrouNaEquipe = useRef(false);
   async function entrarNaEquipeDoLink(tipoPerfil: TipoUsuario) {
-    if (!empresaConvite || tipoPerfil !== 'recreador') return;
+    if (!empresaConvite || tipoPerfil !== 'recreador' || entrouNaEquipe.current) return;
+    entrouNaEquipe.current = true;
     // Entrar na equipe mostra seu WhatsApp para a empresa: pergunta antes
     if (!confirm(`Entrar na equipe ${nomeEmpresaConvite || 'desta empresa'}? Ela passa a ver seu WhatsApp e a te convidar para os eventos dela.`)) return;
     const { data, error } = await supabase.rpc('entrar_na_equipe', { p_empresa: empresaConvite });
