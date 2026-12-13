@@ -16,9 +16,10 @@ import { TalentoPicker } from '@/components/TalentoPicker';
 import { responderConvite, traduzirErro, type RespostaConvite } from '@/lib/api';
 import { toast } from 'sonner';
 import { SkeletonCartoes } from '@/components/ui/Skeleton';
-import { ativarAvisos, estadoAvisos, type EstadoAvisos } from '@/lib/push';
+import { ativarAvisos, estadoAvisos, avisarRecreadores, type EstadoAvisos } from '@/lib/push';
 import { BellRing } from 'lucide-react';
 import { MeusDados } from '@/components/MeusDados';
+import { CaixaAvisos } from '@/components/CaixaAvisos';
 import { EmpresasOndeTrabalhei } from '@/components/EmpresasOndeTrabalhei';
 import {
   Calendar, Clock, MapPin, Wallet, Building2, Info, Phone, AlertTriangle, RefreshCw,
@@ -112,8 +113,8 @@ function AppRecreador() {
   const pendentes = convites.filter(c => c.status === 'pendente' && futuro(c) && ativo(c));
   const confirmados = convites.filter(c => c.status === 'confirmado' && futuro(c) && ativo(c));
   const recusados = convites.filter(c => (c.status === 'recusado' || c.status === 'desistiu') && futuro(c) && ativo(c));
-  // Avisos: evento cancelado, tirado da escala (só os que ainda não passaram)
-  const avisos = convites.filter(c => futuro(c) && c.aviso && (c.evento_status === 'cancelado' || c.status === 'removido'));
+  // Avisos de evento cancelado (tirar da escala tem aviso próprio, em CaixaAvisos)
+  const avisos = convites.filter(c => futuro(c) && c.aviso && c.evento_status === 'cancelado');
   const ganhosConfirmados = confirmados.reduce((s, c) => s + Number(c.valor_cache), 0);
 
   return (
@@ -150,6 +151,7 @@ function AppRecreador() {
             {activeTab === 'convites' && (
               <div className="space-y-4">
                 <CartaoAvisos compacto />
+                <CaixaAvisos aoMudar={() => carregar(true)} />
                 {avisos.map(c => (
                   <div key={c.convite_id} className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-800">
                     <p className="font-bold">{c.titulo} · {formatDiaSemanaBR(c.data_evento)}</p>
@@ -260,6 +262,8 @@ function CartaoConvite({ c, meusTalentos, aoMudar }: { c: Convite; meusTalentos:
           : 'Pronto. A empresa vê que você não vai mais.'
       );
       setConfirmar(null);
+      // Desistiu: a empresa e os convidados da vaga recebem o aviso (o texto já foi gravado pelo banco)
+      if (resposta === 'desistiu') void avisarRecreadores(c.evento_id, 'avisos');
       aoMudar();
     } catch (err) {
       setErro(traduzirErro(err));

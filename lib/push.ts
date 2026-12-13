@@ -62,7 +62,7 @@ export async function desligarAvisosDesteAparelho(): Promise<void> {
 }
 
 /** A empresa pede o envio dos avisos de um evento (sem travar a tela se falhar). */
-export async function avisarRecreadores(eventoId: string, tipo: 'convite' | 'mudou' | 'cancelado'): Promise<void> {
+export async function avisarRecreadores(eventoId: string, tipo: 'convite' | 'mudou' | 'cancelado' | 'avisos'): Promise<void> {
   try {
     const { data } = await supabase.auth.getSession();
     const token = data.session?.access_token;
