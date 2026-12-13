@@ -47,18 +47,19 @@ export interface ConviteDB {
  * As regras do banco (RLS) só deixam a empresa ver os recreadores abertos na rede
  * e os privados dela, então os privados de outras empresas nunca são convidados.
  * Quem já foi convidado para o evento não recebe outro convite.
- * Fichas sem login só são convidadas se forem da própria equipe (sem login, ninguém responde).
+ * Fichas sem login não são convidadas (sem login, ninguém responde).
  * Devolve quantos convites novos foram criados.
  */
-export async function dispararConvitesParaEvento(eventoId: string, talentos: string[], empresaId: string): Promise<number> {
+export async function dispararConvitesParaEvento(eventoId: string, talentos: string[]): Promise<number> {
   if (talentos.length === 0) return 0;
   const { data: profissionais, error: profError } = await supabase
     .from('profissionais')
     .select('id')
     .overlaps('especialidades', talentos)
     .eq('status', 'ativo')
-    // Só quem tem login (consegue responder) ou é da própria equipe da empresa
-    .or(`user_id.not.is.null,empresa_id.eq.${empresaId}`);
+    // Só quem tem login consegue responder. O banco (RLS) já limita a quem está
+    // aberto na rede ou é da equipe desta empresa.
+    .not('user_id', 'is', null);
 
   if (profError) throw profError;
   if (!profissionais || profissionais.length === 0) return 0;
@@ -89,6 +90,9 @@ const ERROS: Record<string, string> = {
   EVENTO_NAO_ENCONTRADO: 'Evento não encontrado.',
   PLANO_TROCA_DATA: 'Este evento já aconteceu. No teste grátis ou com pagamento em atraso, assine para criar outro evento.',
   VAGAS_INVALIDAS: 'O evento precisa de pelo menos 1 vaga.',
+  DATA_PASSADA: 'A data do evento já passou.',
+  VAGAS_MENOR_QUE_CONFIRMADOS: 'Já há mais confirmados do que essas vagas. Tire alguém da escala antes de reduzir.',
+  EMPRESA_NAO_ENCONTRADA: 'Link de equipe inválido. Peça um link novo à empresa.',
 };
 
 export function traduzirErro(err: unknown, padrao = 'Algo deu errado. Verifique a internet e tente de novo.'): string {

@@ -7,6 +7,8 @@ import { supabase } from '@/lib/supabase';
 import { sair } from '@/lib/auth';
 import { Button } from '@/components/ui/Button';
 import { formatDateBR } from '@/lib/utils';
+import { toast } from 'sonner';
+import { HistoricoPagamentos } from '@/components/HistoricoPagamentos';
 
 interface Linha {
   empresa_id: string;
@@ -35,6 +37,7 @@ export default function AdminPage() {
   const [linhas, setLinhas] = useState<Linha[]>([]);
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [erro, setErro] = useState('');
+  const [versao, setVersao] = useState(0); // recarrega o histórico depois de liberar
 
   const carregar = useCallback(async () => {
     const { data, error } = await supabase.rpc('admin_listar_assinaturas');
@@ -64,8 +67,13 @@ export default function AdminPage() {
       ? await supabase.rpc('admin_liberar', { p_empresa: empresaId, p_meses: 1 })
       : await supabase.rpc('admin_bloquear', { p_empresa: empresaId });
     setOcupado(null);
-    if (error) { setErro('A ação falhou. Tente novamente.'); return; }
-    carregar();
+    if (error) {
+      toast.error('A ação falhou. Tente novamente.');
+    } else {
+      toast.success(tipo === 'liberar' ? 'Empresa liberada e pagamento registrado!' : 'Empresa bloqueada.');
+      carregar();
+      setVersao(v => v + 1);
+    }
   };
 
   if (estado === 'carregando') {
@@ -84,7 +92,7 @@ export default function AdminPage() {
 
   return (
     <div className="min-h-screen bg-gray-50">
-      <header className="bg-gray-900 text-white py-4">
+      <header className="bg-gray-900 text-white py-4 safe-top">
         <div className="container px-4 flex items-center justify-between">
           <div>
             <h1 className="font-bold text-lg">Margenta · Assinaturas</h1>
@@ -129,6 +137,12 @@ export default function AdminPage() {
             </div>
           </div>
         ))}
+
+        <section className="pt-6">
+          <h2 className="mb-3 font-bold text-gray-900">Histórico de pagamentos</h2>
+          <HistoricoPagamentos atualizar={versao}
+            nomes={Object.fromEntries(linhas.map(l => [l.empresa_id, l.empresa_nome || l.responsavel]))} />
+        </section>
       </main>
     </div>
   );

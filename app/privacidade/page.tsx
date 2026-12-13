@@ -43,9 +43,9 @@ export default function Privacidade() {
           <ul className="list-disc pl-5 space-y-1">
             <li>Empresas veem o nome e os talentos dos recreadores que podem convidar.</li>
             <li>O WhatsApp do recreador só aparece para a empresa depois que ele aceita um evento dela (ou se ele faz parte da equipe dela).</li>
-            <li>A chave PIX e o e-mail do recreador não aparecem para nenhuma empresa no sistema.</li>
+            <li>A chave PIX do recreador só aparece para a empresa do evento que ele confirmou, para ela pagar o cachê. O e-mail não aparece para nenhuma empresa.</li>
             <li>O recreador convidado vê os detalhes do evento, mas não o nome do cliente. O contato do dia só aparece para quem confirmou.</li>
-            <li>Quem entra pelo link de uma empresa fica visível só para ela, a não ser que escolha entrar também na rede.</li>
+            <li>Todo recreador começa privado: só aparece para as empresas da rede se escolher. Quem entra pelo link de uma empresa fica visível para ela.</li>
           </ul>
         </section>
 
@@ -53,6 +53,7 @@ export default function Privacidade() {
           <h2 className="text-xl font-bold text-gray-900">Para que usamos os dados</h2>
           <p>Só para fazer o sistema funcionar: enviar convites, mostrar a escala, cobrar a assinatura e dar suporte. Não vendemos dados.</p>
           <p>Os dados ficam guardados no Supabase (servidores no Brasil, em São Paulo).</p>
+          <p>Taxa de intermediação: quando existir a contratação pela vitrine pública, a empresa pagará 10% sobre o valor contratado por ela. Isso será avisado antes de valer e nunca é descontado do cachê do recreador.</p>
         </section>
 
         <section className="space-y-2">

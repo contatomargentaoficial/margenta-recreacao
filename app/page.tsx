@@ -4,7 +4,7 @@ import { Card } from '@/components/ui/Card';
 import { Zap, Calendar, Users, CheckCircle, Smartphone, Shield, ArrowRight, Star, Clock } from 'lucide-react';
 
 const features = [
-  { icon: Zap, title: 'Convite Instantâneo', desc: 'Diga adeus ao grupo caótico do WhatsApp. Um toque e a escala está feita.' },
+  { icon: Zap, title: 'Convite para quem combina', desc: 'O app convida sua equipe e os recreadores com o talento certo. Você só avisa no WhatsApp com um toque.' },
   { icon: CheckCircle, title: 'Resposta em 1 Toque', desc: 'O recreador vê valor, hora e local. Aceita ou recusa com um toque no celular.' },
   { icon: Calendar, title: 'Quem vai, em um só lugar', desc: 'Veja quem confirmou, quantas vagas faltam e fale com cada um no WhatsApp com um toque.' },
   { icon: Smartphone, title: 'App sem instalar', desc: 'Funciona direto no navegador como PWA. Instala na tela inicial sem passar pela loja.' },

@@ -1,7 +1,7 @@
 // Service Worker para PWA - Margenta Recreação
 // Cache-first strategy para assets estáticos, network-first para API
 
-const CACHE_NAME = 'margenta-v3';
+const CACHE_NAME = 'margenta-v4';
 const STATIC_ASSETS = [
   '/manifest.json',
 ];
@@ -110,16 +110,13 @@ self.addEventListener('push', (event) => {
   const data = event.data.json();
   const options = {
     body: data.body || 'Novo convite de evento!',
-    icon: '/icon-192.png',
-    badge: '/icon-192.png',
+    icon: '/icon-192.svg',
+    badge: '/icon-192.svg',
     vibrate: [200, 100, 200],
     tag: data.tag || 'margenta-notification',
     data: data.url || '/recreador',
-    actions: [
-      { action: 'accept', title: 'Aceitar' },
-      { action: 'reject', title: 'Recusar' },
-    ],
-    requireInteraction: true,
+    // Sem botões de aceitar/recusar na notificação: a decisão precisa ver local, cachê e vagas no app.
+    requireInteraction: false,
   };
 
   event.waitUntil(
