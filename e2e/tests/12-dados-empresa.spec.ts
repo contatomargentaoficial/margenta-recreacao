@@ -1,9 +1,7 @@
 import { test, expect } from '@playwright/test';
-import { SENHA, admin, comoUsuario, criarAdmin, criarEmpresa, emailUnico, unico } from '../helpers/banco';
+import { SENHA, admin, comoUsuario, criarAdmin, criarEmpresa, emailUnico, gerarCNPJ, gerarCPF, unico } from '../helpers/banco';
 import { entrarComoEmpresa } from '../helpers/telas';
 
-const CNPJ_OK = '11.222.333/0001-81';
-const CPF_OK = '529.982.247-25';
 
 // Endereço do CEP vem do ViaCEP: simulamos para o teste não depender da internet
 const rotaCep = async (page: import('@playwright/test').Page) =>
@@ -18,7 +16,9 @@ test.describe('Dados da empresa (CPF/CNPJ + endereço)', () => {
     await page.goto('/login/empresa?modo=cadastrar');
     await page.locator('#nome').fill('Dona Completa');
     await page.locator('#empresa').fill(empresa);
-    await page.locator('#documento').fill('11.222.333/0001-80'); // dígito errado
+    const cnpj = gerarCNPJ();
+    const cnpjErrado = cnpj.slice(0, 13) + String((Number(cnpj[13]) + 1) % 10); // dígito verificador errado
+    await page.locator('#documento').fill(cnpjErrado);
     await page.locator('#cep').fill('01001000');
     await expect(page.locator('#logradouro')).toHaveValue('Praça da Sé');
     await expect(page.locator('#cidade')).toHaveValue('São Paulo');
@@ -31,13 +31,13 @@ test.describe('Dados da empresa (CPF/CNPJ + endereço)', () => {
     await expect(page.getByText('CNPJ inválido').first()).toBeVisible();
     await expect(page).toHaveURL(/login\/empresa/);
 
-    await page.locator('#documento').fill(CNPJ_OK);
+    await page.locator('#documento').fill(cnpj);
     await page.getByRole('button', { name: 'Criar conta grátis' }).click();
     await expect(page).toHaveURL(/\/proprietario$/);
 
     const { data: perfil } = await admin().from('perfis').select('id').eq('empresa_nome', empresa).single();
     const { data: dados } = await admin().from('empresa_dados').select('*').eq('empresa_id', perfil!.id).single();
-    expect(dados).toMatchObject({ doc_tipo: 'cnpj', documento: '11222333000181', cep: '01001000', cidade: 'São Paulo', uf: 'SP', numero: '100' });
+    expect(dados).toMatchObject({ doc_tipo: 'cnpj', documento: cnpj, cep: '01001000', cidade: 'São Paulo', uf: 'SP', numero: '100' });
     // Cadastro completo: sem aviso
     await expect(page.getByTestId('completar-cadastro')).toHaveCount(0);
   });
@@ -49,29 +49,32 @@ test.describe('Dados da empresa (CPF/CNPJ + endereço)', () => {
     await expect(page.getByTestId('completar-cadastro')).toBeVisible();
     await page.getByRole('button', { name: 'Completar agora' }).click();
     await page.getByText('CPF (pessoa física)').click();
-    await page.locator('#documento').fill(CPF_OK);
+    const cpf = gerarCPF();
+    await page.locator('#documento').fill(cpf);
     await page.locator('#cep').fill('01001-000');
     await expect(page.locator('#cidade')).toHaveValue('São Paulo');
     await page.locator('#numero').fill('s/n');
     await page.getByRole('button', { name: 'Salvar cadastro' }).click();
     await expect(page.getByTestId('completar-cadastro')).toHaveCount(0);
     const { data } = await admin().from('empresa_dados').select('doc_tipo, documento').eq('empresa_id', e.id).single();
-    expect(data).toEqual({ doc_tipo: 'cpf', documento: '52998224725' });
+    expect(data).toEqual({ doc_tipo: 'cpf', documento: cpf });
   });
 
   test('CPF/CNPJ é privado: outra empresa e recreador não leem; admin vê a cidade no painel', async ({ page }) => {
     const a = await criarEmpresa();
     const b = await criarEmpresa();
-    await admin().from('empresa_dados').insert({
-      empresa_id: a.id, doc_tipo: 'cnpj', documento: '11222333000181', cep: '01001000',
+    const cnpjA = gerarCNPJ();
+    const { error: erroA } = await admin().from('empresa_dados').insert({
+      empresa_id: a.id, doc_tipo: 'cnpj', documento: cnpjA, cep: '01001000',
       logradouro: 'Praça da Sé', numero: '1', bairro: 'Sé', cidade: 'Campinas', uf: 'SP',
     });
+    expect(erroA).toBeNull();
     const comoB = await comoUsuario(b.email);
     const { data: deB } = await comoB.from('empresa_dados').select('*').eq('empresa_id', a.id);
     expect(deB).toEqual([]);
     // Ninguém escreve direto na tabela (só pela função que valida)
     const { error: erroEscrita } = await comoB.from('empresa_dados').insert({
-      empresa_id: b.id, doc_tipo: 'cpf', documento: '52998224725', cep: '01001000', logradouro: 'x', numero: '1', cidade: 'x', uf: 'SP' });
+      empresa_id: b.id, doc_tipo: 'cpf', documento: gerarCPF(), cep: '01001000', logradouro: 'x', numero: '1', cidade: 'x', uf: 'SP' });
     expect(erroEscrita).not.toBeNull();
     // Documento inválido é recusado também no servidor
     const { error: invalido } = await comoB.rpc('salvar_dados_empresa', {
@@ -80,7 +83,7 @@ test.describe('Dados da empresa (CPF/CNPJ + endereço)', () => {
     expect(invalido?.message).toMatch(/DOCUMENTO_INVALIDO/);
     // Mesmo documento em duas contas: recusado
     const { error: duplicado } = await comoB.rpc('salvar_dados_empresa', {
-      p_doc_tipo: 'cnpj', p_documento: '11222333000181', p_cep: '01001000', p_logradouro: 'x', p_numero: '1',
+      p_doc_tipo: 'cnpj', p_documento: cnpjA, p_cep: '01001000', p_logradouro: 'x', p_numero: '1',
       p_complemento: '', p_bairro: '', p_cidade: 'x', p_uf: 'SP' });
     expect(duplicado?.message).toMatch(/DOCUMENTO_JA_CADASTRADO/);
 

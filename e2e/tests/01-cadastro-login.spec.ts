@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { SENHA, admin, criarEmpresa, criarRecreador, criarTalento, emailUnico, unico } from '../helpers/banco';
-import { entrarComoEmpresa } from '../helpers/telas';
+import { entrarComoEmpresa, preencherDadosEmpresa } from '../helpers/telas';
 
 test.describe('Cadastro e login', () => {
   test('empresa se cadastra pela tela e cai no painel em teste grátis', async ({ page }) => {
@@ -10,6 +10,7 @@ test.describe('Cadastro e login', () => {
     await expect(page.getByRole('heading', { name: 'Cadastrar minha empresa' })).toBeVisible();
     await page.locator('#nome').fill('Ana Dona');
     await page.locator('#empresa').fill(empresa);
+    await preencherDadosEmpresa(page);
     await page.locator('#email').fill(email);
     await page.locator('#senha').fill(SENHA);
     await page.getByTestId('aceite-termos').check();
