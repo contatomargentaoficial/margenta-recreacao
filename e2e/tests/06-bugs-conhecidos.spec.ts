@@ -1,8 +1,6 @@
 /**
  * BUGS CONHECIDOS (achados pelo QA em 12/12/2026).
- * Cada teste descreve o comportamento CERTO e está marcado com test.fail():
- * enquanto o bug existir, o teste "passa" (falha esperada). Quando alguém corrigir,
- * o Playwright avisa ("passou inesperadamente") e basta tirar o test.fail().
+ * Todos corrigidos: ficam como teste de regressão (BUG-2 a BUG-5 foram corrigidos em 13/12/2026).
  */
 import { test, expect } from '@playwright/test';
 import {
@@ -32,7 +30,6 @@ test.describe('Bugs conhecidos', () => {
   });
 
   test('BUG-2: no teste grátis, adiar o evento no próprio dia deveria funcionar', async () => {
-    test.fail(process.env.E2E_MOSTRAR_BUGS !== '1');
     const talento = await criarTalento();
     const empresa = await criarEmpresa();
     // Evento hoje, mais tarde (ainda não aconteceu)
@@ -43,7 +40,6 @@ test.describe('Bugs conhecidos', () => {
   });
 
   test('BUG-3: mudar a data e reduzir as vagas na mesma edição deveria funcionar', async () => {
-    test.fail(process.env.E2E_MOSTRAR_BUGS !== '1');
     const talento = await criarTalento();
     const empresa = await criarEmpresa();
     const r1 = await criarRecreador({ talentos: [talento], disponivel_rede: true });
@@ -54,17 +50,20 @@ test.describe('Bugs conhecidos', () => {
       const { data } = await admin().from('convites_escala').select('id').eq('evento_id', ev.id).eq('profissional_id', r.profissional_id).single();
       expect((await (await comoUsuario(r.email)).rpc('responder_convite', { p_convite: data!.id, p_resposta: 'confirmado' })).error).toBeNull();
     }
-    // Mudar a data já devolve todos para "pendente"; então reduzir para 1 vaga não fere ninguém
+    // Fluxo real da tela: grava o evento (data nova devolve todos para "pendente") e depois as vagas por talento
     const c = await comoUsuario(empresa.email);
-    const res = await c.from('eventos').update({ data_evento: daquiADias(45), vagas_totais: 1 }).eq('id', ev.id).select('id');
+    const res = await c.from('eventos').update({ data_evento: daquiADias(45) }).eq('id', ev.id).select('id');
     expect(res.error).toBeNull();
+    const vagas = await c.rpc('definir_vagas_evento', { p_evento: ev.id, p_vagas: [{ talento, vagas: 1 }] });
+    expect(vagas.error).toBeNull();
   });
 
   test('BUG-4: aviso "agora você faz parte da equipe" deveria aparecer uma vez só', async ({ page }) => {
-    test.fail(process.env.E2E_MOSTRAR_BUGS !== '1');
     const talento = await criarTalento();
     const empresa = await criarEmpresa();
     const r = await criarRecreador({ talentos: [talento] });
+    let perguntas = 0;
+    page.on('dialog', (d) => { perguntas++; void d.accept(); });
     await page.goto(`/login/recreador?empresa=${empresa.id}`);
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await page.locator('#email').fill(r.email);
@@ -75,10 +74,10 @@ test.describe('Bugs conhecidos', () => {
     await expect(aviso.first()).toBeVisible();
     await page.waitForTimeout(1500);
     await expect(aviso).toHaveCount(1);
+    expect(perguntas).toBe(1);
   });
 
   test('BUG-5: contador "Convites (n)" não deveria contar evento já lotado', async ({ page }) => {
-    test.fail(process.env.E2E_MOSTRAR_BUGS !== '1');
     const talento = await criarTalento();
     const empresa = await criarEmpresa();
     const r1 = await criarRecreador({ talentos: [talento], disponivel_rede: true });
