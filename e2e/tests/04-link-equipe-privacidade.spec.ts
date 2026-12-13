@@ -26,30 +26,55 @@ test.describe('Link de convite da equipe e privacidade', () => {
     expect(membro).toHaveLength(1);
   });
 
-  test('recreador privado não aparece para outra empresa; telefone e PIX não ficam expostos', async () => {
+  test('a rede aberta não é listável por empresas; telefone e PIX não ficam expostos', async () => {
     const talento = await criarTalento();
     const dona = await criarEmpresa();
     const concorrente = await criarEmpresa();
     const privado = await criarRecreador({ talentos: [talento], disponivel_rede: false, empresa_id: dona.id });
     const aberto = await criarRecreador({ talentos: [talento], disponivel_rede: true });
 
-    // A empresa dona enxerga o recreador privado dela
+    // A empresa dona enxerga a equipe dela (o privado já está na equipe dela)
     const cDona = await comoUsuario(dona.email);
     const vistosDona = await cDona.from('profissionais').select('id').contains('especialidades', [talento]);
     expect(vistosDona.error).toBeNull();
-    expect(vistosDona.data!.map((p) => p.id)).toEqual(expect.arrayContaining([privado.profissional_id, aberto.profissional_id]));
+    const idsDona = vistosDona.data!.map((p) => p.id);
+    expect(idsDona).toContain(privado.profissional_id);
+    expect(idsDona).not.toContain(aberto.profissional_id); // rede aberta não é listável
 
-    // A concorrente só vê quem está aberto na rede
+    // A concorrente não lista ninguém, nem quem está aberto na rede (só equipe e convidados)
     const cConc = await comoUsuario(concorrente.email);
     const vistosConc = await cConc.from('profissionais').select('id').contains('especialidades', [talento]);
     expect(vistosConc.error).toBeNull();
     const ids = vistosConc.data!.map((p) => p.id);
-    expect(ids).toContain(aberto.profissional_id);
+    expect(ids).not.toContain(aberto.profissional_id);
     expect(ids).not.toContain(privado.profissional_id);
 
     // Contato e PIX não podem ser lidos direto da tabela por outra empresa
     const contato = await cConc.from('profissionais').select('telefone, pix_chave, email').eq('id', aberto.profissional_id);
     expect(contato.error, 'telefone/PIX/e-mail não deveriam ser legíveis por outra empresa').not.toBeNull();
+  });
+
+  test('convite por talento ainda alcança a rede aberta e o convidado passa a ser visível só para quem convidou', async () => {
+    const talento = await criarTalento();
+    const empresa = await criarEmpresa();
+    const outra = await criarEmpresa();
+    const aberto = await criarRecreador({ talentos: [talento], disponivel_rede: true });
+    const { criarEvento } = await import('../helpers/banco');
+    const ev = await criarEvento(empresa.id, talento);
+
+    const c = await comoUsuario(empresa.email);
+    expect((await c.from('profissionais').select('id').eq('id', aberto.profissional_id)).data).toHaveLength(0);
+
+    const r = await c.rpc('convidar_evento', { p_evento: ev.id });
+    expect(r.error).toBeNull();
+    expect(r.data).toBe(1);
+
+    // Quem convidou passa a ver o convidado; outra empresa continua sem ver
+    expect((await c.from('profissionais').select('id').eq('id', aberto.profissional_id)).data).toHaveLength(1);
+    const cOutra = await comoUsuario(outra.email);
+    expect((await cOutra.from('profissionais').select('id').eq('id', aberto.profissional_id)).data).toHaveLength(0);
+    // E o perfil por função segue funcionando para a empresa que convidou
+    expect((await c.rpc('perfil_recreador', { p_prof: aberto.profissional_id })).error).toBeNull();
   });
 
   test('visitante sem login não lê dados de recreadores nem eventos', async () => {
