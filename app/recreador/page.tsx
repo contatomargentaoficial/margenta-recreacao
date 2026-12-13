@@ -157,7 +157,9 @@ function AppRecreador() {
                   </div>
                 ))}
                 {pendentes.map(c => <CartaoConvite key={c.convite_id} c={c} meusTalentos={cadastro?.especialidades ?? []} aoMudar={() => carregar(true)} />)}
-                {pendentes.length === 0 && <p className="text-center text-sm text-gray-500 py-10">Nenhum convite novo. Quando uma empresa chamar, ele aparece aqui.</p>}
+                {pendentes.length === 0 && cadastro && (
+                  <SemConvites cadastro={cadastro} userId={user.id} irPerfil={() => setActiveTab('perfil')} aoMudar={() => carregar(true)} />
+                )}
 
                 {recusados.length > 0 && (
                   <details className="rounded-xl bg-white border border-gray-200 p-3">
@@ -190,6 +192,34 @@ function AppRecreador() {
       </main>
     </div>
   );
+}
+
+/** Estado vazio da primeira tela: explica por que não há eventos e o que fazer. */
+function SemConvites({ cadastro, userId, irPerfil, aoMudar }: {
+  cadastro: Cadastro; userId: string; irPerfil: () => void; aoMudar: () => void;
+}) {
+  const [ativando, setAtivando] = useState(false);
+  const ativarRede = async () => {
+    setAtivando(true);
+    const { error } = await supabase.from('profissionais').update({ disponivel_rede: true }).eq('user_id', userId);
+    setAtivando(false);
+    if (error) toast.error('Não foi possível ativar. Tente de novo.');
+    else { toast.success('Pronto! Os eventos abertos para você aparecem aqui.'); aoMudar(); }
+  };
+  const caixa = 'rounded-xl bg-white border border-gray-200 p-4 text-sm text-gray-700 space-y-3 text-center';
+  if (cadastro.status === 'indisponivel') {
+    return <div className={caixa}><p>Seus convites estão pausados. Reative em Perfil para ver os eventos.</p>
+      <button onClick={irPerfil} className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white">Ir para o Perfil</button></div>;
+  }
+  if (!cadastro.especialidades?.length) {
+    return <div className={caixa}><p>Marque seus talentos para ver os eventos que combinam com você.</p>
+      <button onClick={irPerfil} className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white">Marcar talentos</button></div>;
+  }
+  if (!cadastro.disponivel_rede && !cadastro.tem_empresa) {
+    return <div className={caixa}><p>Você ainda não aparece para as empresas, por isso não há eventos aqui. Ative para ver os eventos abertos dos seus talentos. Seu WhatsApp e seu PIX só aparecem depois que você aceita um evento.</p>
+      <button onClick={ativarRede} disabled={ativando} className="rounded-lg bg-indigo-600 px-4 py-2 font-semibold text-white disabled:opacity-60">{ativando ? 'Ativando…' : 'Ver eventos abertos'}</button></div>;
+  }
+  return <p className="text-center text-sm text-gray-500 py-10">Nenhum evento aberto para os seus talentos agora. Quando uma empresa criar um, ele aparece aqui.</p>;
 }
 
 function Aba({ ativa, onClick, children }: { ativa: boolean; onClick: () => void; children: React.ReactNode }) {
