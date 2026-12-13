@@ -82,3 +82,13 @@ test.describe('Perfil público e avaliações', () => {
     expect(longa.error).not.toBeNull();
   });
 });
+
+test('recreador salva e lê a própria apresentação pelo cliente (permissão por coluna)', async () => {
+  const talento = await criarTalento();
+  const r = await criarRecreador({ talentos: [talento], disponivel_rede: true });
+  const rc = await comoUsuario(r.email);
+  const up = await rc.from('profissionais').update({ apresentacao: 'Palhaço animado', especialidades: [talento] }).eq('user_id', r.user_id);
+  expect(up.error).toBeNull();
+  const lido = await rc.from('profissionais').select('apresentacao').eq('user_id', r.user_id).single();
+  expect(lido.data?.apresentacao).toBe('Palhaço animado');
+});

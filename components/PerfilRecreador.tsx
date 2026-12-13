@@ -133,7 +133,7 @@ export function PerfilRecreadorModal({ id, onClose }: { id: string; onClose: () 
                   </div>
                   <textarea value={comentario} onChange={e => setComentario(e.target.value)} maxLength={500} rows={3} aria-label="Comentário"
                     placeholder="Como foi trabalhar com essa pessoa? (público para as empresas e para ela)"
-                    className="w-full rounded-lg border border-gray-200 p-2 text-sm" />
+                    className="w-full rounded-xl border border-gray-200 bg-white p-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500" />
                   <div className="flex gap-2">
                     <Button size="sm" onClick={enviar} isLoading={salvando}>Salvar avaliação</Button>
                     {p.minha_avaliacao && <Button size="sm" variant="secondary" onClick={remover}>Remover</Button>}

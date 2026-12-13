@@ -379,7 +379,7 @@ function Perfil({ cadastro, nome, email, userId, aoSalvar }: { cadastro: Cadastr
         <label htmlFor="apresentacao" className="text-sm font-semibold text-gray-700">Minha apresentação (as empresas leem)</label>
         <textarea id="apresentacao" value={apresentacao} onChange={e => setApresentacao(e.target.value)} maxLength={300} rows={4}
           placeholder="Conte em poucas palavras quem você é e como é o seu trabalho. É a sua propaganda para as empresas."
-          className="mt-1 w-full rounded-lg border border-gray-200 p-2 text-sm" />
+          className="mt-1 w-full rounded-xl border border-gray-200 bg-white p-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500" />
         <p className="text-right text-xs text-gray-400">{apresentacao.length}/300</p>
       </div>
       <TalentoPicker label="Meus talentos" ajuda="Toque para marcar ou desmarcar." value={talentos} onChange={setTalentos} />
