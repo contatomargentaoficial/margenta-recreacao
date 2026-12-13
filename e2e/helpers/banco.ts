@@ -177,3 +177,24 @@ export async function assinatura(empresaId: string) {
   if (error) throw error;
   return data;
 }
+
+// ---- CPF/CNPJ válidos e únicos (o banco recusa o mesmo documento em duas contas) ----
+function dv(base: number[], pesos: number[]): number {
+  const r = base.reduce((a, n, i) => a + n * pesos[i], 0) % 11;
+  return r < 2 ? 0 : 11 - r;
+}
+const digitosAleatorios = (n: number) => Array.from({ length: n }, () => Math.floor(Math.random() * 10));
+
+export function gerarCNPJ(): string {
+  const b = [...digitosAleatorios(8), 0, 0, 0, 1];
+  b.push(dv(b, [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]));
+  b.push(dv(b, [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2]));
+  return b.join('');
+}
+
+export function gerarCPF(): string {
+  const b = digitosAleatorios(9);
+  b.push(dv(b, [10, 9, 8, 7, 6, 5, 4, 3, 2]));
+  b.push(dv(b, [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]));
+  return b.join('');
+}

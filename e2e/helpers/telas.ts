@@ -1,6 +1,6 @@
 /** Ações de tela reaproveitadas pelos testes (como um usuário de verdade faria). */
 import { expect, type Page } from '@playwright/test';
-import { SENHA } from './banco';
+import { SENHA, gerarCNPJ } from './banco';
 
 export async function entrarComoEmpresa(page: Page, email: string, senha = SENHA) {
   await page.goto('/login/empresa');
@@ -46,4 +46,14 @@ export async function criarEventoPelaTela(page: Page, d: DadosEvento) {
   await page.locator('#local').fill('Rua das Festas, 10, Jundiaí');
   await preencherLinha(page, 1, { qtd: d.vagas ?? 1, talento: d.talento, cache: d.cache ?? 180 });
   await page.getByRole('button', { name: 'Criar e convidar' }).click();
+}
+
+/** Preenche CPF/CNPJ e endereço do cadastro da empresa (ViaCEP simulado, sem depender da internet). */
+export async function preencherDadosEmpresa(page: Page, documento = gerarCNPJ()) {
+  await page.route('https://viacep.com.br/ws/01001000/json/', (r) =>
+    r.fulfill({ json: { logradouro: 'Praça da Sé', bairro: 'Sé', localidade: 'São Paulo', uf: 'SP' } }));
+  await page.locator('#documento').fill(documento);
+  await page.locator('#cep').fill('01001000');
+  await expect(page.locator('#cidade')).toHaveValue('São Paulo');
+  await page.locator('#numero').fill('100');
 }

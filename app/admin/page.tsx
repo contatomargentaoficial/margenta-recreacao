@@ -10,6 +10,9 @@ import { formatDateBR } from '@/lib/utils';
 import { toast } from 'sonner';
 import { AdminDocumentos } from '@/components/AdminDocumentos';
 import { HistoricoPagamentos } from '@/components/HistoricoPagamentos';
+import { mascararDocumento, type TipoDocumento } from '@/lib/documentos';
+
+interface DadosLinha { empresa_id: string; doc_tipo: TipoDocumento; documento: string; cidade: string; uf: string; bairro: string | null }
 
 interface Linha {
   empresa_id: string;
@@ -36,6 +39,7 @@ export default function AdminPage() {
   const router = useRouter();
   const [estado, setEstado] = useState<'carregando' | 'negado' | 'ok'>('carregando');
   const [linhas, setLinhas] = useState<Linha[]>([]);
+  const [dados, setDados] = useState<Record<string, DadosLinha>>({});
   const [ocupado, setOcupado] = useState<string | null>(null);
   const [erro, setErro] = useState('');
   const [versao, setVersao] = useState(0); // recarrega o histórico depois de liberar
@@ -45,6 +49,9 @@ export default function AdminPage() {
     if (error) { setErro('Não foi possível carregar as empresas.'); return; }
     setErro('');
     setLinhas((data ?? []) as Linha[]);
+    // Cidade e documento (opcional: empresas antigas ainda não preencheram)
+    const { data: d } = await supabase.rpc('admin_listar_dados_empresas');
+    setDados(Object.fromEntries(((d ?? []) as DadosLinha[]).map(x => [x.empresa_id, x])));
   }, []);
 
   useEffect(() => {
@@ -115,6 +122,11 @@ export default function AdminPage() {
               <div>
                 <p className="font-bold text-gray-900">{l.empresa_nome || l.responsavel}</p>
                 <p className="text-sm text-gray-600">{l.responsavel} · {l.email}</p>
+                <p className="text-xs text-gray-500" data-testid="admin-dados-empresa">
+                  {dados[l.empresa_id]
+                    ? `${dados[l.empresa_id].cidade}/${dados[l.empresa_id].uf}${dados[l.empresa_id].bairro ? ` · ${dados[l.empresa_id].bairro}` : ''} · ${dados[l.empresa_id].doc_tipo.toUpperCase()} ${mascararDocumento(dados[l.empresa_id].doc_tipo, dados[l.empresa_id].documento)}`
+                    : 'Cadastro incompleto (sem CPF/CNPJ e endereço)'}
+                </p>
                 <p className="mt-1 text-xs text-gray-500">
                   <span className={`mr-2 rounded-full px-2 py-0.5 font-bold ${ROTULO[l.status].cor}`}>{ROTULO[l.status].texto}</span>
                   {l.proximo_vencimento && `Pago até ${formatDateBR(l.proximo_vencimento)} · `}

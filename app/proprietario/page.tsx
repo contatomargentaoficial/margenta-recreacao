@@ -19,6 +19,7 @@ import { avisarRecreadores } from '@/lib/push';
 import { NomeRecreador } from '@/components/PerfilRecreador';
 import { HistoricoRecreadores } from '@/components/HistoricoRecreadores';
 import { MeusDados } from '@/components/MeusDados';
+import { CompletarCadastroEmpresa } from '@/components/CompletarCadastroEmpresa';
 import {
   Plus, Calendar, Clock, MapPin, DollarSign, UserPlus, Users,
   CheckCircle, XCircle, AlertCircle, Edit, Ban,
@@ -327,6 +328,7 @@ function PainelProprietario() {
       </header>
 
       <main className="container px-4 py-6">
+        <CompletarCadastroEmpresa userId={user.id} />
         <PlanoBanner assinatura={assinatura} abrirPagamento={() => setShowAssinatura(true)} />
         {showAssinatura && (
           <ModalPagamentoPix empresaId={user.id} valor={assinatura?.valor ?? 150}
