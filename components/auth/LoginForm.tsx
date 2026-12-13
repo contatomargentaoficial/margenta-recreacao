@@ -59,8 +59,9 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
   const [telefone, setTelefone] = useState('');
   const [pix, setPix] = useState('');
   const [especialidades, setEspecialidades] = useState<string[]>([]);
-  // Privado por padrão: aparecer para a rede é escolha do recreador (opt-in).
-  const [disponivelRede, setDisponivelRede] = useState(false);
+  // Sem link de equipe, já vem marcado: o recreador novo vê na hora os eventos abertos (dá para desmarcar).
+  // Com link de equipe, continua privado por padrão (só a empresa que convidou).
+  const [disponivelRede, setDisponivelRede] = useState(!empresaConvite);
 
   const [enviando, setEnviando] = useState(false);
   const [aceito, setAceito] = useState(false);
@@ -284,7 +285,7 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
                     <input type="checkbox" className="mt-1 accent-indigo-600" checked={disponivelRede} onChange={(e) => setDisponivelRede(e.target.checked)} />
                     <span>
                       <span className="flex items-center gap-1.5 font-semibold text-gray-900"><Globe className="w-4 h-4" /> Aparecer para as empresas da rede Margenta</span>
-                      <span className="block text-xs text-gray-600 mt-0.5">Opcional. Sem marcar, você só recebe convites das empresas que te mandarem o link delas. Dá para mudar depois no Perfil.</span>
+                      <span className="block text-xs text-gray-600 mt-0.5">Já vem marcado para você ver logo os eventos abertos que combinam com seus talentos. Seu WhatsApp e seu PIX só aparecem depois que você aceita um evento. Desmarque se quiser receber só de empresas que te mandarem o link. Dá para mudar depois no Perfil.</span>
                     </span>
                   </label>
                 )}

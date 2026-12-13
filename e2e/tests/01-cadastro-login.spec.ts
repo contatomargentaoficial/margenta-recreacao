@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { SENHA, admin, criarEmpresa, criarRecreador, criarTalento, emailUnico, unico } from '../helpers/banco';
+import { SENHA, admin, criarEmpresa, criarEvento, criarRecreador, criarTalento, emailUnico, unico } from '../helpers/banco';
 import { entrarComoEmpresa, preencherDadosEmpresa } from '../helpers/telas';
 
 test.describe('Cadastro e login', () => {
@@ -39,12 +39,29 @@ test.describe('Cadastro e login', () => {
     await page.getByRole('button', { name: 'Criar conta grátis' }).click();
 
     await expect(page).toHaveURL(/\/recreador$/);
-    await expect(page.getByText('Nenhum convite novo')).toBeVisible();
+    await expect(page.getByText('Nenhum evento aberto para os seus talentos agora')).toBeVisible();
 
     const { data: prof } = await admin().from('profissionais').select('especialidades, disponivel_rede, user_id').eq('email', email).single();
     expect(prof?.especialidades).toContain(talento);
-    expect(prof?.disponivel_rede).toBe(false); // privado por padrão; rede é opt-in
+    expect(prof?.disponivel_rede).toBe(true); // sem link de equipe, vem marcado para já ver os eventos
     expect(prof?.user_id).toBeTruthy();
+  });
+
+  test('recreador novo vê na hora o evento aberto que já existia', async ({ page }) => {
+    const talento = await criarTalento();
+    const empresa = await criarEmpresa();
+    const ev = await criarEvento(empresa.id, talento, { vagas_totais: 2 });
+    const email = emailUnico('novo-ve-evento');
+    await page.goto('/login/recreador?modo=cadastrar');
+    await page.locator('#nome').fill('Nina Nova');
+    await page.locator('#telefone').fill('(11) 97777-0002');
+    await page.locator('#email').fill(email);
+    await page.locator('#senha').fill(SENHA);
+    await page.getByRole('button', { name: talento, exact: true }).click();
+    await page.getByTestId('aceite-termos').check();
+    await page.getByRole('button', { name: 'Criar conta grátis' }).click();
+    await expect(page).toHaveURL(/\/recreador$/);
+    await expect(page.getByText(ev.titulo)).toBeVisible();
   });
 
   test('recreador sem talento escolhido não consegue se cadastrar', async ({ page }) => {
