@@ -16,6 +16,7 @@ test.describe('Link de convite da equipe e privacidade', () => {
     await page.locator('#email').fill(email);
     await page.locator('#senha').fill(SENHA);
     await page.getByRole('button', { name: talento, exact: true }).click();
+    await page.getByTestId('aceite-termos').check();
     await page.getByRole('button', { name: 'Criar conta grátis' }).click();
     await expect(page).toHaveURL(/\/recreador$/);
 

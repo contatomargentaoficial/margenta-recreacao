@@ -18,6 +18,7 @@ import { useLockScroll } from '@/lib/useLockScroll';
 import { avisarRecreadores } from '@/lib/push';
 import { NomeRecreador } from '@/components/PerfilRecreador';
 import { HistoricoRecreadores } from '@/components/HistoricoRecreadores';
+import { MeusDados } from '@/components/MeusDados';
 import {
   Plus, Calendar, Clock, MapPin, DollarSign, UserPlus, Users,
   CheckCircle, XCircle, AlertCircle, Edit, Ban,
@@ -396,6 +397,7 @@ function PainelProprietario() {
             </details>
           )}
         </div>
+        <div className="mt-10 max-w-md"><MeusDados tipo="proprietario" /></div>
       </main>
 
       <div className="container px-4 pb-10">
