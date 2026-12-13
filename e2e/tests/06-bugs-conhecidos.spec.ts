@@ -8,7 +8,7 @@ import { test, expect } from '@playwright/test';
 import {
   SENHA, admin, comoUsuario, convidar, criarEmpresa, criarEvento, criarRecreador, criarTalento, daquiADias, unico,
 } from '../helpers/banco';
-import { entrarComoEmpresa, entrarComoRecreador } from '../helpers/telas';
+import { entrarComoEmpresa, entrarComoRecreador, preencherLinha } from '../helpers/telas';
 
 test.describe('Bugs conhecidos', () => {
   test('BUG-1 (corrigido): evento com vários talentos salva (antes estourava 100 letras)', async ({ page }) => {
@@ -22,13 +22,11 @@ test.describe('Bugs conhecidos', () => {
     await page.locator('#titulo').fill(titulo);
     await page.locator('#cliente').fill('Cliente');
     await page.locator('#data').fill(daquiADias(30));
-    await page.locator('#cache').fill('200');
     await page.locator('#inicio').fill('14:00');
     await page.locator('#fim').fill('18:00');
     await page.locator('#local').fill('Rua A, 1');
-    for (const t of ['Recreação Geral', 'Pintura Facial', 'Escultura em Balões', 'Mágico', longo]) {
-      await page.getByRole('button', { name: t, exact: true }).click();
-    }
+    const lista = ['Recreação Geral', 'Pintura Facial', 'Escultura em Balões', 'Mágico', longo];
+    for (const [i, t] of lista.entries()) await preencherLinha(page, i + 1, { qtd: 1, talento: t, cache: 200 });
     await page.getByRole('button', { name: 'Criar e convidar' }).click();
     await expect(page.getByRole('heading', { name: titulo })).toBeVisible();
   });

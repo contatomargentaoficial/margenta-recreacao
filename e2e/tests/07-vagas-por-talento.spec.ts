@@ -1,7 +1,7 @@
 /** Vagas por talento: 1 mágico + 1 palhaço + 1 garçom no mesmo evento. */
 import { test, expect } from '@playwright/test';
 import { admin, comoUsuario, criarEmpresa, criarEvento, criarRecreador, criarTalento, daquiADias, unico } from '../helpers/banco';
-import { entrarComoEmpresa } from '../helpers/telas';
+import { entrarComoEmpresa, preencherLinha } from '../helpers/telas';
 
 async function conviteDe(eventoId: string, profissionalId: string) {
   const { data } = await admin().from('convites_escala').select('id, status, talento')
@@ -96,22 +96,48 @@ test.describe('Vagas por talento', () => {
     await page.locator('#titulo').fill(titulo);
     await page.locator('#cliente').fill('Cliente');
     await page.locator('#data').fill(daquiADias(30));
-    await page.locator('#cache').fill('200');
     await page.locator('#inicio').fill('14:00');
     await page.locator('#fim').fill('18:00');
     await page.locator('#local').fill('Rua A, 1');
-    await page.getByRole('button', { name: a, exact: true }).click();
-    await page.getByRole('button', { name: b, exact: true }).click();
-    await page.getByLabel(`Vagas de ${b}`).fill('2');
+    await preencherLinha(page, 1, { qtd: 1, talento: a, cache: 200 });
+    await preencherLinha(page, 2, { qtd: 2, talento: b, cache: 120 });
+    await expect(page.getByText('3 vagas')).toBeVisible();
+    await expect(page.getByText(/Custo total: R\$\s?440,00/)).toBeVisible();
     await page.getByRole('button', { name: 'Criar e convidar' }).click();
     await expect(page.getByRole('heading', { name: titulo })).toBeVisible();
 
-    const { data: ev } = await admin().from('eventos').select('id, vagas_totais').eq('titulo', titulo).single();
+    const { data: ev } = await admin().from('eventos').select('id, vagas_totais, valor_cache').eq('titulo', titulo).single();
     expect(ev!.vagas_totais).toBe(3);
+    expect(Number(ev!.valor_cache)).toBe(200);
+    const { data: vs } = await admin().from('evento_vagas').select('talento, vagas, cache').eq('evento_id', ev!.id);
+    expect(vs?.map((v) => [v.talento, v.vagas, Number(v.cache)]).sort()).toEqual([[a, 1, 200], [b, 2, 120]].sort());
     await aceitar(ra.email, (await conviteDe(ev!.id, ra.profissional_id)).id);
 
     await page.getByRole('button', { name: 'Quem vai' }).first().click();
     await expect(page.getByRole('region', { name: `Vaga de ${a}` }).getByText('1/1 confirmados')).toBeVisible();
     await expect(page.getByRole('region', { name: `Vaga de ${b}` }).getByText('0/2 confirmados')).toBeVisible();
+  });
+
+  test('cada vaga tem o seu cachê: o recreador vê o da vaga dele e mudar o cachê pede novo aceite', async () => {
+    const [a, b] = [await criarTalento(), await criarTalento()];
+    const empresa = await criarEmpresa();
+    const ra = await criarRecreador({ talentos: [a] });
+    const rb = await criarRecreador({ talentos: [b] });
+    const ev = await criarEvento(empresa.id, a, {
+      vagas_por_talento: [{ talento: a, vagas: 1, cache: 200 }, { talento: b, vagas: 1, cache: 120 }],
+    });
+    const c = await comoUsuario(empresa.email);
+    await c.rpc('convidar_evento', { p_evento: ev.id });
+    const vistoPor = async (email: string) => ((await (await comoUsuario(email)).rpc('meus_convites')).data as { valor_cache: number }[])[0];
+    expect(Number((await vistoPor(ra.email)).valor_cache)).toBe(200);
+    expect(Number((await vistoPor(rb.email)).valor_cache)).toBe(120);
+
+    await aceitar(rb.email, (await conviteDe(ev.id, rb.profissional_id)).id);
+    await aceitar(ra.email, (await conviteDe(ev.id, ra.profissional_id)).id);
+    // empresa sobe só o cachê de b: só quem confirmou em b volta a pendente
+    const novo = await c.rpc('definir_vagas_evento', { p_evento: ev.id, p_vagas: [{ talento: a, vagas: 1, cache: 200 }, { talento: b, vagas: 1, cache: 150 }] });
+    expect(novo.error).toBeNull();
+    expect((await conviteDe(ev.id, rb.profissional_id)).status).toBe('pendente');
+    expect((await conviteDe(ev.id, ra.profissional_id)).status).toBe('confirmado');
   });
 });

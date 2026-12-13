@@ -119,7 +119,7 @@ export async function criarTalento(): Promise<string> {
 export async function criarEvento(
   empresaId: string,
   talento: string,
-  extra: Partial<{ titulo: string; vagas_totais: number; vagas_por_talento: { talento: string; vagas: number }[]; data_evento: string; hora_inicio: string; hora_fim: string }> = {}
+  extra: Partial<{ titulo: string; vagas_totais: number; vagas_por_talento: { talento: string; vagas: number; cache?: number }[]; data_evento: string; hora_inicio: string; hora_fim: string }> = {}
 ): Promise<{ id: string; titulo: string }> {
   const titulo = extra.titulo ?? unico('Festa');
   const { data, error } = await admin()
