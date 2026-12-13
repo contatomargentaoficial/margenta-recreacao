@@ -24,12 +24,26 @@ test.describe('LGPD: aceite, meus dados e exclusão de conta', () => {
     expect(data?.aceite_termos_versao).toBeTruthy();
   });
 
+  test.describe('aviso de armazenamento', () => {
+    test.use({ storageState: { cookies: [], origins: [] } });
+    test('aparece na primeira visita e some depois de fechar', async ({ page }) => {
+      await page.goto('/login');
+      await expect(page.getByTestId('aviso-armazenamento')).toBeVisible();
+      await page.getByRole('button', { name: 'Entendi' }).click();
+      await expect(page.getByTestId('aviso-armazenamento')).toBeHidden();
+      await page.reload();
+      await expect(page.getByTestId('aviso-armazenamento')).toBeHidden();
+    });
+  });
+
   test('páginas de termos e privacidade existem e dizem que são rascunho', async ({ page }) => {
     await page.goto('/termos');
     await expect(page.getByRole('heading', { name: 'Termos de uso' })).toBeVisible();
-    await expect(page.getByText(/Rascunho em revisão jurídica/)).toBeVisible();
+    await expect(page.getByText(/não substituem consultoria jurídica/)).toBeVisible();
     await page.goto('/privacidade');
     await expect(page.getByText('Foto e documentos')).toBeVisible();
+    await expect(page.getByText('Leandro Routh').first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Cookies e armazenamento/ })).toBeVisible();
   });
 
   test('recreador exclui a conta: some do banco e não consegue mais entrar', async ({ page }) => {
