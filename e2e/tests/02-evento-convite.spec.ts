@@ -65,7 +65,7 @@ test.describe('Evento, convite e aceite', () => {
     await page.getByRole('button', { name: 'Sim, recusar' }).click();
     await expect.poll(() => statusConvite(ev.id, r.profissional_id)).toBe('recusado');
 
-    await page.getByText('Recusados (1)').click();
+    await page.getByText(/^Recusados.*\(1\)$/).click();
     await page.getByRole('button', { name: 'Mudei de ideia, quero ir' }).click();
     await expect.poll(() => statusConvite(ev.id, r.profissional_id)).toBe('confirmado');
   });

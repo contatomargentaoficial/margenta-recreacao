@@ -8,7 +8,7 @@ test.describe('Link de convite da equipe e privacidade', () => {
     const email = emailUnico('equipe');
 
     await page.goto(`/login/recreador?empresa=${empresa.id}`);
-    await expect(page.getByText('Você foi convidado por uma empresa')).toBeVisible();
+    await expect(page.getByText(/Você foi convidado pela empresa/)).toContainText(empresa.empresa_nome);
     await expect(page.getByRole('radio', { name: /Só a empresa que me convidou/ })).toBeChecked();
 
     await page.locator('#nome').fill('Carla Equipe');
@@ -21,6 +21,8 @@ test.describe('Link de convite da equipe e privacidade', () => {
 
     const { data: prof } = await admin().from('profissionais').select('empresa_id, disponivel_rede').eq('email', email).single();
     expect(prof).toMatchObject({ empresa_id: empresa.id, disponivel_rede: false });
+    const { data: membro } = await admin().from('equipe_membros').select('empresa_id').eq('empresa_id', empresa.id);
+    expect(membro).toHaveLength(1);
   });
 
   test('recreador privado não aparece para outra empresa; telefone e PIX não ficam expostos', async () => {

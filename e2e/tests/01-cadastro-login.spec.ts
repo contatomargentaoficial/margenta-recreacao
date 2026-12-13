@@ -40,7 +40,7 @@ test.describe('Cadastro e login', () => {
 
     const { data: prof } = await admin().from('profissionais').select('especialidades, disponivel_rede, user_id').eq('email', email).single();
     expect(prof?.especialidades).toContain(talento);
-    expect(prof?.disponivel_rede).toBe(true); // sem link de empresa = aberto na rede
+    expect(prof?.disponivel_rede).toBe(false); // privado por padrão; rede é opt-in
     expect(prof?.user_id).toBeTruthy();
   });
 
