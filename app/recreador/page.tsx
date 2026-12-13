@@ -40,6 +40,7 @@ interface Convite {
   evento_status: string;
   vagas_restantes: number;
   talento: string | null;
+  opcoes: { talento: string; cache: number; restantes: number }[];
 }
 
 interface Cadastro {
@@ -197,12 +198,19 @@ function CartaoConvite({ c, meusTalentos, aoMudar }: { c: Convite; meusTalentos:
   const [enviando, setEnviando] = useState<RespostaConvite | null>(null);
   const [confirmar, setConfirmar] = useState<'recusado' | 'desistiu' | null>(null);
   const [erro, setErro] = useState('');
+  // Vaga escolhida (quando a pessoa serve para mais de uma): começa na padrão, se ainda tiver lugar
+  const opcoes = c.opcoes ?? [];
+  const [escolhida, setEscolhida] = useState<string | null>(null);
+  const padrao = opcoes.find(o => o.talento === c.talento && o.restantes > 0) ?? opcoes.find(o => o.restantes > 0) ?? opcoes[0];
+  const vaga = opcoes.find(o => o.talento === escolhida && o.restantes > 0) ?? padrao;
+  const variasVagas = c.status !== 'confirmado' && opcoes.length > 1;
+  const semLugar = variasVagas ? !opcoes.some(o => o.restantes > 0) : c.vagas_restantes <= 0;
 
   const responder = async (resposta: RespostaConvite) => {
     setErro('');
     setEnviando(resposta);
     try {
-      await responderConvite(c.convite_id, resposta);
+      await responderConvite(c.convite_id, resposta, resposta === 'confirmado' && variasVagas ? vaga?.talento : undefined);
       toast.success(
         resposta === 'confirmado' ? `Confirmado! "${c.titulo}" está na sua agenda.`
           : resposta === 'recusado' ? 'Convite recusado.'
@@ -237,7 +245,7 @@ function CartaoConvite({ c, meusTalentos, aoMudar }: { c: Convite; meusTalentos:
           <MapPin className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" />
           <span>{c.localizacao} · <a href={linkMapa(c.localizacao)} target="_blank" rel="noopener noreferrer" className="font-semibold text-indigo-600 underline">ver no mapa</a></span>
         </p>
-        <p className="flex items-center gap-2"><Wallet className="w-4 h-4 text-indigo-500" /> <strong className="text-gray-900">{formatCurrencyBR(c.valor_cache)}</strong>
+        <p className="flex items-center gap-2"><Wallet className="w-4 h-4 text-indigo-500" /> <strong className="text-gray-900">{formatCurrencyBR(variasVagas && vaga ? vaga.cache : c.valor_cache)}</strong>
           {c.pagamento_info && <span className="text-gray-600">· {c.pagamento_info}</span>}
         </p>
         {c.observacoes && <p className="flex items-start gap-2"><Info className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" /> {c.observacoes}</p>}
@@ -254,17 +262,32 @@ function CartaoConvite({ c, meusTalentos, aoMudar }: { c: Convite; meusTalentos:
         {c.talentos.map(t => (
           <span key={t} className={`px-2 py-0.5 rounded-full text-xs font-semibold ${meusTalentos.includes(t) ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-600'}`}>{t}</span>
         ))}
-        {c.talento && (
+        {c.talento && !variasVagas && (
           <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800">
             {c.status === 'confirmado' ? `Sua vaga: ${c.talento}` : `Vaga de ${c.talento}`}
           </span>
         )}
-        {c.status !== 'confirmado' && (
+        {c.status !== 'confirmado' && !variasVagas && (
           <span className="px-2 py-0.5 rounded-full text-xs font-semibold bg-gray-100 text-gray-600">
             {c.vagas_restantes > 0 ? `${c.vagas_restantes} vaga${c.vagas_restantes > 1 ? 's' : ''} restante${c.vagas_restantes > 1 ? 's' : ''}` : 'Vagas preenchidas'}
           </span>
         )}
       </div>
+
+      {variasVagas && (
+        <fieldset className="space-y-1.5">
+          <legend className="text-sm font-semibold text-gray-800 mb-1">Você serve para mais de uma vaga. Com qual quer ir?</legend>
+          {opcoes.map(o => (
+            <label key={o.talento} className={`flex items-center gap-3 rounded-xl border p-3 text-sm ${o.restantes <= 0 ? 'opacity-50' : 'cursor-pointer'} ${vaga?.talento === o.talento ? 'border-indigo-500 bg-indigo-50' : 'border-gray-200'}`}>
+              <input type="radio" name={`vaga-${c.convite_id}`} className="h-4 w-4 accent-indigo-600" checked={vaga?.talento === o.talento}
+                disabled={o.restantes <= 0} onChange={() => setEscolhida(o.talento)} />
+              <span className="flex-1 font-semibold text-gray-900">{o.talento}</span>
+              <span className="font-bold text-gray-900">{formatCurrencyBR(o.cache)}</span>
+              <span className="text-xs text-gray-600">{o.restantes > 0 ? `${o.restantes} vaga${o.restantes > 1 ? 's' : ''}` : 'preenchida'}</span>
+            </label>
+          ))}
+        </fieldset>
+      )}
 
       {erro && <p className="text-sm font-medium text-rose-600" role="alert">{erro}</p>}
 
@@ -285,10 +308,10 @@ function CartaoConvite({ c, meusTalentos, aoMudar }: { c: Convite; meusTalentos:
       ) : c.status === 'pendente' ? (
         <div className="flex gap-2">
           <Button variant="secondary" size="md" className="flex-1" onClick={() => setConfirmar('recusado')}>Recusar</Button>
-          <Button variant="success" size="md" className="flex-[2]" isLoading={enviando === 'confirmado'} disabled={c.vagas_restantes <= 0} onClick={() => responder('confirmado')}>Aceitar</Button>
+          <Button variant="success" size="md" className="flex-[2]" isLoading={enviando === 'confirmado'} disabled={semLugar} onClick={() => responder('confirmado')}>{variasVagas && vaga ? `Aceitar como ${vaga.talento}` : 'Aceitar'}</Button>
         </div>
       ) : c.status === 'recusado' || c.status === 'desistiu' ? (
-        <Button variant="outline" size="sm" className="w-full" isLoading={enviando === 'confirmado'} disabled={c.vagas_restantes <= 0} onClick={() => responder('confirmado')}>Mudei de ideia, quero ir</Button>
+        <Button variant="outline" size="sm" className="w-full" isLoading={enviando === 'confirmado'} disabled={semLugar} onClick={() => responder('confirmado')}>Mudei de ideia, quero ir</Button>
       ) : c.status === 'confirmado' ? (
         <Button variant="ghost" size="sm" className="w-full text-rose-600" onClick={() => setConfirmar('desistiu')}>Não vou mais poder ir</Button>
       ) : null}

@@ -1,7 +1,7 @@
 /** Vagas por talento: 1 mágico + 1 palhaço + 1 garçom no mesmo evento. */
 import { test, expect } from '@playwright/test';
 import { admin, comoUsuario, criarEmpresa, criarEvento, criarRecreador, criarTalento, daquiADias, unico } from '../helpers/banco';
-import { entrarComoEmpresa, preencherLinha } from '../helpers/telas';
+import { entrarComoEmpresa, entrarComoRecreador, preencherLinha } from '../helpers/telas';
 
 async function conviteDe(eventoId: string, profissionalId: string) {
   const { data } = await admin().from('convites_escala').select('id, status, talento')
@@ -139,5 +139,45 @@ test.describe('Vagas por talento', () => {
     expect(novo.error).toBeNull();
     expect((await conviteDe(ev.id, rb.profissional_id)).status).toBe('pendente');
     expect((await conviteDe(ev.id, ra.profissional_id)).status).toBe('confirmado');
+  });
+
+  test('quem serve para duas vagas vê as duas (talento, cachê, restantes) e escolhe com qual aceita', async ({ page }) => {
+    const [a, b] = [await criarTalento(), await criarTalento()];
+    const empresa = await criarEmpresa();
+    const duplo = await criarRecreador({ talentos: [a, b] });
+    const ev = await criarEvento(empresa.id, a, {
+      vagas_por_talento: [{ talento: a, vagas: 1, cache: 50 }, { talento: b, vagas: 2, cache: 200 }],
+    });
+    await (await comoUsuario(empresa.email)).rpc('convidar_evento', { p_evento: ev.id });
+    const c = await comoUsuario(duplo.email);
+    const convite = ((await c.rpc('meus_convites')).data as { opcoes: { talento: string; cache: number; restantes: number }[] }[])[0];
+    expect(convite.opcoes.map((o) => [o.talento, Number(o.cache), o.restantes])).toEqual([[a, 50, 1], [b, 200, 2]]);
+
+    // talento que não é dele / não existe no evento é recusado
+    const id = (await conviteDe(ev.id, duplo.profissional_id)).id;
+    const invalido = await c.rpc('responder_convite', { p_convite: id, p_resposta: 'confirmado', p_talento: 'Inexistente' });
+    expect(invalido.error?.message).toContain('VAGA_INVALIDA');
+
+    // pela tela: escolhe a segunda vaga (a padrão seria a primeira)
+    await entrarComoRecreador(page, duplo.email);
+    await expect(page.getByText('Você serve para mais de uma vaga')).toBeVisible();
+    await page.getByRole('radio', { name: new RegExp(b) }).check();
+    await page.getByRole('button', { name: `Aceitar como ${b}` }).click();
+    await expect.poll(async () => (await conviteDe(ev.id, duplo.profissional_id)).talento).toBe(b);
+    expect((await conviteDe(ev.id, duplo.profissional_id)).status).toBe('confirmado');
+  });
+
+  test('vaga escolhida já cheia é recusada, mesmo havendo lugar em outra', async () => {
+    const [a, b] = [await criarTalento(), await criarTalento()];
+    const empresa = await criarEmpresa();
+    const soA = await criarRecreador({ talentos: [a] });
+    const duplo = await criarRecreador({ talentos: [a, b] });
+    const ev = await criarEvento(empresa.id, a, { vagas_por_talento: [{ talento: a, vagas: 1 }, { talento: b, vagas: 1 }] });
+    await (await comoUsuario(empresa.email)).rpc('convidar_evento', { p_evento: ev.id });
+    expect((await aceitar(soA.email, (await conviteDe(ev.id, soA.profissional_id)).id)).error).toBeNull();
+    const r = await (await comoUsuario(duplo.email)).rpc('responder_convite', {
+      p_convite: (await conviteDe(ev.id, duplo.profissional_id)).id, p_resposta: 'confirmado', p_talento: a,
+    });
+    expect(r.error?.message).toContain('VAGAS_ESGOTADAS');
   });
 });
