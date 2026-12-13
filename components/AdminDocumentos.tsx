@@ -6,10 +6,10 @@ import { supabase } from '@/lib/supabase';
 import { BUCKET_DOC } from '@/lib/arquivos';
 import { SeloVerificado } from '@/components/FotoRecreador';
 import { Button } from '@/components/ui/Button';
-import { TIPOS_DOC } from '@/components/DocumentosRecreador';
+import { rotuloDoc, type Modelo } from '@/components/DocumentosRecreador';
 
 interface Doc { id: string; tipo: string; path: string; status: 'enviado' | 'aprovado' | 'recusado'; motivo: string | null }
-interface Rec { user_id: string; nome: string; email: string; verificado: boolean; pendentes: number; documentos: Doc[] }
+interface Rec { user_id: string; nome: string; email: string; verificado: boolean; modelo: Modelo; pendentes: number; documentos: Doc[] }
 
 /** Admin: abre cada documento (link de 60 segundos) e aprova ou recusa. 3 aprovados = selo. */
 export function AdminDocumentos() {
@@ -53,7 +53,7 @@ export function AdminDocumentos() {
               {r.documentos.map(d => (
                 <li key={d.id} className="text-sm">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-semibold">{TIPOS_DOC.find(t => t.tipo === d.tipo)?.rotulo}</span>
+                    <span className="font-semibold">{rotuloDoc(d.tipo, r.modelo)}</span>
                     <span className="text-xs text-gray-500">{d.status}</span>
                     <Button size="sm" variant="outline" onClick={() => abrir(d.path)}>Abrir</Button>
                     {d.status !== 'aprovado' && <Button size="sm" variant="success" onClick={() => conferir(d, true)}>Aprovar</Button>}

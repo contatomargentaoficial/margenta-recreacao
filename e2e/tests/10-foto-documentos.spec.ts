@@ -70,4 +70,34 @@ test.describe('Foto e documentos do recreador', () => {
     const perfil = (await (await comoUsuario(empresa.email)).rpc('perfil_recreador', { p_prof: r.profissional_id })).data;
     expect(perfil.foto).toBe(path);
   });
+
+  test('com CNH o CPF não é exigido; com RG é', async () => {
+    const talento = await criarTalento();
+    const empresa = await criarEmpresa();
+    await admin().from('assinaturas').update({ status: 'ativa' }).eq('empresa_id', empresa.id);
+    const r = await criarRecreador({ talentos: [talento], disponivel_rede: true });
+    const adm = await criarAdmin();
+    const ca = await comoUsuario(adm.email);
+    const ce = await comoUsuario(empresa.email);
+    const c = await comoUsuario(r.email);
+
+    expect((await c.rpc('definir_modelo_documento', { p_modelo: 'xx' })).error).not.toBeNull();
+    expect((await c.rpc('definir_modelo_documento', { p_modelo: 'cnh' })).error).toBeNull();
+    await enviar(r.email, r.user_id, 'doc_frente');
+    await enviar(r.email, r.user_id, 'doc_verso');
+    const lista = (await ca.rpc('admin_listar_documentos')).data as { user_id: string; modelo: string; documentos: { id: string; tipo: string }[] }[];
+    const meus = lista.find(x => x.user_id === r.user_id)!;
+    expect(meus.modelo).toBe('cnh');
+    for (const d of meus.documentos) expect((await ca.rpc('admin_conferir_documento', { p_id: d.id, p_aprovar: true, p_motivo: '' })).error).toBeNull();
+    expect((await ce.rpc('perfil_recreador', { p_prof: r.profissional_id })).data.verificado).toBe(true);
+
+    // trocar para RG sem CPF aprovado tira o selo; enviar e aprovar o CPF devolve
+    expect((await c.rpc('definir_modelo_documento', { p_modelo: 'rg' })).error).toBeNull();
+    expect((await ce.rpc('perfil_recreador', { p_prof: r.profissional_id })).data.verificado).toBe(false);
+    await enviar(r.email, r.user_id, 'cpf');
+    const depois = (await ca.rpc('admin_listar_documentos')).data as typeof lista;
+    const cpf = depois.find(x => x.user_id === r.user_id)!.documentos.find(d => d.tipo === 'cpf')!;
+    expect((await ca.rpc('admin_conferir_documento', { p_id: cpf.id, p_aprovar: true, p_motivo: '' })).error).toBeNull();
+    expect((await ce.rpc('perfil_recreador', { p_prof: r.profissional_id })).data.verificado).toBe(true);
+  });
 });
