@@ -1,7 +1,8 @@
 import { formatCurrencyBR, formatDateBR, hojeISO } from './utils';
 
-export type Origem = 'indicacao' | 'instagram' | 'vitrine' | 'outro';
-export type StatusNegocio = 'orcamento' | 'fechado' | 'realizado';
+export type Origem = 'indicacao' | 'instagram' | 'facebook' | 'whatsapp' | 'google' | 'vitrine' | 'cliente_antigo' | 'outro';
+/** Funil: contato -> orçamento -> negociando -> fechado -> realizado (ou perdido). */
+export type StatusNegocio = 'contato' | 'orcamento' | 'negociando' | 'fechado' | 'realizado' | 'perdido';
 
 export interface Cliente {
   id: string;
@@ -22,7 +23,18 @@ export interface Negocio {
   sinal_pago: boolean;
   status: StatusNegocio;
   evento_id: string | null;
+  horario: string | null;
+  local: string | null;
+  criancas: number | null;
+  idade: string | null;
+  saldo_pago: boolean;
+  proximo_passo: string | null;
+  proximo_passo_em: string | null;
+  motivo_perda: string | null;
+  etapa_desde: string;
 }
+
+export const NEGOCIO_COLUNAS = 'id, cliente_id, titulo, descricao, data_evento, valor, sinal_valor, sinal_pago, status, evento_id, horario, local, criancas, idade, saldo_pago, proximo_passo, proximo_passo_em, motivo_perda, etapa_desde';
 
 /** Evento da escala (recreadores) da empresa, só o que o CRM precisa. */
 export interface EventoEscala {
@@ -35,20 +47,42 @@ export interface EventoEscala {
 }
 
 export const ORIGENS: Record<Origem, string> = {
-  indicacao: 'Indicação', instagram: 'Instagram', vitrine: 'Vitrine Margenta', outro: 'Outro',
+  indicacao: 'Indicação', instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp', google: 'Google',
+  vitrine: 'Vitrine Margenta', cliente_antigo: 'Cliente antigo', outro: 'Outro',
 };
-export const STATUS: Record<StatusNegocio, string> = { orcamento: 'Orçamento', fechado: 'Fechado', realizado: 'Realizado' };
+export const STATUS: Record<StatusNegocio, string> = {
+  contato: 'Novo contato', orcamento: 'Orçamento enviado', negociando: 'Negociando',
+  fechado: 'Festa fechada', realizado: 'Festa realizada', perdido: 'Perdido',
+};
+/** Colunas do funil, na ordem (perdido fica à parte). */
+export const ETAPAS: StatusNegocio[] = ['contato', 'orcamento', 'negociando', 'fechado', 'realizado'];
+/** Festa com data confirmada: entra na agenda como "fechada". */
+export const confirmado = (n: Pick<Negocio, 'status'>) => n.status === 'fechado' || n.status === 'realizado';
+/** Ainda em conversa com o cliente (orçamento ou negociação). */
+export const emAberto = (n: Pick<Negocio, 'status'>) => n.status === 'orcamento' || n.status === 'negociando';
+
+/** Quanto falta receber: só de festa fechada ou realizada. */
+export function aReceber(n: Negocio): number {
+  if (!confirmado(n) || n.saldo_pago) return 0;
+  return Math.max(n.valor - (n.sinal_pago ? n.sinal_valor : 0), 0);
+}
+
+/** Dias parado na etapa atual. */
+export function diasNaEtapa(n: Negocio, agora = Date.now()): number {
+  const t = Date.parse(n.etapa_desde);
+  return Number.isNaN(t) ? 0 : Math.floor((agora - t) / 86_400_000);
+}
 
 export interface Lembrete {
   chave: string;
-  tipo: 'sinal' | 'recontratar';
+  tipo: 'sinal' | 'recontratar' | 'followup' | 'saldo' | 'parado';
   clienteId: string;
   texto: string;
   /** Dias até a data que motivou o lembrete (negativo = já passou). Serve para ordenar. */
   urgencia: number;
 }
 
-function diasEntre(deISO: string, ateISO: string) {
+export function diasEntre(deISO: string, ateISO: string) {
   const t = (s: string) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
   return Math.round((t(ateISO) - t(deISO)) / 86_400_000);
 }
@@ -63,6 +97,8 @@ export function mesmoDiaAnoSeguinte(iso: string) {
 /**
  * Lembretes calculados no próprio app (sem push):
  *  - cobrar sinal: evento fechado com sinal combinado e ainda não pago;
+ *  - follow-up: próximo passo combinado para hoje (ou atrasado), ou negócio parado 3+ dias sem retorno;
+ *  - receber saldo: festa realizada (ou fechada com data passada) com valor ainda a receber;
  *  - recontratar: evento realizado cujo aniversário (1 ano depois) cai nos próximos 30 dias
  *    e o cliente não tem outro evento marcado daqui para frente.
  */
@@ -78,9 +114,38 @@ export function calcularLembretes(clientes: Cliente[], negocios: Negocio[], hoje
       });
     }
   }
-  const comEventoFuturo = new Set(negocios.filter(n => n.status !== 'orcamento' && n.data_evento && n.data_evento >= hoje).map(n => n.cliente_id));
   for (const n of negocios) {
-    if (n.status === 'orcamento' || !n.data_evento || n.data_evento >= hoje || comEventoFuturo.has(n.cliente_id) || !nome.has(n.cliente_id)) continue;
+    if (!nome.has(n.cliente_id) || n.status === 'perdido' || (n.status === 'realizado' && n.saldo_pago)) continue;
+    // próximo passo marcado para hoje ou já vencido
+    if (n.proximo_passo_em && n.proximo_passo_em <= hoje && n.status !== 'realizado') {
+      out.push({
+        chave: `followup-${n.id}`, tipo: 'followup', clienteId: n.cliente_id, urgencia: diasEntre(hoje, n.proximo_passo_em) - 1000,
+        texto: `${n.proximo_passo?.trim() || 'Falar de novo'} com ${nome.get(n.cliente_id)} (${n.titulo}). Combinado para ${formatDateBR(n.proximo_passo_em)}.`,
+      });
+    } else if (emAberto(n) || n.status === 'contato') {
+      // sem próximo passo marcado e parado há 3 dias ou mais
+      const dias = diasNaEtapa(n);
+      if (!n.proximo_passo_em && dias >= 3) {
+        out.push({
+          chave: `parado-${n.id}`, tipo: 'parado', clienteId: n.cliente_id, urgencia: 500 - dias,
+          texto: `${n.titulo} de ${nome.get(n.cliente_id)} está há ${dias} dias em "${STATUS[n.status]}" sem retorno. Que tal chamar?`,
+        });
+      }
+    }
+    // festa já aconteceu e o saldo ainda não entrou
+    if (n.status === 'realizado' || (n.status === 'fechado' && n.data_evento && n.data_evento < hoje)) {
+      const falta = aReceber(n);
+      if (falta > 0) {
+        out.push({
+          chave: `saldo-${n.id}`, tipo: 'saldo', clienteId: n.cliente_id, urgencia: -500,
+          texto: `Receber ${formatCurrencyBR(falta)} de ${nome.get(n.cliente_id)} (${n.titulo}${n.data_evento ? `, ${formatDateBR(n.data_evento)}` : ''}).`,
+        });
+      }
+    }
+  }
+  const comEventoFuturo = new Set(negocios.filter(n => confirmado(n) && n.data_evento && n.data_evento >= hoje).map(n => n.cliente_id));
+  for (const n of negocios) {
+    if (!confirmado(n) || !n.data_evento || n.data_evento >= hoje || comEventoFuturo.has(n.cliente_id) || !nome.has(n.cliente_id)) continue;
     const aniv = mesmoDiaAnoSeguinte(n.data_evento);
     const dias = diasEntre(hoje, aniv);
     if (dias >= 0 && dias <= 30) {
@@ -96,7 +161,8 @@ export function calcularLembretes(clientes: Cliente[], negocios: Negocio[], hoje
 /** Texto de orçamento pronto para colar no WhatsApp. O sistema não envia nada ao cliente. */
 export function textoOrcamento(n: Negocio, cliente: Cliente, empresa: string) {
   const linhas = [`Olá, ${cliente.nome.split(' ')[0]}! Segue o orçamento da ${empresa}:`, '', `🎈 ${n.titulo}`];
-  if (n.data_evento) linhas.push(`📅 ${formatDateBR(n.data_evento)}`);
+  if (n.data_evento) linhas.push(`📅 ${formatDateBR(n.data_evento)}${n.horario ? ` às ${n.horario.slice(0, 5)}` : ''}`);
+  if (n.local?.trim()) linhas.push(`📍 ${n.local.trim()}`);
   if (n.descricao?.trim()) linhas.push(n.descricao.trim());
   linhas.push('', `💰 Valor: ${formatCurrencyBR(n.valor)}`);
   if (n.sinal_valor > 0) linhas.push(`Sinal de ${formatCurrencyBR(n.sinal_valor)} para reservar a data.`);
@@ -156,7 +222,7 @@ export function clientesDoCSV(texto: string, telefonesExistentes: Set<string> = 
     clientes.push({
       nome, telefone,
       observacoes: iObs >= 0 ? (l[iObs] ?? '').trim().slice(0, 2000) || null : null,
-      origem: o.startsWith('indic') ? 'indicacao' : o.startsWith('insta') ? 'instagram' : 'outro',
+      origem: o.startsWith('indic') ? 'indicacao' : o.startsWith('insta') ? 'instagram' : o.startsWith('face') ? 'facebook' : o.startsWith('whats') ? 'whatsapp' : o.startsWith('goo') ? 'google' : 'outro',
     });
   }
   return { clientes, ignorados, erro: null as string | null };
@@ -168,4 +234,33 @@ export function mensagemErroCrm(err: { message?: string } | null | undefined, pa
   if (msg.includes('CRM_PLANO_ATRASADO')) return 'Sua mensalidade está em atraso. O CRM fica só para leitura até o pagamento.';
   if (msg.includes('CRM_LIMITE')) return 'Limite de 5.000 clientes atingido.';
   return padrao;
+}
+
+export interface ResumoPainel {
+  festasMes: number; valorMes: number; aReceber: number;
+  emAberto: number; valorEmAberto: number; conversao: number | null;
+  porOrigem: { origem: Origem; festas: number; valor: number }[];
+}
+
+/** Números do painel: mês atual, a receber, orçamentos em aberto, conversão e de onde vêm as festas. */
+export function resumoPainel(clientes: Cliente[], negocios: Negocio[], hoje = hojeISO()): ResumoPainel {
+  const mes = hoje.slice(0, 7);
+  const origemDe = new Map(clientes.map(c => [c.id, c.origem]));
+  const festas = negocios.filter(confirmado);
+  const doMes = festas.filter(n => n.data_evento?.startsWith(mes));
+  const abertos = negocios.filter(emAberto);
+  const decididos = festas.length + negocios.filter(n => n.status === 'perdido').length + abertos.length;
+  const por = new Map<Origem, { festas: number; valor: number }>();
+  for (const n of festas) {
+    const o = origemDe.get(n.cliente_id) ?? 'outro';
+    const atual = por.get(o) ?? { festas: 0, valor: 0 };
+    por.set(o, { festas: atual.festas + 1, valor: atual.valor + n.valor });
+  }
+  return {
+    festasMes: doMes.length, valorMes: doMes.reduce((t, n) => t + n.valor, 0),
+    aReceber: negocios.reduce((t, n) => t + aReceber(n), 0),
+    emAberto: abertos.length, valorEmAberto: abertos.reduce((t, n) => t + n.valor, 0),
+    conversao: decididos > 0 ? Math.round((festas.length / decididos) * 100) : null,
+    porOrigem: [...por.entries()].map(([origem, v]) => ({ origem, ...v })).sort((a, b) => b.valor - a.valor),
+  };
 }
