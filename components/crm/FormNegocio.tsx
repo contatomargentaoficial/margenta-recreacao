@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/Input';
 import { formatCurrencyBR } from '@/lib/utils';
 import { buscarTalentos } from '@/lib/talentos';
 import { avisarRecreadores } from '@/lib/push';
-import { ETAPAS, ORIGENS, STATUS, abrirEscala, mensagemErroCrm, type Cliente, type EventoEscala, type Negocio, type Origem, type StatusNegocio, type VagaFreelancer } from '@/lib/crm';
+import { CONDICOES, ETAPAS, ORIGENS, SEGMENTOS, SERVICOS, STATUS, abrirEscala, ehAniversario, mensagemErroCrm, type Cliente, type EventoEscala, type Negocio, type Origem, type StatusNegocio, type VagaFreelancer } from '@/lib/crm';
 import { Modal, campoClasse } from './Modal';
 
 const NOVO = '__novo__';
@@ -33,7 +33,10 @@ export function FormNegocio({ empresaId, cliente, clientes = [], negocio, evento
     status: (negocio?.status ?? statusInicial ?? 'orcamento') as StatusNegocio,
     proximo_passo: negocio?.proximo_passo ?? '', proximo_passo_em: negocio?.proximo_passo_em ?? '',
     motivo_perda: negocio?.motivo_perda ?? '',
+    segmento: negocio?.segmento ?? '', tema: negocio?.tema ?? '', homenageado: negocio?.homenageado ?? '',
+    homenageado_nasc: negocio?.homenageado_nasc ?? '', condicao_pagto: negocio?.condicao_pagto ?? '',
   });
+  const [servicos, setServicos] = useState<string[]>(negocio?.servicos ?? []);
   const [salvando, setSalvando] = useState(false);
   const [precisa, setPrecisa] = useState(negocio?.precisa_freelancer ?? false);
   const [vagas, setVagas] = useState<{ talento: string; qtd: string; cache: string }[]>(
@@ -82,6 +85,9 @@ export function FormNegocio({ empresaId, cliente, clientes = [], negocio, evento
       valor, sinal_valor: sinal, sinal_pago: sinal > 0 && f.sinal_pago, saldo_pago: confirmada && f.saldo_pago, status: f.status,
       proximo_passo: f.proximo_passo.trim() || null, proximo_passo_em: f.proximo_passo_em || null,
       motivo_perda: f.status === 'perdido' ? f.motivo_perda.trim() || null : null,
+      segmento: f.segmento || null, servicos, condicao_pagto: f.condicao_pagto || null,
+      tema: f.tema.trim() || null, homenageado: f.homenageado.trim() || null,
+      homenageado_nasc: ehAniversario(f.segmento) && f.homenageado_nasc ? f.homenageado_nasc : null,
     };
     const { data: salvo, error } = negocio
       ? await supabase.from('crm_negocios').update(dados).eq('id', negocio.id).select('id, evento_id').single()
@@ -147,6 +153,34 @@ export function FormNegocio({ empresaId, cliente, clientes = [], negocio, evento
         )}
 
         <fieldset className="space-y-3">
+          <legend className="text-sm font-bold text-gray-900">Tipo de festa</legend>
+          <div>
+            <label htmlFor="neg-segmento" className="block text-sm font-semibold text-gray-700 mb-1.5">Segmento</label>
+            <select id="neg-segmento" value={f.segmento} onChange={e => setF({ ...f, segmento: e.target.value })} className={campoClasse}>
+              <option value="">Não informado</option>
+              {[...new Set([...SEGMENTOS, ...(f.segmento ? [f.segmento] : [])])].map(x => <option key={x} value={x}>{x}</option>)}
+            </select>
+          </div>
+          <Input id="neg-homenageado" label="Homenageado / protagonista da festa" placeholder="Ex.: Maria, os noivos, turma do 5º ano" value={f.homenageado} onChange={e => setF({ ...f, homenageado: e.target.value })} maxLength={80} />
+          {ehAniversario(f.segmento) && (
+            <Input id="neg-nasc" label="Data de nascimento (opcional)" type="date" value={f.homenageado_nasc} onChange={e => setF({ ...f, homenageado_nasc: e.target.value })} />
+          )}
+          <Input id="neg-tema" label="Tema" placeholder="Ex.: Frozen, super-heróis, havaiano" value={f.tema} onChange={e => setF({ ...f, tema: e.target.value })} maxLength={80} />
+          <div role="group" aria-label="Serviços contratados">
+            <p className="block text-sm font-semibold text-gray-700 mb-1.5">Serviços contratados</p>
+            <div className="flex flex-wrap gap-2">
+              {[...new Set([...SERVICOS, ...servicos])].map(x => {
+                const marcado = servicos.includes(x);
+                return (
+                  <button key={x} type="button" aria-pressed={marcado} onClick={() => setServicos(marcado ? servicos.filter(y => y !== x) : servicos.length >= 10 ? servicos : [...servicos, x])}
+                    className={`rounded-full border px-3 py-1 text-xs font-semibold ${marcado ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-gray-200 bg-white text-gray-700'}`}>{x}</button>
+                );
+              })}
+            </div>
+          </div>
+        </fieldset>
+
+        <fieldset className="space-y-3">
           <legend className="text-sm font-bold text-gray-900">Dados da festa</legend>
           <div className="grid grid-cols-2 gap-4">
             <Input id="neg-data" label={confirmada ? 'Data da festa' : 'Data (se já souber)'} type="date" value={f.data_evento} onChange={e => setF({ ...f, data_evento: e.target.value })} />
@@ -156,7 +190,7 @@ export function FormNegocio({ empresaId, cliente, clientes = [], negocio, evento
           <Input id="neg-local" label="Local" placeholder="Ex.: Salão do condomínio, buffet, casa da família" value={f.local} onChange={e => setF({ ...f, local: e.target.value })} maxLength={200} />
           <div className="grid grid-cols-2 gap-4">
             <Input id="neg-criancas" label="Nº de crianças" inputMode="numeric" value={f.criancas} onChange={e => setF({ ...f, criancas: e.target.value })} />
-            <Input id="neg-idade" label="Idade / tema" placeholder="Ex.: 5 anos, tema Frozen" value={f.idade} onChange={e => setF({ ...f, idade: e.target.value })} maxLength={40} />
+            <Input id="neg-idade" label="Idade" placeholder="Ex.: 5 anos" value={f.idade} onChange={e => setF({ ...f, idade: e.target.value })} maxLength={40} />
           </div>
           <div>
             <label htmlFor="neg-desc" className="block text-sm font-semibold text-gray-700 mb-1.5">O que está combinado (vai no texto do orçamento)</label>
@@ -226,6 +260,13 @@ export function FormNegocio({ empresaId, cliente, clientes = [], negocio, evento
           <div className="grid grid-cols-2 gap-4">
             <Input id="neg-valor" label="Valor combinado (R$)" inputMode="decimal" value={f.valor} onChange={e => setF({ ...f, valor: e.target.value })} required />
             <Input id="neg-sinal" label="Sinal (R$)" inputMode="decimal" value={f.sinal_valor} onChange={e => setF({ ...f, sinal_valor: e.target.value })} />
+          </div>
+          <div>
+            <label htmlFor="neg-condicao" className="block text-sm font-semibold text-gray-700 mb-1.5">Condição de pagamento</label>
+            <select id="neg-condicao" value={f.condicao_pagto} onChange={e => setF({ ...f, condicao_pagto: e.target.value })} className={campoClasse}>
+              <option value="">Não informada</option>
+              {[...new Set([...CONDICOES, ...(f.condicao_pagto ? [f.condicao_pagto] : [])])].map(x => <option key={x} value={x}>{x}</option>)}
+            </select>
           </div>
           {num(f.sinal_valor) > 0 && (
             <label className="flex items-center gap-2 text-sm font-semibold text-gray-700">

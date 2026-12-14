@@ -6,7 +6,7 @@ import { CalendarDays, Clock, MapPin, Plus, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/Button';
 import { formatCurrencyBR, formatDateBR, hojeISO } from '@/lib/utils';
-import { ETAPAS, ORIGENS, STATUS, aReceber, abrirEscala, confirmado, diasNaEtapa, mensagemErroCrm, podeAbrirEscala, precisaFreelancer, type Cliente, type EventoEscala, type Negocio, type StatusNegocio } from '@/lib/crm';
+import { ETAPAS, ORIGENS, rotuloFicha, STATUS, aReceber, abrirEscala, confirmado, diasNaEtapa, mensagemErroCrm, podeAbrirEscala, precisaFreelancer, type Cliente, type EventoEscala, type Negocio, type StatusNegocio } from '@/lib/crm';
 import { FormNegocio } from './FormNegocio';
 import { avisarRecreadores } from '@/lib/push';
 
@@ -96,6 +96,7 @@ export function Funil({ empresaId, clientes, negocios, eventos, recarregar, some
         className={`rounded-xl border border-gray-200 bg-white p-3 shadow-sm ${arrastando === n.id ? 'opacity-50' : ''} ${somenteLeitura ? '' : 'cursor-grab'}`}>
         <button onClick={() => setAberto({ negocio: n })} className="block w-full text-left" aria-label={`Abrir ${n.titulo}`}>
           <p className="font-semibold text-gray-900 leading-snug">{n.titulo}</p>
+          {rotuloFicha(n) && <p className="text-xs font-medium text-indigo-700">{rotuloFicha(n)}</p>}
           <p className="text-sm text-gray-600">{c?.nome ?? 'Cliente'}{c ? <span className="text-gray-400"> · {ORIGENS[c.origem]}</span> : null}</p>
           <div className="mt-1 space-y-0.5 text-xs text-gray-600">
             {n.data_evento && <p className="flex items-center gap-1"><CalendarDays className="w-3 h-3" aria-hidden />{formatDateBR(n.data_evento)}{n.horario && <><Clock className="w-3 h-3 ml-1" aria-hidden />{n.horario.slice(0, 5)}</>}</p>}

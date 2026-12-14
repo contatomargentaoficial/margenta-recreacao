@@ -11,6 +11,7 @@ import { ORIGENS, STATUS, mensagemErroCrm, textoOrcamento, type Cliente, type Ev
 import { FormCliente } from './FormCliente';
 import { FormNegocio } from './FormNegocio';
 import { ImportarCsv } from './ImportarCsv';
+import { ImportarFestas } from './ImportarFestas';
 
 export function ClientesTab({ empresaId, empresa, clientes, negocios, eventos, recarregar, somenteLeitura = false }: {
   empresaId: string; empresa: string; clientes: Cliente[]; negocios: Negocio[]; eventos: EventoEscala[]; recarregar: () => void;
@@ -22,6 +23,7 @@ export function ClientesTab({ empresaId, empresa, clientes, negocios, eventos, r
   const [formCliente, setFormCliente] = useState<{ cliente: Cliente | null } | null>(null);
   const [formNegocio, setFormNegocio] = useState<{ cliente: Cliente; negocio: Negocio | null } | null>(null);
   const [importar, setImportar] = useState(false);
+  const [importarFestas, setImportarFestas] = useState(false);
 
   const q = busca.trim().toLowerCase();
   const lista = clientes.filter(c => !q || c.nome.toLowerCase().includes(q) || (c.telefone ?? '').includes(q));
@@ -51,6 +53,7 @@ export function ClientesTab({ empresaId, empresa, clientes, negocios, eventos, r
         </div>
         {!somenteLeitura && <>
           <Button variant="secondary" size="sm" onClick={() => setImportar(true)}><Upload className="w-4 h-4" /> Importar planilha</Button>
+          <Button variant="secondary" size="sm" onClick={() => setImportarFestas(true)}><Upload className="w-4 h-4" /> Importar festas</Button>
           <Button size="sm" onClick={() => setFormCliente({ cliente: null })}><Plus className="w-4 h-4" /> Novo cliente</Button>
         </>}
       </div>
@@ -115,6 +118,7 @@ export function ClientesTab({ empresaId, empresa, clientes, negocios, eventos, r
         <FormNegocio empresaId={empresaId} cliente={formNegocio.cliente} clientes={clientes} negocio={formNegocio.negocio} eventos={eventos.filter(e => e.status !== 'cancelado')}
           onClose={() => setFormNegocio(null)} onSalvo={() => { setFormNegocio(null); recarregar(); }} />
       )}
+      {importarFestas && <ImportarFestas empresaId={empresaId} clientes={clientes} negocios={negocios} onClose={() => setImportarFestas(false)} onSalvo={recarregar} />}
       {importar && <ImportarCsv empresaId={empresaId} existentes={clientes} onClose={() => setImportar(false)} onSalvo={recarregar} />}
     </div>
   );

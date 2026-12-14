@@ -264,4 +264,68 @@ test.describe('CRM da empresa', () => {
     expect(error).toBeNull();
     expect((await admin().from('crm_clientes').select('id').eq('empresa_id', emp.id)).data).toEqual([]);
   });
+
+  test('ficha da festa: segmento, homenageado, serviços, condição e tema; nascimento só em aniversário', async ({ page }) => {
+    const emp = await criarEmpresa();
+    await entrarComoEmpresa(page, emp.email);
+    await page.goto('/proprietario/crm');
+    await page.getByRole('button', { name: 'Novo negócio' }).click();
+    await page.locator('#neg-novo-nome').fill(unico('Carla'));
+    await page.locator('#neg-titulo').fill('Festa da Lia');
+    await page.locator('#neg-valor').fill('900');
+    await page.locator('#neg-segmento').selectOption('Aniversário');
+    await expect(page.locator('#neg-nasc')).toBeVisible();
+    await page.locator('#neg-nasc').fill('2021-03-10');
+    await page.locator('#neg-segmento').selectOption('Casamento');
+    await expect(page.locator('#neg-nasc')).toHaveCount(0);
+    await page.locator('#neg-homenageado').fill('Ana e Pedro');
+    await page.locator('#neg-tema').fill('Boho');
+    await page.getByRole('button', { name: 'Pintura Artística' }).click();
+    await page.getByRole('button', { name: 'Escultura de Balões' }).click();
+    await page.locator('#neg-condicao').selectOption('50% / 50%');
+    await page.getByRole('button', { name: 'Salvar' }).click();
+    await expect(page.getByTestId('cartao')).toContainText('Casamento · Boho');
+    const { data } = await admin().from('crm_negocios')
+      .select('segmento, homenageado, homenageado_nasc, tema, condicao_pagto, servicos').eq('empresa_id', emp.id).single();
+    expect(data).toEqual({
+      segmento: 'Casamento', homenageado: 'Ana e Pedro', homenageado_nasc: null, tema: 'Boho', condicao_pagto: '50% / 50%',
+      servicos: expect.arrayContaining(['Pintura Artística', 'Escultura de Balões']),
+    });
+  });
+
+  test('importa festas da planilha: cria clientes, marca realizadas e não repete na segunda vez', async ({ page }) => {
+    const emp = await criarEmpresa();
+    await entrarComoEmpresa(page, emp.email);
+    await page.goto('/proprietario/crm');
+    await page.getByRole('button', { name: 'Clientes', exact: true }).click();
+    await page.getByRole('button', { name: 'Importar festas' }).click();
+    const futuro = daquiADias(30).split('-').reverse().join('/');
+    const csv = [
+      ';;;;',
+      'Cód. Mãe;Data Evento (Inicio);Nome Cliente;Segmento;Filho 1 / Evento;Nascim.;Serviço 1;Serviço 2;Condição de Pagto;Valor Orçamento;Valor Total Recebido;Tema;Kids;H inicio;H fim',
+      '1;15/03/2026;Marta Souza;aniversário;Lia;10/03/2021;Recreação Infantil;Pintura Artística;50/50;R$ 1.200,50;R$ 1.200,50;Frozen;20;14:00;17:00',
+      `2;${futuro};Paulo Lima;Casamento;;;Recreação Adultos;;À vista;800;300;;;;`,
+      '3;;Sem Data;Casamento;;;;;;100;0;;;;',
+    ].join('\n');
+    await page.getByTestId('csv-festas-arquivo').setInputFiles({ name: 'carteira.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+    await expect(page.getByText(/2 festa\(s\) para importar, com 2 cliente\(s\) novo\(s\)/)).toBeVisible();
+    await page.getByRole('button', { name: 'Importar estas festas' }).click();
+    await expect(page.getByText('2 festa(s) importada(s).')).toBeVisible();
+
+    const { data } = await admin().from('crm_negocios')
+      .select('titulo, status, valor, sinal_valor, sinal_pago, saldo_pago, segmento, servicos, tema, homenageado, homenageado_nasc, criancas, horario')
+      .eq('empresa_id', emp.id).order('data_evento');
+    expect(data).toEqual([
+      { titulo: 'Aniversário de Lia', status: 'realizado', valor: 1200.5, sinal_valor: 0, sinal_pago: false, saldo_pago: true, segmento: 'Aniversário',
+        servicos: ['Recreação Infantil', 'Pintura Artística'], tema: 'Frozen', homenageado: 'Lia', homenageado_nasc: null, criancas: 20, horario: '14:00:00' },
+      { titulo: 'Casamento de Paulo Lima', status: 'fechado', valor: 800, sinal_valor: 300, sinal_pago: true, saldo_pago: false, segmento: 'Casamento',
+        servicos: ['Recreação Adultos'], tema: null, homenageado: null, homenageado_nasc: null, criancas: null, horario: null },
+    ]);
+
+    // Segunda importação do mesmo arquivo: nada novo
+    await page.getByRole('button', { name: 'Importar festas' }).click();
+    await page.getByTestId('csv-festas-arquivo').setInputFiles({ name: 'carteira.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+    await expect(page.getByText(/0 festa\(s\) para importar/)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Importar estas festas' })).toBeDisabled();
+  });
 });

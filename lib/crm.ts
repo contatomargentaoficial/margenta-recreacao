@@ -36,12 +36,26 @@ export interface Negocio {
   horario_fim: string | null;
   precisa_freelancer: boolean;
   freelancers: VagaFreelancer[];
+  segmento: string | null;
+  servicos: string[];
+  condicao_pagto: string | null;
+  tema: string | null;
+  homenageado: string | null;
+  homenageado_nasc: string | null;
 }
 
 /** Freelancers que a festa precisa: quantos de cada talento e quanto paga cada um. */
 export interface VagaFreelancer { talento: string; vagas: number; cache: number }
 
-export const NEGOCIO_COLUNAS = 'id, cliente_id, titulo, descricao, data_evento, valor, sinal_valor, sinal_pago, status, evento_id, horario, local, criancas, idade, saldo_pago, proximo_passo, proximo_passo_em, motivo_perda, etapa_desde, horario_fim, precisa_freelancer, freelancers';
+export const NEGOCIO_COLUNAS = 'id, cliente_id, titulo, descricao, data_evento, valor, sinal_valor, sinal_pago, status, evento_id, horario, local, criancas, idade, saldo_pago, proximo_passo, proximo_passo_em, motivo_perda, etapa_desde, horario_fim, precisa_freelancer, freelancers, segmento, servicos, condicao_pagto, tema, homenageado, homenageado_nasc';
+
+export const SEGMENTOS = ['Aniversário', 'Casamento', 'Chá de Bebê', 'Churrasco', 'Confraternização', 'Evento Corporativo', 'Buffet Infantil', 'Dia das Crianças', 'Festa Junina', 'Halloween', 'Páscoa', 'Colônia de Férias', 'Escola', 'Voluntariado', 'Outro'];
+export const SERVICOS = ['Recreação Infantil', 'Recreação Adultos', 'Escultura de Balões', 'Pintura Artística', 'Colônia de Férias', 'Oficina', 'Recreação Online', 'Interação Temática', 'Espaço Criativo', 'Inflável', 'Dinâmicas', 'PlayBox', 'Balada', 'Saída Pedagógica', 'Apresentação', 'Vídeo'];
+export const CONDICOES = ['À vista', '50% / 50%', '10% / 90%', '3x', '4x', '10x', '15/30', '30/60', '60/90', '15/30/60/90'];
+/** Só em festa de aniversário perguntamos a data de nascimento do aniversariante. */
+export const ehAniversario = (segmento: string | null | undefined) => semAcento(segmento ?? '') === 'aniversario';
+/** Rótulo curto da festa: segmento e tema. */
+export const rotuloFicha = (n: Pick<Negocio, 'segmento' | 'tema'>) => [n.segmento, n.tema].filter(Boolean).join(' · ');
 
 /** Evento da escala (recreadores) da empresa, só o que o CRM precisa. */
 export interface EventoEscala {
@@ -221,7 +235,7 @@ export function lerCSV(texto: string): string[][] {
   return linhas;
 }
 
-const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+function semAcento(s: string) { return s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim(); }
 
 export interface ClienteImportado { nome: string; telefone: string | null; observacoes: string | null; origem: Origem }
 
@@ -307,4 +321,88 @@ export async function abrirEscala(negocioId: string): Promise<{ eventoId: string
   if (error) throw error;
   const r = data as { evento_id: string; convidados: number };
   return { eventoId: r.evento_id, convidados: r.convidados ?? 0 };
+}
+
+// ---------- Importação do histórico de festas (planilha de carteira) ----------
+
+export interface FestaImportada {
+  cliente: string; titulo: string; data_evento: string; segmento: string | null; servicos: string[];
+  condicao_pagto: string | null; tema: string | null; homenageado: string | null; local: string | null;
+  criancas: number | null; horario: string | null; horario_fim: string | null; valor: number; recebido: number;
+}
+
+const numeroBR = (s: string) => {
+  const t = s.replace(/[^\d.,-]/g, '');
+  if (!t) return 0;
+  const n = Number(t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t);
+  return Number.isFinite(n) ? n : 0;
+};
+/** Aceita 25/12/2026, 25/12/26 ou 2026-12-25. */
+export function dataBRparaISO(s: string): string | null {
+  const t = s.trim();
+  let a: string, m: string, d: string;
+  const br = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4}|\d{2})(?!\d)/);
+  const iso = t.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) [, a, m, d] = iso; else if (br) { [, d, m, a] = br; if (a.length === 2) a = `20${a}`; } else return null;
+  const dt = new Date(Date.UTC(+a, +m - 1, +d));
+  if (dt.getUTCFullYear() !== +a || dt.getUTCMonth() !== +m - 1 || dt.getUTCDate() !== +d) return null;
+  return `${a}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+}
+const horaDe = (s: string) => { const m = s.trim().match(/^(\d{1,2})[:h](\d{2})?/i); return m && +m[1] < 24 ? `${m[1].padStart(2, '0')}:${(m[2] ?? '00')}` : null; };
+const casar = (valor: string, lista: string[]) => { const v = semAcento(valor); return lista.find(x => semAcento(x) === v) ?? valor.trim(); };
+
+/**
+ * Lê o CSV da aba "Carteira Cliente". Cada linha com cliente e data vira uma festa.
+ * Por privacidade (LGPD), não lê telefone, endereço da família, nascimento nem o 2º filho.
+ */
+export function festasDoCSV(texto: string) {
+  const linhas = lerCSV(texto);
+  const vazio = { festas: [] as FestaImportada[], ignorados: 0 };
+  const iCab = linhas.findIndex(l => l.some(c => semAcento(c).startsWith('nome cliente') || semAcento(c) === 'cliente'));
+  if (iCab < 0) return { ...vazio, erro: 'Não achei a coluna "Nome Cliente" no cabeçalho.' };
+  const cab = linhas[iCab].map(semAcento);
+  const col = (...ns: string[]) => cab.findIndex(h => ns.some(n => h === n || h.startsWith(n)));
+  const iCli = col('nome cliente', 'cliente'), iData = col('data evento', 'data'), iSeg = col('segmento'), iTema = col('tema');
+  const iServ = [1, 2, 3].map(n => col(`servico ${n}`)).filter(i => i >= 0);
+  const iCond = col('condicao'), iVal = col('valor orcamento', 'valor'), iRec = col('valor total recebido', 'recebido');
+  const iLocal = col('endereco', 'local'), iKids = col('kids', 'criancas'), iIni = col('h inicio', 'inicio'), iFim = col('h fim', 'fim');
+  const iHom = col('filho 1', 'homenageado');
+  if (iData < 0) return { ...vazio, erro: 'Não achei a coluna da data do evento.' };
+  const festas: FestaImportada[] = [];
+  let ignorados = 0;
+  for (const l of linhas.slice(iCab + 1)) {
+    const cliente = (l[iCli] ?? '').trim().slice(0, 120);
+    const data = dataBRparaISO(l[iData] ?? '');
+    if (!cliente || !data) { ignorados++; continue; }
+    const segLido = iSeg >= 0 ? (l[iSeg] ?? '').trim() : '';
+    const seg = segLido ? casar(segLido, SEGMENTOS).slice(0, 40) : '';
+    const hom = iHom >= 0 ? (l[iHom] ?? '').trim().slice(0, 80) : '';
+    const valor = Math.max(numeroBR(iVal >= 0 ? l[iVal] ?? '' : ''), 0);
+    festas.push({
+      cliente, data_evento: data,
+      segmento: seg || null,
+      servicos: [...new Set(iServ.map(i => (l[i] ?? '').trim()).filter(Boolean).map(x => casar(x, SERVICOS).slice(0, 40)))],
+      condicao_pagto: iCond >= 0 ? (l[iCond] ?? '').trim().slice(0, 40) || null : null,
+      tema: iTema >= 0 ? (l[iTema] ?? '').trim().slice(0, 80) || null : null,
+      homenageado: hom || null,
+      local: iLocal >= 0 ? (l[iLocal] ?? '').trim().slice(0, 200) || null : null,
+      criancas: iKids >= 0 && /^\d+$/.test((l[iKids] ?? '').trim()) ? Math.min(+l[iKids].trim(), 1000) : null,
+      horario: iIni >= 0 ? horaDe(l[iIni] ?? '') : null, horario_fim: iFim >= 0 ? horaDe(l[iFim] ?? '') : null,
+      valor, recebido: Math.max(numeroBR(iRec >= 0 ? l[iRec] ?? '' : ''), 0),
+      titulo: `${seg || 'Festa'} de ${hom || cliente}`.slice(0, 120),
+    });
+  }
+  return { festas, ignorados, erro: null as string | null };
+}
+
+/** Linha da planilha -> negócio do CRM (festa já fechada, ou realizada se a data passou). */
+export function negocioDaFesta(f: FestaImportada, hoje = hojeISO()) {
+  const pago = f.valor > 0 && f.recebido >= f.valor;
+  const parcial = f.recebido > 0 && !pago;
+  return {
+    titulo: f.titulo, data_evento: f.data_evento, status: f.data_evento < hoje ? 'realizado' : 'fechado',
+    valor: Math.max(f.valor, parcial ? f.recebido : 0), sinal_valor: parcial ? f.recebido : 0, sinal_pago: parcial, saldo_pago: pago,
+    segmento: f.segmento, servicos: f.servicos, condicao_pagto: f.condicao_pagto, tema: f.tema, homenageado: f.homenageado,
+    local: f.local, criancas: f.criancas, horario: f.horario, horario_fim: f.horario_fim,
+  };
 }
