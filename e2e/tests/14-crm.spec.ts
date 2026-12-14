@@ -80,4 +80,42 @@ test.describe('CRM da empresa', () => {
     const anon = createClient(process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321', process.env.SUPABASE_ANON_KEY ?? '');
     expect((await anon.from('crm_clientes').select('id')).data ?? []).toEqual([]);
   });
+  test('mensalidade atrasada: CRM fica só leitura e volta ao pagar', async ({ page }) => {
+    const emp = await criarEmpresa();
+    const { data: cli } = await admin().from('crm_clientes').insert({ empresa_id: emp.id, nome: 'Cliente Guardado', telefone: '11933334444' }).select('id').single();
+    const bloq = await admin().from('assinaturas').update({ status: 'atrasada', atrasada_desde: daquiADias(-2) }).eq('empresa_id', emp.id).select();
+    expect(bloq.error).toBeNull();
+    expect(bloq.data).toHaveLength(1);
+
+    // banco: lê, mas não cria, edita nem apaga
+    const c = await comoUsuario(emp.email);
+    expect((await c.from('crm_clientes').select('nome')).data).toEqual([{ nome: 'Cliente Guardado' }]);
+    expect((await c.from('crm_clientes').insert({ empresa_id: emp.id, nome: 'Nova' })).error?.message).toContain('CRM_PLANO_ATRASADO');
+    expect((await c.from('crm_clientes').update({ nome: 'Mudou' }).eq('id', cli!.id)).error?.message).toContain('CRM_PLANO_ATRASADO');
+    expect((await c.from('crm_clientes').delete().eq('id', cli!.id)).error?.message).toContain('CRM_PLANO_ATRASADO');
+    expect((await c.from('crm_negocios').insert({ empresa_id: emp.id, cliente_id: cli!.id, titulo: 'Festa', valor: 1 })).error?.message).toContain('CRM_PLANO_ATRASADO');
+
+    // tela: aviso e sem botões de escrita
+    await entrarComoEmpresa(page, emp.email);
+    await page.goto('/proprietario/crm');
+    await expect(page.getByTestId('crm-somente-leitura')).toBeVisible();
+    await expect(page.getByText('Cliente Guardado')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Novo cliente' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Importar planilha' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Apagar Cliente Guardado' })).toHaveCount(0);
+
+    // pagou: volta a editar
+    await admin().from('assinaturas').update({ status: 'ativa', atrasada_desde: null, proximo_vencimento: daquiADias(30) }).eq('empresa_id', emp.id);
+    expect((await c.from('crm_clientes').insert({ empresa_id: emp.id, nome: 'Nova' })).error).toBeNull();
+  });
+
+  test('excluir conta com mensalidade atrasada ainda apaga os clientes', async () => {
+    const emp = await criarEmpresa();
+    await admin().from('crm_clientes').insert({ empresa_id: emp.id, nome: 'Apagar Junto' });
+    await admin().from('assinaturas').update({ status: 'atrasada', atrasada_desde: daquiADias(-2) }).eq('empresa_id', emp.id);
+    const c = await comoUsuario(emp.email);
+    const { error } = await c.rpc('excluir_minha_conta');
+    expect(error).toBeNull();
+    expect((await admin().from('crm_clientes').select('id').eq('empresa_id', emp.id)).data).toEqual([]);
+  });
 });

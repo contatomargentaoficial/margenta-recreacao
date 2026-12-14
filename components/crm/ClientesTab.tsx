@@ -7,13 +7,15 @@ import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { formatCurrencyBR, formatDateBR, linkWhatsApp, telefoneWhatsApp } from '@/lib/utils';
-import { ORIGENS, STATUS, textoOrcamento, type Cliente, type EventoEscala, type Negocio } from '@/lib/crm';
+import { ORIGENS, STATUS, mensagemErroCrm, textoOrcamento, type Cliente, type EventoEscala, type Negocio } from '@/lib/crm';
 import { FormCliente } from './FormCliente';
 import { FormNegocio } from './FormNegocio';
 import { ImportarCsv } from './ImportarCsv';
 
-export function ClientesTab({ empresaId, empresa, clientes, negocios, eventos, recarregar }: {
+export function ClientesTab({ empresaId, empresa, clientes, negocios, eventos, recarregar, somenteLeitura = false }: {
   empresaId: string; empresa: string; clientes: Cliente[]; negocios: Negocio[]; eventos: EventoEscala[]; recarregar: () => void;
+  /** Mensalidade atrasada: mostra tudo, mas sem criar, editar, importar ou apagar. */
+  somenteLeitura?: boolean;
 }) {
   const [busca, setBusca] = useState('');
   const [aberto, setAberto] = useState<string | null>(null);
@@ -27,12 +29,12 @@ export function ClientesTab({ empresaId, empresa, clientes, negocios, eventos, r
   const apagarCliente = async (c: Cliente) => {
     if (!confirm(`Apagar ${c.nome} e todos os eventos dele? Isso não pode ser desfeito.`)) return;
     const { error } = await supabase.from('crm_clientes').delete().eq('id', c.id);
-    if (error) toast.error('Não foi possível apagar.'); else { toast.success('Cliente apagado.'); recarregar(); }
+    if (error) toast.error(mensagemErroCrm(error, 'Não foi possível apagar.')); else { toast.success('Cliente apagado.'); recarregar(); }
   };
   const apagarNegocio = async (n: Negocio) => {
     if (!confirm(`Apagar "${n.titulo}"?`)) return;
     const { error } = await supabase.from('crm_negocios').delete().eq('id', n.id);
-    if (error) toast.error('Não foi possível apagar.'); else recarregar();
+    if (error) toast.error(mensagemErroCrm(error, 'Não foi possível apagar.')); else recarregar();
   };
   const copiar = async (n: Negocio, c: Cliente) => {
     try { await navigator.clipboard.writeText(textoOrcamento(n, c, empresa)); toast.success('Texto copiado. Cole no WhatsApp.'); }
@@ -47,14 +49,16 @@ export function ClientesTab({ empresaId, empresa, clientes, negocios, eventos, r
           <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar cliente" aria-label="Buscar cliente"
             className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-200 bg-white text-gray-900" />
         </div>
-        <Button variant="secondary" size="sm" onClick={() => setImportar(true)}><Upload className="w-4 h-4" /> Importar planilha</Button>
-        <Button size="sm" onClick={() => setFormCliente({ cliente: null })}><Plus className="w-4 h-4" /> Novo cliente</Button>
+        {!somenteLeitura && <>
+          <Button variant="secondary" size="sm" onClick={() => setImportar(true)}><Upload className="w-4 h-4" /> Importar planilha</Button>
+          <Button size="sm" onClick={() => setFormCliente({ cliente: null })}><Plus className="w-4 h-4" /> Novo cliente</Button>
+        </>}
       </div>
 
       {clientes.length === 0 && (
         <Card className="p-6 text-center text-gray-600">
           <p className="font-semibold text-gray-900">Seus clientes ficam aqui</p>
-          <p className="text-sm mt-1">Cadastre o primeiro ou importe a planilha que você já usa.</p>
+          {!somenteLeitura && <p className="text-sm mt-1">Cadastre o primeiro ou importe a planilha que você já usa.</p>}
         </Card>
       )}
 
@@ -70,8 +74,10 @@ export function ClientesTab({ empresaId, empresa, clientes, negocios, eventos, r
               </button>
               <div className="flex gap-1">
                 {wa && <a href={linkWhatsApp('', c.telefone)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp de ${c.nome}`} className="rounded-lg p-2 text-emerald-600 hover:bg-emerald-50"><MessageCircle className="w-4 h-4" /></a>}
-                <button onClick={() => setFormCliente({ cliente: c })} aria-label={`Editar ${c.nome}`} className="rounded-lg p-2 text-indigo-600 hover:bg-indigo-50"><Pencil className="w-4 h-4" /></button>
-                <button onClick={() => apagarCliente(c)} aria-label={`Apagar ${c.nome}`} className="rounded-lg p-2 text-rose-600 hover:bg-rose-50"><Trash2 className="w-4 h-4" /></button>
+                {!somenteLeitura && <>
+                  <button onClick={() => setFormCliente({ cliente: c })} aria-label={`Editar ${c.nome}`} className="rounded-lg p-2 text-indigo-600 hover:bg-indigo-50"><Pencil className="w-4 h-4" /></button>
+                  <button onClick={() => apagarCliente(c)} aria-label={`Apagar ${c.nome}`} className="rounded-lg p-2 text-rose-600 hover:bg-rose-50"><Trash2 className="w-4 h-4" /></button>
+                </>}
               </div>
             </div>
             {aberto === c.id && (
@@ -89,13 +95,15 @@ export function ClientesTab({ empresaId, empresa, clientes, negocios, eventos, r
                       </div>
                       <div className="flex gap-1 shrink-0">
                         <button onClick={() => copiar(n, c)} aria-label={`Copiar texto do orçamento ${n.titulo}`} title="Copiar texto para o WhatsApp" className="rounded-lg p-2 text-indigo-600 hover:bg-indigo-100"><Copy className="w-4 h-4" /></button>
-                        <button onClick={() => setFormNegocio({ cliente: c, negocio: n })} aria-label={`Editar ${n.titulo}`} className="rounded-lg p-2 text-indigo-600 hover:bg-indigo-100"><Pencil className="w-4 h-4" /></button>
-                        <button onClick={() => apagarNegocio(n)} aria-label={`Apagar ${n.titulo}`} className="rounded-lg p-2 text-rose-600 hover:bg-rose-100"><Trash2 className="w-4 h-4" /></button>
+                        {!somenteLeitura && <>
+                          <button onClick={() => setFormNegocio({ cliente: c, negocio: n })} aria-label={`Editar ${n.titulo}`} className="rounded-lg p-2 text-indigo-600 hover:bg-indigo-100"><Pencil className="w-4 h-4" /></button>
+                          <button onClick={() => apagarNegocio(n)} aria-label={`Apagar ${n.titulo}`} className="rounded-lg p-2 text-rose-600 hover:bg-rose-100"><Trash2 className="w-4 h-4" /></button>
+                        </>}
                       </div>
                     </div>
                   </div>
                 ))}
-                <Button variant="outline" size="sm" onClick={() => setFormNegocio({ cliente: c, negocio: null })}><Plus className="w-4 h-4" /> Novo evento / orçamento</Button>
+                {!somenteLeitura && <Button variant="outline" size="sm" onClick={() => setFormNegocio({ cliente: c, negocio: null })}><Plus className="w-4 h-4" /> Novo evento / orçamento</Button>}
               </div>
             )}
           </Card>

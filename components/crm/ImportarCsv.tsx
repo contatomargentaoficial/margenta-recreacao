@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/Button';
-import { clientesDoCSV, type Cliente } from '@/lib/crm';
+import { clientesDoCSV, mensagemErroCrm, type Cliente } from '@/lib/crm';
 import { Modal } from './Modal';
 
 const MAX_LINHAS = 2000;
@@ -28,7 +28,7 @@ export function ImportarCsv({ empresaId, existentes, onClose, onSalvo }: {
     const linhas = previa.clientes.slice(0, MAX_LINHAS).map(c => ({ ...c, empresa_id: empresaId }));
     for (let i = 0; i < linhas.length; i += 200) {
       const { error } = await supabase.from('crm_clientes').insert(linhas.slice(i, i + 200));
-      if (error) { setSalvando(false); toast.error('A importação parou no meio. Confira a lista antes de tentar de novo.'); onSalvo(); return; }
+      if (error) { setSalvando(false); toast.error(mensagemErroCrm(error, 'A importação parou no meio. Confira a lista antes de tentar de novo.')); onSalvo(); return; }
     }
     setSalvando(false);
     toast.success(`${linhas.length} cliente(s) importado(s).`);
