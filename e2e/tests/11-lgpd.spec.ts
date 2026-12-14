@@ -18,7 +18,7 @@ test.describe('LGPD: aceite, meus dados e exclusão de conta', () => {
 
     await page.getByTestId('aceite-termos').check();
     await page.getByRole('button', { name: 'Criar conta grátis' }).click();
-    await expect(page).toHaveURL(/\/proprietario$/);
+    await expect(page).toHaveURL(/\/proprietario\/crm$/);
     const { data } = await admin().from('perfis').select('aceite_termos_em, aceite_termos_versao').eq('empresa_nome', empresa).single();
     expect(data?.aceite_termos_em).toBeTruthy();
     expect(data?.aceite_termos_versao).toBeTruthy();

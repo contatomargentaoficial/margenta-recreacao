@@ -16,6 +16,8 @@ test.describe('Cadastro e login', () => {
     await page.getByTestId('aceite-termos').check();
     await page.getByRole('button', { name: 'Criar conta grátis' }).click();
 
+    await expect(page).toHaveURL(/\/proprietario\/crm$/);
+    await page.getByRole('link', { name: 'Eventos' }).click();
     await expect(page).toHaveURL(/\/proprietario$/);
     await expect(page.getByRole('button', { name: 'Novo', exact: true })).toBeVisible();
 
@@ -102,10 +104,10 @@ test.describe('Cadastro e login', () => {
     await expect(page).toHaveURL(/\/login\/recreador/);
   });
 
-  test('empresa logada que abre o app do recreador volta para o painel dela', async ({ page }) => {
+  test('empresa logada que abre o app do recreador volta para a tela inicial dela (clientes e festas)', async ({ page }) => {
     const e = await criarEmpresa();
     await entrarComoEmpresa(page, e.email);
     await page.goto('/recreador');
-    await expect(page).toHaveURL(/\/proprietario$/);
+    await expect(page).toHaveURL(/\/proprietario\/crm$/);
   });
 });
