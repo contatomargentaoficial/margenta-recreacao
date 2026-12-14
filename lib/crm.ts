@@ -106,7 +106,7 @@ export function diasNaEtapa(n: Negocio, agora = Date.now()): number {
 
 export interface Lembrete {
   chave: string;
-  tipo: 'sinal' | 'recontratar' | 'followup' | 'saldo' | 'parado' | 'escala';
+  tipo: 'sinal' | 'recontratar' | 'followup' | 'saldo' | 'parado' | 'escala' | 'cache';
   clienteId: string;
   texto: string;
   /** Dias até a data que motivou o lembrete (negativo = já passou). Serve para ordenar. */
@@ -279,6 +279,11 @@ export function mensagemErroCrm(err: { message?: string } | null | undefined, pa
   if (msg.includes('CRM_ESCALA_DATA_PASSADA')) return 'A data da festa já passou. Mude a data para abrir a escala.';
   if (msg.includes('CRM_ESCALA_JA_ABERTA')) return 'A escala desta festa já está aberta no painel.';
   if (msg.includes('CRM_FREELANCERS_INVALIDOS')) return 'Confira os freelancers: talento, quantidade (1 ou mais) e cachê de cada um.';
+  if (msg.includes('CACHE_FESTA_NAO_ACONTECEU')) return 'O cachê só pode ser marcado como pago a partir do dia da festa.';
+  if (msg.includes('CACHE_SEM_CONFIRMACAO')) return 'Esse recreador não está mais confirmado nesta festa.';
+  if (msg.includes('CACHE_JA_PAGO')) return 'Esse cachê já foi pago. Desfaça o pagamento para mudar o valor.';
+  if (msg.includes('CACHE_AJUSTE_INVALIDO')) return 'O desconto não pode deixar o cachê negativo.';
+  if (msg.includes('CACHE_NAO_ENCONTRADO')) return 'Não encontrei esse cachê.';
   if (msg.includes('CRM_ESCALA_NAO_APLICA')) return 'A escala só abre para festa fechada que precisa de freelancers.';
   return padrao;
 }

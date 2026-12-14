@@ -12,9 +12,11 @@ import { AgendaTab } from '@/components/crm/AgendaTab';
 import { LembretesTab } from '@/components/crm/LembretesTab';
 import { Funil } from '@/components/crm/Funil';
 import { Painel } from '@/components/crm/Painel';
+import { EquipeTab } from '@/components/crm/EquipeTab';
+import { lembretesCache, normalizarLinhas, type LinhaCache } from '@/lib/equipe';
 import { statusEfetivo, useAssinatura } from '@/components/PlanoBanner';
 
-type Aba = 'funil' | 'clientes' | 'agenda' | 'lembretes' | 'painel';
+type Aba = 'funil' | 'clientes' | 'agenda' | 'equipe' | 'lembretes' | 'painel';
 
 export default function CrmPage() {
   return <AuthGuard tipo="proprietario"><Crm /></AuthGuard>;
@@ -27,26 +29,29 @@ function Crm() {
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [negocios, setNegocios] = useState<Negocio[]>([]);
   const [eventos, setEventos] = useState<EventoEscala[]>([]);
+  const [caches, setCaches] = useState<LinhaCache[]>([]);
   const [carregando, setCarregando] = useState(true);
   const { assinatura } = useAssinatura(user.id);
   // Mesma regra do banco (crm_pode_editar): atrasada ou cancelada = só leitura.
   const somenteLeitura = !!assinatura && ['atrasada', 'cancelada'].includes(statusEfetivo(assinatura));
 
   const buscar = useCallback(async () => {
-    const [c, n, e] = await Promise.all([
+    const [c, n, e, q] = await Promise.all([
       supabase.from('crm_clientes').select('id, nome, telefone, observacoes, origem').order('nome').limit(5000),
       supabase.from('crm_negocios').select(NEGOCIO_COLUNAS).limit(10000),
       supabase.from('eventos').select('id, titulo, data_evento, vagas_totais, vagas_confirmadas, status, evento_vagas(talento, vagas, cache)').eq('proprietario_id', user.id).order('data_evento'),
+      supabase.rpc('equipe_a_pagar'),
     ]);
     return {
       clientes: (c.data as Cliente[]) ?? [],
       negocios: ((n.data as Negocio[]) ?? []).map(x => ({ ...x, valor: Number(x.valor), sinal_valor: Number(x.sinal_valor) })),
       eventos: (e.data as EventoEscala[]) ?? [],
+      caches: normalizarLinhas(q.data),
     };
   }, [user.id]);
 
   const aplicar = useCallback((d: Awaited<ReturnType<typeof buscar>>) => {
-    setClientes(d.clientes); setNegocios(d.negocios); setEventos(d.eventos); setCarregando(false);
+    setClientes(d.clientes); setNegocios(d.negocios); setEventos(d.eventos); setCaches(d.caches); setCarregando(false);
   }, []);
   const carregar = useCallback(async () => aplicar(await buscar()), [aplicar, buscar]);
 
@@ -56,8 +61,8 @@ function Crm() {
     return () => { vivo = false; };
   }, [buscar, aplicar]);
 
-  const lembretes = useMemo(() => calcularLembretes(clientes, negocios), [clientes, negocios]);
-  const abas: [Aba, string][] = [['funil', 'Funil'], ['clientes', 'Clientes'], ['agenda', 'Agenda'], ['lembretes', `Lembretes${lembretes.length ? ` (${lembretes.length})` : ''}`], ['painel', 'Painel']];
+  const lembretes = useMemo(() => [...calcularLembretes(clientes, negocios), ...lembretesCache(caches)].sort((a, b) => a.urgencia - b.urgencia), [clientes, negocios, caches]);
+  const abas: [Aba, string][] = [['funil', 'Funil'], ['clientes', 'Clientes'], ['agenda', 'Agenda'], ['equipe', 'Equipe'], ['lembretes', `Lembretes${lembretes.length ? ` (${lembretes.length})` : ''}`], ['painel', 'Painel']];
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -93,10 +98,11 @@ function Crm() {
         {carregando ? <p className="text-gray-500">Carregando…</p> : (
           <>
             {aba === 'funil' && <Funil empresaId={user.id} clientes={clientes} negocios={negocios} eventos={eventos} recarregar={carregar} somenteLeitura={somenteLeitura} />}
-            {aba === 'painel' && <Painel clientes={clientes} negocios={negocios} />}
+            {aba === 'painel' && <Painel clientes={clientes} negocios={negocios} caches={caches} />}
             {aba === 'clientes' && <ClientesTab empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} eventos={eventos} recarregar={carregar} somenteLeitura={somenteLeitura} />}
             {aba === 'agenda' && <AgendaTab clientes={clientes} negocios={negocios} eventos={eventos} />}
-            {aba === 'lembretes' && <LembretesTab lembretes={lembretes} abrirCliente={() => setAba('funil')} />}
+            {aba === 'equipe' && <EquipeTab linhas={caches} somenteLeitura={somenteLeitura} recarregar={carregar} />}
+            {aba === 'lembretes' && <LembretesTab lembretes={lembretes} abrirCliente={() => setAba('funil')} abrirEquipe={() => setAba('equipe')} />}
           </>
         )}
       </main>
