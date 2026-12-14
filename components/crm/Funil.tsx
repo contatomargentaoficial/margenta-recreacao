@@ -1,0 +1,148 @@
+'use client';
+
+import { useMemo, useState } from 'react';
+import { toast } from 'sonner';
+import { CalendarDays, Clock, MapPin, Plus, Users } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
+import { Button } from '@/components/ui/Button';
+import { formatCurrencyBR, formatDateBR, hojeISO } from '@/lib/utils';
+import { ETAPAS, ORIGENS, STATUS, aReceber, confirmado, diasNaEtapa, mensagemErroCrm, type Cliente, type EventoEscala, type Negocio, type StatusNegocio } from '@/lib/crm';
+import { FormNegocio } from './FormNegocio';
+
+const COR: Record<StatusNegocio, string> = {
+  contato: 'bg-sky-500', orcamento: 'bg-cyan-500', negociando: 'bg-amber-500', fechado: 'bg-emerald-500', realizado: 'bg-indigo-500', perdido: 'bg-gray-400',
+};
+
+type Aberto = { negocio: Negocio | null; statusInicial?: StatusNegocio };
+
+/** Funil de negócios (kanban): do primeiro contato até a festa realizada e paga. */
+export function Funil({ empresaId, clientes, negocios, eventos, recarregar, somenteLeitura }: {
+  empresaId: string; clientes: Cliente[]; negocios: Negocio[]; eventos: EventoEscala[]; recarregar: () => void; somenteLeitura: boolean;
+}) {
+  const hoje = hojeISO();
+  const [aberto, setAberto] = useState<Aberto | null>(null);
+  const [arrastando, setArrastando] = useState<string | null>(null);
+  const [sobre, setSobre] = useState<StatusNegocio | null>(null);
+  const [verPerdidos, setVerPerdidos] = useState(false);
+  const cliente = useMemo(() => new Map(clientes.map(c => [c.id, c])), [clientes]);
+  const evento = useMemo(() => new Map(eventos.map(e => [e.id, e])), [eventos]);
+  const perdidos = negocios.filter(n => n.status === 'perdido');
+
+  const mover = async (n: Negocio, para: StatusNegocio) => {
+    if (somenteLeitura || n.status === para) return;
+    if ((para === 'fechado' || para === 'realizado') && !n.data_evento) {
+      toast.message('Informe a data da festa para fechar.');
+      setAberto({ negocio: { ...n, status: para } });
+      return;
+    }
+    const { error } = await supabase.from('crm_negocios').update({ status: para }).eq('id', n.id);
+    if (error) { toast.error(mensagemErroCrm(error, 'Não foi possível mover o negócio.')); return; }
+    recarregar();
+  };
+
+  const faltam = (n: Negocio) => {
+    const e = n.evento_id ? evento.get(n.evento_id) : undefined;
+    return e && e.status !== 'cancelado' ? Math.max(e.vagas_totais - e.vagas_confirmadas, 0) : 0;
+  };
+
+  const cartao = (n: Negocio) => {
+    const c = cliente.get(n.cliente_id);
+    const falta = aReceber(n);
+    const dias = diasNaEtapa(n);
+    const passoVencido = !!n.proximo_passo_em && n.proximo_passo_em <= hoje && n.status !== 'realizado';
+    const selos: { texto: string; cor: string }[] = [];
+    if (passoVencido) selos.push({ texto: n.proximo_passo_em === hoje ? 'follow-up hoje' : 'follow-up atrasado', cor: 'bg-rose-100 text-rose-800' });
+    if (n.status === 'fechado' && n.sinal_valor > 0 && !n.sinal_pago) selos.push({ texto: 'sinal pendente', cor: 'bg-amber-100 text-amber-800' });
+    if (n.status === 'fechado') {
+      if (!n.evento_id) selos.push({ texto: 'sem equipe', cor: 'bg-amber-100 text-amber-800' });
+      else if (faltam(n) > 0) selos.push({ texto: `faltam ${faltam(n)} recreador(es)`, cor: 'bg-amber-100 text-amber-800' });
+      else selos.push({ texto: 'equipe completa', cor: 'bg-emerald-100 text-emerald-800' });
+    }
+    if (confirmado(n) && falta > 0 && (n.status === 'realizado' || (n.data_evento && n.data_evento < hoje))) selos.push({ texto: `a receber ${formatCurrencyBR(falta)}`, cor: 'bg-rose-100 text-rose-800' });
+    if (n.status === 'realizado' && falta === 0) selos.push({ texto: 'pago', cor: 'bg-emerald-100 text-emerald-800' });
+    if ((n.status === 'contato' || n.status === 'orcamento' || n.status === 'negociando') && dias >= 3 && !passoVencido) selos.push({ texto: `parado há ${dias} dias`, cor: 'bg-gray-100 text-gray-700' });
+    return (
+      <div key={n.id} draggable={!somenteLeitura} data-testid="cartao" data-status={n.status}
+        onDragStart={e => { setArrastando(n.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', n.id); }}
+        onDragEnd={() => { setArrastando(null); setSobre(null); }}
+        className={`rounded-xl border border-gray-200 bg-white p-3 shadow-sm ${arrastando === n.id ? 'opacity-50' : ''} ${somenteLeitura ? '' : 'cursor-grab'}`}>
+        <button onClick={() => setAberto({ negocio: n })} className="block w-full text-left" aria-label={`Abrir ${n.titulo}`}>
+          <p className="font-semibold text-gray-900 leading-snug">{n.titulo}</p>
+          <p className="text-sm text-gray-600">{c?.nome ?? 'Cliente'}{c ? <span className="text-gray-400"> · {ORIGENS[c.origem]}</span> : null}</p>
+          <div className="mt-1 space-y-0.5 text-xs text-gray-600">
+            {n.data_evento && <p className="flex items-center gap-1"><CalendarDays className="w-3 h-3" aria-hidden />{formatDateBR(n.data_evento)}{n.horario && <><Clock className="w-3 h-3 ml-1" aria-hidden />{n.horario.slice(0, 5)}</>}</p>}
+            {n.local && <p className="flex items-center gap-1 truncate"><MapPin className="w-3 h-3 shrink-0" aria-hidden />{n.local}</p>}
+            {n.criancas != null && <p className="flex items-center gap-1"><Users className="w-3 h-3" aria-hidden />{n.criancas} crianças</p>}
+            {n.proximo_passo && <p className="text-gray-700">➜ {n.proximo_passo}{n.proximo_passo_em ? ` (${formatDateBR(n.proximo_passo_em)})` : ''}</p>}
+          </div>
+          <p className="mt-1.5 font-bold text-gray-900">{formatCurrencyBR(n.valor)}</p>
+        </button>
+        {selos.length > 0 && (
+          <div className="mt-1.5 flex flex-wrap gap-1">{selos.map(s => <span key={s.texto} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${s.cor}`}>{s.texto}</span>)}</div>
+        )}
+        {!somenteLeitura && (
+          <select aria-label={`Etapa de ${n.titulo}`} value={n.status} onChange={e => mover(n, e.target.value as StatusNegocio)}
+            className="mt-2 w-full rounded-lg border border-gray-200 bg-gray-50 px-2 py-1.5 text-xs text-gray-700">
+            {[...ETAPAS, 'perdido' as StatusNegocio].map(s => <option key={s} value={s}>{STATUS[s]}</option>)}
+          </select>
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-2">
+        <p className="text-sm text-gray-600">Arraste o cartão (ou use a lista no cartão) para mudar de etapa.</p>
+        {!somenteLeitura && <Button size="sm" onClick={() => setAberto({ negocio: null, statusInicial: 'contato' })}><Plus className="w-4 h-4" /> Novo negócio</Button>}
+      </div>
+
+      <div className="flex gap-3 overflow-x-auto pb-3 -mx-4 px-4 snap-x" data-testid="funil">
+        {ETAPAS.map(etapa => {
+          const itens = negocios.filter(n => n.status === etapa);
+          const total = itens.reduce((t, n) => t + n.valor, 0);
+          return (
+            <section key={etapa} aria-label={STATUS[etapa]} data-testid={`coluna-${etapa}`}
+              onDragOver={e => { if (!somenteLeitura) { e.preventDefault(); setSobre(etapa); } }}
+              onDragLeave={() => setSobre(s => (s === etapa ? null : s))}
+              onDrop={e => {
+                e.preventDefault(); setSobre(null);
+                const n = negocios.find(x => x.id === (e.dataTransfer.getData('text/plain') || arrastando));
+                if (n) mover(n, etapa);
+              }}
+              className={`w-72 shrink-0 snap-start rounded-2xl bg-gray-100 p-2 ${sobre === etapa ? 'ring-2 ring-indigo-400' : ''}`}>
+              <header className={`rounded-xl ${COR[etapa]} px-3 py-2 text-white`}>
+                <p className="text-sm font-bold">{STATUS[etapa]} <span className="font-normal opacity-90">· {itens.length}</span></p>
+                <p className="text-xs opacity-90" data-testid={`total-${etapa}`}>{formatCurrencyBR(total)}</p>
+              </header>
+              <div className="mt-2 space-y-2 min-h-16">
+                {itens.map(n => cartao(n))}
+                {itens.length === 0 && <p className="px-2 py-4 text-center text-xs text-gray-400">Nenhum negócio aqui</p>}
+              </div>
+            </section>
+          );
+        })}
+      </div>
+
+      {perdidos.length > 0 && (
+        <div>
+          <button onClick={() => setVerPerdidos(v => !v)} aria-expanded={verPerdidos} className="text-sm font-semibold text-gray-600 underline">
+            {verPerdidos ? 'Esconder' : 'Ver'} perdidos ({perdidos.length})
+          </button>
+          {verPerdidos && <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{perdidos.map(n => (
+            <div key={n.id} className="space-y-1">
+              {cartao(n)}
+              {n.motivo_perda && <p className="px-1 text-xs text-gray-500">Motivo: {n.motivo_perda}</p>}
+            </div>
+          ))}</div>}
+        </div>
+      )}
+
+      {aberto && (
+        <FormNegocio empresaId={empresaId} cliente={aberto.negocio ? cliente.get(aberto.negocio.cliente_id) ?? null : null} clientes={clientes}
+          negocio={aberto.negocio} statusInicial={aberto.statusInicial} eventos={eventos.filter(e => e.status !== 'cancelado')}
+          onClose={() => setAberto(null)} onSalvo={() => { setAberto(null); recarregar(); }} />
+      )}
+    </div>
+  );
+}

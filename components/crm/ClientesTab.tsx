@@ -112,7 +112,7 @@ export function ClientesTab({ empresaId, empresa, clientes, negocios, eventos, r
 
       {formCliente && <FormCliente empresaId={empresaId} cliente={formCliente.cliente} onClose={() => setFormCliente(null)} onSalvo={() => { setFormCliente(null); recarregar(); }} />}
       {formNegocio && (
-        <FormNegocio empresaId={empresaId} cliente={formNegocio.cliente} negocio={formNegocio.negocio} eventos={eventos.filter(e => e.status !== 'cancelado')}
+        <FormNegocio empresaId={empresaId} cliente={formNegocio.cliente} clientes={clientes} negocio={formNegocio.negocio} eventos={eventos.filter(e => e.status !== 'cancelado')}
           onClose={() => setFormNegocio(null)} onSalvo={() => { setFormNegocio(null); recarregar(); }} />
       )}
       {importar && <ImportarCsv empresaId={empresaId} existentes={clientes} onClose={() => setImportar(false)} onSalvo={recarregar} />}

@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { Card } from '@/components/ui/Card';
 import { hojeISO } from '@/lib/utils';
-import type { Cliente, EventoEscala, Negocio } from '@/lib/crm';
+import { confirmado, type Cliente, type EventoEscala, type Negocio } from '@/lib/crm';
 
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
@@ -24,7 +24,7 @@ export function AgendaTab({ clientes, negocios, eventos }: { clientes: Cliente[]
   const titulo = new Date(ano, mes - 1, 1).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' });
 
   const celulas: (number | null)[] = [...Array(primeiro).fill(null), ...Array.from({ length: diasNoMes }, (_, i) => i + 1)];
-  const fechados = negocios.filter(n => n.status !== 'orcamento' && n.data_evento?.startsWith(`${ano}-${String(mes).padStart(2, '0')}`)).length;
+  const fechados = negocios.filter(n => confirmado(n) && n.data_evento?.startsWith(`${ano}-${String(mes).padStart(2, '0')}`)).length;
 
   return (
     <div className="space-y-3">
@@ -42,7 +42,7 @@ export function AgendaTab({ clientes, negocios, eventos }: { clientes: Cliente[]
           {celulas.map((d, i) => {
             if (!d) return <div key={i} />;
             const dia = iso(d);
-            const doDia = negocios.filter(n => n.data_evento === dia);
+            const doDia = negocios.filter(n => n.data_evento === dia && n.status !== 'perdido' && n.status !== 'contato').sort((a, b) => (a.horario ?? '').localeCompare(b.horario ?? ''));
             const soEscala = eventos.filter(e => e.data_evento === dia && e.status !== 'cancelado' && !vinculados.has(e.id));
             return (
               <div key={i} data-testid={`dia-${dia}`}
@@ -51,9 +51,9 @@ export function AgendaTab({ clientes, negocios, eventos }: { clientes: Cliente[]
                 {doDia.map(n => {
                   const f = faltam(n.evento_id ? ev.get(n.evento_id) : undefined);
                   return (
-                    <p key={n.id} className={`mt-0.5 rounded px-1 py-0.5 truncate ${n.status === 'orcamento' ? 'border border-dashed border-gray-300 text-gray-600' : 'bg-emerald-100 text-emerald-800'}`}
-                      title={`${nome.get(n.cliente_id)}: ${n.titulo}`}>
-                      {nome.get(n.cliente_id)}{f > 0 && <span className="text-amber-700"> · faltam {f}</span>}
+                    <p key={n.id} className={`mt-0.5 rounded px-1 py-0.5 truncate ${confirmado(n) ? 'bg-emerald-100 text-emerald-800' : 'border border-dashed border-gray-300 text-gray-600'}`}
+                      title={`${nome.get(n.cliente_id)}: ${n.titulo}${n.horario ? ` às ${n.horario.slice(0, 5)}` : ''}`}>
+                      {n.horario && <span className="font-semibold">{n.horario.slice(0, 5)} </span>}{nome.get(n.cliente_id)}{f > 0 && <span className="text-amber-700"> · faltam {f}</span>}
                     </p>
                   );
                 })}
@@ -67,7 +67,7 @@ export function AgendaTab({ clientes, negocios, eventos }: { clientes: Cliente[]
       </Card>
       <p className="text-xs text-gray-500">
         <span className="rounded bg-emerald-100 px-1 text-emerald-800">verde</span> fechado ou realizado ·{' '}
-        <span className="rounded border border-dashed border-gray-300 px-1">tracejado</span> orçamento com data ·{' '}
+        <span className="rounded border border-dashed border-gray-300 px-1">tracejado</span> orçamento ou negociação com data ·{' '}
         <span className="rounded bg-amber-100 px-1 text-amber-800">âmbar</span> faltam recreadores na escala · dia em branco = livre
       </p>
     </div>

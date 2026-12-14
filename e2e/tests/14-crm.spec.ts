@@ -9,6 +9,7 @@ test.describe('CRM da empresa', () => {
     await entrarComoEmpresa(page, emp.email);
     await page.getByRole('link', { name: /Clientes/ }).click();
     await expect(page).toHaveURL(/\/proprietario\/crm$/);
+    await page.getByRole('button', { name: 'Clientes', exact: true }).click();
 
     const nome = unico('Maria');
     await page.getByRole('button', { name: 'Novo cliente' }).click();
@@ -44,6 +45,7 @@ test.describe('CRM da empresa', () => {
     const emp = await criarEmpresa();
     await entrarComoEmpresa(page, emp.email);
     await page.goto('/proprietario/crm');
+    await page.getByRole('button', { name: 'Clientes', exact: true }).click();
     await page.getByRole('button', { name: 'Importar planilha' }).click();
     const csv = 'Nome;Telefone;Origem;Observações\nAna;11999990001;Instagram;gosta de balão\nBia;11999990002;indicação;\nAna de novo;11999990001;;\n';
     await page.getByTestId('csv-arquivo').setInputFiles({ name: 'clientes.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
@@ -80,6 +82,76 @@ test.describe('CRM da empresa', () => {
     const anon = createClient(process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321', process.env.SUPABASE_ANON_KEY ?? '');
     expect((await anon.from('crm_clientes').select('id')).data ?? []).toEqual([]);
   });
+  test('funil: do primeiro contato à festa fechada, agenda, painel e perdido', async ({ page }) => {
+    const emp = await criarEmpresa();
+    await entrarComoEmpresa(page, emp.email);
+    await page.goto('/proprietario/crm');
+    const festa = unico('Festa');
+    const cliente = unico('Cliente');
+    const data = daquiADias(10);
+
+    // novo negócio já com cliente novo e origem
+    await page.getByRole('button', { name: 'Novo negócio' }).click();
+    await page.locator('#neg-novo-nome').fill(cliente);
+    await page.locator('#neg-novo-tel').fill('(11) 97777-6666');
+    await page.locator('#neg-novo-origem').selectOption('instagram');
+    await page.locator('#neg-titulo').fill(festa);
+    await page.locator('#neg-valor').fill('1500');
+    await page.locator('#neg-sinal').fill('500');
+    await page.locator('#neg-passo').fill('ligar para confirmar');
+    await page.getByRole('button', { name: 'Salvar' }).click();
+    await expect(page.getByTestId('coluna-contato').getByTestId('cartao')).toContainText(festa);
+
+    // orçamento enviado: total da coluna
+    await page.getByRole('combobox', { name: `Etapa de ${festa}` }).selectOption('orcamento');
+    await expect(page.getByTestId('coluna-orcamento').getByTestId('cartao')).toContainText(festa);
+    await expect(page.getByTestId('total-orcamento')).toContainText('1.500,00');
+
+    // fechar sem data pede a data
+    await page.getByRole('combobox', { name: `Etapa de ${festa}` }).selectOption('fechado');
+    await page.locator('#neg-data').fill(data);
+    await page.locator('#neg-horario').fill('15:00');
+    await page.locator('#neg-local').fill('Salão do prédio');
+    await page.getByRole('button', { name: 'Salvar' }).click();
+    const cartao = page.getByTestId('coluna-fechado').getByTestId('cartao');
+    await expect(cartao).toContainText(festa);
+    await expect(cartao).toContainText('sinal pendente');
+    await expect(cartao).toContainText('sem equipe');
+    await expect(cartao).toContainText('15:00');
+
+    // aparece na agenda
+    await page.getByRole('button', { name: 'Agenda' }).click();
+    await expect(page.getByTestId(`dia-${data}`)).toContainText(cliente);
+
+    // painel: a receber e origem
+    await page.getByRole('button', { name: 'Painel' }).click();
+    await expect(page.getByTestId('painel-receber')).toContainText('1.500,00');
+    await expect(page.getByTestId('origem-instagram')).toContainText('1 festa');
+
+    // perdido sai das colunas
+    await page.getByRole('button', { name: 'Funil' }).click();
+    await page.getByRole('combobox', { name: `Etapa de ${festa}` }).selectOption('perdido');
+    await expect(page.getByTestId('funil').getByTestId('cartao')).toHaveCount(0);
+    await expect(page.getByRole('button', { name: /Ver perdidos \(1\)/ })).toBeVisible();
+
+    const { data: linhas } = await admin().from('crm_negocios').select('status, horario, local, proximo_passo').eq('empresa_id', emp.id);
+    expect(linhas).toEqual([{ status: 'perdido', horario: '15:00:00', local: 'Salão do prédio', proximo_passo: 'ligar para confirmar' }]);
+  });
+
+  test('lembretes do funil: follow-up vencido e saldo a receber', async ({ page }) => {
+    const emp = await criarEmpresa();
+    const { data: cli } = await admin().from('crm_clientes').insert({ empresa_id: emp.id, nome: 'Rita' }).select('id').single();
+    await admin().from('crm_negocios').insert([
+      { empresa_id: emp.id, cliente_id: cli!.id, titulo: 'Orçamento Rita', valor: 800, status: 'orcamento', proximo_passo: 'ligar para a Rita', proximo_passo_em: daquiADias(0) },
+      { empresa_id: emp.id, cliente_id: cli!.id, titulo: 'Festa passada', valor: 1000, sinal_valor: 300, sinal_pago: true, status: 'realizado', data_evento: daquiADias(-5) },
+    ]);
+    await entrarComoEmpresa(page, emp.email);
+    await page.goto('/proprietario/crm');
+    await page.getByRole('button', { name: /^Lembretes/ }).click();
+    await expect(page.getByTestId('lembrete').filter({ hasText: 'ligar para a Rita' })).toBeVisible();
+    await expect(page.getByTestId('lembrete').filter({ hasText: 'Receber' })).toContainText('700,00');
+  });
+
   test('mensalidade atrasada: CRM fica só leitura e volta ao pagar', async ({ page }) => {
     const emp = await criarEmpresa();
     const { data: cli } = await admin().from('crm_clientes').insert({ empresa_id: emp.id, nome: 'Cliente Guardado', telefone: '11933334444' }).select('id').single();
@@ -97,8 +169,14 @@ test.describe('CRM da empresa', () => {
 
     // tela: aviso e sem botões de escrita
     await entrarComoEmpresa(page, emp.email);
+    await admin().from('crm_negocios').insert({ empresa_id: emp.id, cliente_id: cli!.id, titulo: 'Festa Guardada', valor: 300 });
     await page.goto('/proprietario/crm');
     await expect(page.getByTestId('crm-somente-leitura')).toBeVisible();
+    // funil: vê o cartão, mas não cria nem move
+    await expect(page.getByTestId('cartao')).toContainText('Festa Guardada');
+    await expect(page.getByRole('button', { name: 'Novo negócio' })).toHaveCount(0);
+    await expect(page.getByRole('combobox', { name: /^Etapa de/ })).toHaveCount(0);
+    await page.getByRole('button', { name: 'Clientes', exact: true }).click();
     await expect(page.getByText('Cliente Guardado')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Novo cliente' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Importar planilha' })).toHaveCount(0);

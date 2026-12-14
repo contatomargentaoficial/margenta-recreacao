@@ -5,13 +5,15 @@ import Link from 'next/link';
 import { ArrowLeft, Lock } from 'lucide-react';
 import { AuthGuard, useSessao } from '@/components/auth/AuthGuard';
 import { supabase } from '@/lib/supabase';
-import { calcularLembretes, type Cliente, type EventoEscala, type Negocio } from '@/lib/crm';
+import { NEGOCIO_COLUNAS, calcularLembretes, type Cliente, type EventoEscala, type Negocio } from '@/lib/crm';
 import { ClientesTab } from '@/components/crm/ClientesTab';
 import { AgendaTab } from '@/components/crm/AgendaTab';
 import { LembretesTab } from '@/components/crm/LembretesTab';
+import { Funil } from '@/components/crm/Funil';
+import { Painel } from '@/components/crm/Painel';
 import { statusEfetivo, useAssinatura } from '@/components/PlanoBanner';
 
-type Aba = 'clientes' | 'agenda' | 'lembretes';
+type Aba = 'funil' | 'clientes' | 'agenda' | 'lembretes' | 'painel';
 
 export default function CrmPage() {
   return <AuthGuard tipo="proprietario"><Crm /></AuthGuard>;
@@ -20,7 +22,7 @@ export default function CrmPage() {
 function Crm() {
   const { user, perfil } = useSessao();
   const empresa = perfil.empresa_nome || perfil.nome;
-  const [aba, setAba] = useState<Aba>('clientes');
+  const [aba, setAba] = useState<Aba>('funil');
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [negocios, setNegocios] = useState<Negocio[]>([]);
   const [eventos, setEventos] = useState<EventoEscala[]>([]);
@@ -32,7 +34,7 @@ function Crm() {
   const buscar = useCallback(async () => {
     const [c, n, e] = await Promise.all([
       supabase.from('crm_clientes').select('id, nome, telefone, observacoes, origem').order('nome').limit(5000),
-      supabase.from('crm_negocios').select('id, cliente_id, titulo, descricao, data_evento, valor, sinal_valor, sinal_pago, status, evento_id').limit(10000),
+      supabase.from('crm_negocios').select(NEGOCIO_COLUNAS).limit(10000),
       supabase.from('eventos').select('id, titulo, data_evento, vagas_totais, vagas_confirmadas, status').eq('proprietario_id', user.id).order('data_evento'),
     ]);
     return {
@@ -54,7 +56,7 @@ function Crm() {
   }, [buscar, aplicar]);
 
   const lembretes = useMemo(() => calcularLembretes(clientes, negocios), [clientes, negocios]);
-  const abas: [Aba, string][] = [['clientes', 'Clientes'], ['agenda', 'Agenda'], ['lembretes', `Lembretes${lembretes.length ? ` (${lembretes.length})` : ''}`]];
+  const abas: [Aba, string][] = [['funil', 'Funil'], ['clientes', 'Clientes'], ['agenda', 'Agenda'], ['lembretes', `Lembretes${lembretes.length ? ` (${lembretes.length})` : ''}`], ['painel', 'Painel']];
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -62,7 +64,7 @@ function Crm() {
         <div className="container px-4 flex items-center gap-3">
           <Link href="/proprietario" aria-label="Voltar ao painel" className="rounded-lg p-2 hover:bg-white/10"><ArrowLeft className="w-5 h-5" /></Link>
           <div>
-            <h1 className="font-bold text-lg">Meus clientes</h1>
+            <h1 className="font-bold text-lg">Clientes e festas</h1>
             <p className="text-xs text-indigo-100">{empresa}</p>
           </div>
         </div>
@@ -78,17 +80,19 @@ function Crm() {
             </p>
           </div>
         )}
-        <nav className="flex gap-2" aria-label="Seções do CRM">
+        <nav className="flex gap-2 overflow-x-auto" aria-label="Seções do CRM">
           {abas.map(([id, rotulo]) => (
             <button key={id} onClick={() => setAba(id)} aria-pressed={aba === id}
-              className={`rounded-full px-4 py-2 text-sm font-semibold ${aba === id ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 border border-gray-200'}`}>{rotulo}</button>
+              className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ${aba === id ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 border border-gray-200'}`}>{rotulo}</button>
           ))}
         </nav>
         {carregando ? <p className="text-gray-500">Carregando…</p> : (
           <>
+            {aba === 'funil' && <Funil empresaId={user.id} clientes={clientes} negocios={negocios} eventos={eventos} recarregar={carregar} somenteLeitura={somenteLeitura} />}
+            {aba === 'painel' && <Painel clientes={clientes} negocios={negocios} />}
             {aba === 'clientes' && <ClientesTab empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} eventos={eventos} recarregar={carregar} somenteLeitura={somenteLeitura} />}
             {aba === 'agenda' && <AgendaTab clientes={clientes} negocios={negocios} eventos={eventos} />}
-            {aba === 'lembretes' && <LembretesTab lembretes={lembretes} abrirCliente={() => setAba('clientes')} />}
+            {aba === 'lembretes' && <LembretesTab lembretes={lembretes} abrirCliente={() => setAba('funil')} />}
           </>
         )}
       </main>
