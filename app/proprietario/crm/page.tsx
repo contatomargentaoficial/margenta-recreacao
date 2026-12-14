@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft, Lock } from 'lucide-react';
+import { CalendarDays, Lock, LogOut } from 'lucide-react';
+import { sair } from '@/lib/auth';
 import { AuthGuard, useSessao } from '@/components/auth/AuthGuard';
 import { supabase } from '@/lib/supabase';
 import { NEGOCIO_COLUNAS, calcularLembretes, type Cliente, type EventoEscala, type Negocio } from '@/lib/crm';
@@ -62,11 +63,14 @@ function Crm() {
     <div className="min-h-screen bg-gray-50">
       <header className="bg-indigo-600 text-white py-4 safe-top sticky top-0 z-40 shadow-lg">
         <div className="container px-4 flex items-center gap-3">
-          <Link href="/proprietario" aria-label="Voltar ao painel" className="rounded-lg p-2 hover:bg-white/10"><ArrowLeft className="w-5 h-5" /></Link>
           <div>
             <h1 className="font-bold text-lg">Clientes e festas</h1>
             <p className="text-xs text-indigo-100">{empresa}</p>
           </div>
+          <Link href="/proprietario" title="Escala de eventos e recreadores" className="ml-auto inline-flex items-center gap-1 rounded-md bg-white/15 px-3 py-1.5 text-sm font-medium hover:bg-white/25">
+            <CalendarDays className="w-4 h-4" /><span>Eventos</span>
+          </Link>
+          <button onClick={sair} aria-label="Sair" title="Sair" className="inline-flex items-center rounded-md p-2 hover:bg-white/10"><LogOut className="w-4 h-4" /></button>
         </div>
       </header>
       <main className="container px-4 py-6 space-y-4">

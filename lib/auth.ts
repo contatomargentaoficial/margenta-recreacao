@@ -11,7 +11,7 @@ export interface Perfil {
   empresa_nome: string | null;
 }
 
-export const rotaDoTipo = (tipo: TipoUsuario) => (tipo === 'proprietario' ? '/proprietario' : '/recreador');
+export const rotaDoTipo = (tipo: TipoUsuario) => (tipo === 'proprietario' ? '/proprietario/crm' : '/recreador');
 export const rotaLogin = (tipo: TipoUsuario) => (tipo === 'proprietario' ? '/login/empresa' : '/login/recreador');
 
 interface CadastroBase {

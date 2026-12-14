@@ -33,7 +33,7 @@ test.describe('Dados da empresa (CPF/CNPJ + endereço)', () => {
 
     await page.locator('#documento').fill(cnpj);
     await page.getByRole('button', { name: 'Criar conta grátis' }).click();
-    await expect(page).toHaveURL(/\/proprietario$/);
+    await expect(page).toHaveURL(/\/proprietario\/crm$/);
 
     const { data: perfil } = await admin().from('perfis').select('id').eq('empresa_nome', empresa).single();
     const { data: dados } = await admin().from('empresa_dados').select('*').eq('empresa_id', perfil!.id).single();
