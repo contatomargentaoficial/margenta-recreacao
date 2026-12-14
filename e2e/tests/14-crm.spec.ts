@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { comoUsuario, criarEmpresa, criarRecreador, criarTalento, criarAdmin, daquiADias, unico, admin } from '../helpers/banco';
+import { comoUsuario, criarEmpresa, criarEvento, criarRecreador, criarTalento, criarAdmin, daquiADias, unico, admin } from '../helpers/banco';
 import { entrarComoEmpresa } from '../helpers/telas';
 
 test.describe('CRM da empresa', () => {
@@ -89,6 +89,7 @@ test.describe('CRM da empresa', () => {
     const festa = unico('Festa');
     const cliente = unico('Cliente');
     const data = daquiADias(10);
+    const talento = await criarTalento();
 
     // novo negócio já com cliente novo e origem
     await page.getByRole('button', { name: 'Novo negócio' }).click();
@@ -107,17 +108,33 @@ test.describe('CRM da empresa', () => {
     await expect(page.getByTestId('coluna-orcamento').getByTestId('cartao')).toContainText(festa);
     await expect(page.getByTestId('total-orcamento')).toContainText('1.500,00');
 
-    // fechar sem data pede a data
+    // fechar sem data pede a data; precisa de freelancers: abre a escala no painel
     await page.getByRole('combobox', { name: `Etapa de ${festa}` }).selectOption('fechado');
     await page.locator('#neg-data').fill(data);
     await page.locator('#neg-horario').fill('15:00');
+    await page.locator('#neg-horario-fim').fill('18:00');
     await page.locator('#neg-local').fill('Salão do prédio');
+    await page.locator('#neg-precisa-sim').click();
+    await page.locator('#neg-fl-talento-0').selectOption(talento);
+    await page.locator('#neg-fl-qtd-0').fill('2');
+    await page.locator('#neg-fl-cache-0').fill('180');
     await page.getByRole('button', { name: 'Salvar' }).click();
     const cartao = page.getByTestId('coluna-fechado').getByTestId('cartao');
     await expect(cartao).toContainText(festa);
     await expect(cartao).toContainText('sinal pendente');
-    await expect(cartao).toContainText('sem equipe');
+    await expect(cartao).toContainText('faltam 2 freelancer');
+    await expect(cartao).toContainText('0/2 freelancers confirmados');
     await expect(cartao).toContainText('15:00');
+    const { data: ev } = await admin().from('eventos').select('id, titulo, vagas_totais, hora_fim, localizacao').eq('proprietario_id', emp.id);
+    expect(ev).toHaveLength(1);
+    expect(ev![0]).toMatchObject({ titulo: festa, vagas_totais: 2, hora_fim: '18:00:00', localizacao: 'Salão do prédio' });
+    // sem negócio duplicado: o evento aberto pelo CRM não gera outro
+    expect((await admin().from('crm_negocios').select('id').eq('empresa_id', emp.id)).data).toHaveLength(1);
+
+    // a escala aparece no painel de eventos
+    await page.goto('/proprietario');
+    await expect(page.getByText(festa).first()).toBeVisible();
+    await page.goto('/proprietario/crm');
 
     // aparece na agenda
     await page.getByRole('button', { name: 'Agenda' }).click();
@@ -151,6 +168,56 @@ test.describe('CRM da empresa', () => {
     await page.getByRole('button', { name: /^Lembretes/ }).click();
     await expect(page.getByTestId('lembrete').filter({ hasText: 'ligar para a Rita' })).toBeVisible();
     await expect(page.getByTestId('lembrete').filter({ hasText: 'Receber' })).toContainText('700,00');
+  });
+
+  test('evento criado no painel aparece sozinho no CRM e muda junto', async ({ page }) => {
+    const emp = await criarEmpresa();
+    const talento = await criarTalento();
+    const ev = await criarEvento(emp.id, talento, { vagas_totais: 3, data_evento: daquiADias(12), hora_inicio: '09:00', hora_fim: '12:00' });
+    await entrarComoEmpresa(page, emp.email);
+    await page.goto('/proprietario/crm');
+    const cartao = page.getByTestId('coluna-fechado').getByTestId('cartao').filter({ hasText: ev.titulo });
+    await expect(cartao).toBeVisible();
+    await expect(cartao).toContainText('Cliente Teste');
+    await expect(cartao).toContainText('0/3 freelancers confirmados');
+    await expect(cartao).toContainText('falta o valor');
+
+    // mudança no painel chega ao CRM; mudança no CRM chega ao evento
+    await admin().from('eventos').update({ localizacao: 'Clube Novo', hora_inicio: '10:00' }).eq('id', ev.id);
+    const { data: n1 } = await admin().from('crm_negocios').select('local, horario').eq('evento_id', ev.id).single();
+    expect(n1).toEqual({ local: 'Clube Novo', horario: '10:00:00' });
+    const c = await comoUsuario(emp.email);
+    const { error } = await c.from('crm_negocios').update({ local: 'Buffet Alegria' }).eq('evento_id', ev.id);
+    expect(error).toBeNull();
+    expect((await admin().from('eventos').select('localizacao').eq('id', ev.id).single()).data).toEqual({ localizacao: 'Buffet Alegria' });
+
+    // cancelar o evento no painel manda a festa para "perdido"
+    await admin().from('eventos').update({ status: 'cancelado' }).eq('id', ev.id);
+    expect((await admin().from('crm_negocios').select('status, motivo_perda').eq('evento_id', ev.id).single()).data)
+      .toEqual({ status: 'perdido', motivo_perda: 'Evento cancelado na escala' });
+  });
+
+  test('abrir escala: só da própria empresa, uma vez só e com dados completos', async () => {
+    const a = await criarEmpresa();
+    const b = await criarEmpresa();
+    const talento = await criarTalento();
+    const { data: cli } = await admin().from('crm_clientes').insert({ empresa_id: a.id, nome: 'Cli' }).select('id').single();
+    const base = { empresa_id: a.id, cliente_id: cli!.id, valor: 500, status: 'fechado', data_evento: daquiADias(8), horario: '10:00', horario_fim: '12:00', local: 'Casa', precisa_freelancer: true, freelancers: [{ talento, vagas: 1, cache: 100 }] };
+    const { data: ok } = await admin().from('crm_negocios').insert({ ...base, titulo: 'Completa' }).select('id').single();
+    const { data: faltando } = await admin().from('crm_negocios').insert({ ...base, titulo: 'Sem horário', horario: null }).select('id').single();
+
+    const outra = await comoUsuario(b.email);
+    expect((await outra.rpc('crm_abrir_escala', { p_negocio: ok!.id })).error?.message).toContain('CRM_NEGOCIO_NAO_ENCONTRADO');
+
+    const dona = await comoUsuario(a.email);
+    expect((await dona.rpc('crm_abrir_escala', { p_negocio: faltando!.id })).error?.message).toContain('CRM_ESCALA_DADOS_FALTANDO');
+    const r = await dona.rpc('crm_abrir_escala', { p_negocio: ok!.id });
+    expect(r.error).toBeNull();
+    expect((await dona.rpc('crm_abrir_escala', { p_negocio: ok!.id })).error?.message).toContain('CRM_ESCALA_JA_ABERTA');
+    // o teste grátis permite 1 evento: a segunda escala é barrada pelo limite do plano
+    const { data: seg } = await admin().from('crm_negocios').insert({ ...base, titulo: 'Segunda' }).select('id').single();
+    expect((await dona.rpc('crm_abrir_escala', { p_negocio: seg!.id })).error?.message).toContain('PLANO_LIMITE_TESTE');
+    expect((await admin().from('eventos').select('id').eq('proprietario_id', a.id)).data).toHaveLength(1);
   });
 
   test('mensalidade atrasada: CRM fica só leitura e volta ao pagar', async ({ page }) => {
