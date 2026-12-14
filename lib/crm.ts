@@ -1,4 +1,5 @@
 import { formatCurrencyBR, formatDateBR, hojeISO } from './utils';
+import { supabase } from './supabase';
 
 export type Origem = 'indicacao' | 'instagram' | 'facebook' | 'whatsapp' | 'google' | 'vitrine' | 'cliente_antigo' | 'outro';
 /** Funil: contato -> orçamento -> negociando -> fechado -> realizado (ou perdido). */
@@ -32,9 +33,15 @@ export interface Negocio {
   proximo_passo_em: string | null;
   motivo_perda: string | null;
   etapa_desde: string;
+  horario_fim: string | null;
+  precisa_freelancer: boolean;
+  freelancers: VagaFreelancer[];
 }
 
-export const NEGOCIO_COLUNAS = 'id, cliente_id, titulo, descricao, data_evento, valor, sinal_valor, sinal_pago, status, evento_id, horario, local, criancas, idade, saldo_pago, proximo_passo, proximo_passo_em, motivo_perda, etapa_desde';
+/** Freelancers que a festa precisa: quantos de cada talento e quanto paga cada um. */
+export interface VagaFreelancer { talento: string; vagas: number; cache: number }
+
+export const NEGOCIO_COLUNAS = 'id, cliente_id, titulo, descricao, data_evento, valor, sinal_valor, sinal_pago, status, evento_id, horario, local, criancas, idade, saldo_pago, proximo_passo, proximo_passo_em, motivo_perda, etapa_desde, horario_fim, precisa_freelancer, freelancers';
 
 /** Evento da escala (recreadores) da empresa, só o que o CRM precisa. */
 export interface EventoEscala {
@@ -44,12 +51,22 @@ export interface EventoEscala {
   vagas_totais: number;
   vagas_confirmadas: number;
   status: string;
+  evento_vagas?: VagaFreelancer[];
 }
 
 export const ORIGENS: Record<Origem, string> = {
   indicacao: 'Indicação', instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp', google: 'Google',
   vitrine: 'Vitrine Margenta', cliente_antigo: 'Cliente antigo', outro: 'Outro',
 };
+/** A festa depende de freelancers (marcado no CRM, ou veio de um evento do painel). */
+export const precisaFreelancer = (n: Negocio) => n.precisa_freelancer || !!n.evento_id;
+
+/** Dá para abrir a escala? (festa fechada, com freelancers, data futura, horários e local). */
+export function podeAbrirEscala(n: Negocio, hoje = hojeISO()): boolean {
+  return n.status === 'fechado' && n.precisa_freelancer && !n.evento_id && !!n.data_evento && n.data_evento >= hoje
+    && !!n.horario && !!n.horario_fim && !!n.local?.trim() && n.freelancers.length > 0;
+}
+
 export const STATUS: Record<StatusNegocio, string> = {
   contato: 'Novo contato', orcamento: 'Orçamento enviado', negociando: 'Negociando',
   fechado: 'Festa fechada', realizado: 'Festa realizada', perdido: 'Perdido',
@@ -75,7 +92,7 @@ export function diasNaEtapa(n: Negocio, agora = Date.now()): number {
 
 export interface Lembrete {
   chave: string;
-  tipo: 'sinal' | 'recontratar' | 'followup' | 'saldo' | 'parado';
+  tipo: 'sinal' | 'recontratar' | 'followup' | 'saldo' | 'parado' | 'escala';
   clienteId: string;
   texto: string;
   /** Dias até a data que motivou o lembrete (negativo = já passou). Serve para ordenar. */
@@ -131,6 +148,13 @@ export function calcularLembretes(clientes: Cliente[], negocios: Negocio[], hoje
           texto: `${n.titulo} de ${nome.get(n.cliente_id)} está há ${dias} dias em "${STATUS[n.status]}" sem retorno. Que tal chamar?`,
         });
       }
+    }
+    // festa fechada que precisa de freelancers e ainda não tem escala aberta
+    if (n.status === 'fechado' && n.precisa_freelancer && !n.evento_id && n.data_evento && n.data_evento >= hoje) {
+      out.push({
+        chave: `escala-${n.id}`, tipo: 'escala', clienteId: n.cliente_id, urgencia: diasEntre(hoje, n.data_evento) - 200,
+        texto: `Abrir a escala de freelancers de ${n.titulo} (${nome.get(n.cliente_id)}, ${formatDateBR(n.data_evento)}). Ainda não foi para o painel de eventos.`,
+      });
     }
     // festa já aconteceu e o saldo ainda não entrou
     if (n.status === 'realizado' || (n.status === 'fechado' && n.data_evento && n.data_evento < hoje)) {
@@ -233,6 +257,15 @@ export function mensagemErroCrm(err: { message?: string } | null | undefined, pa
   const msg = err?.message ?? '';
   if (msg.includes('CRM_PLANO_ATRASADO')) return 'Sua mensalidade está em atraso. O CRM fica só para leitura até o pagamento.';
   if (msg.includes('CRM_LIMITE')) return 'Limite de 5.000 clientes atingido.';
+  if (msg.includes('PLANO_LIMITE_TESTE')) return 'O teste grátis permite 1 evento no painel. Assine o plano para abrir mais escalas.';
+  if (msg.includes('PLANO_ATRASADO')) return 'Sua mensalidade está em atraso. Regularize o pagamento para abrir novas escalas.';
+  if (msg.includes('PLANO_TROCA_DATA')) return 'Este evento já aconteceu. Assine o plano para mudar a data.';
+  if (msg.includes('EVENTO_CANCELADO')) return 'O evento foi cancelado no painel e não pode ser alterado.';
+  if (msg.includes('CRM_ESCALA_DADOS_FALTANDO')) return 'Para abrir a escala informe data, horário de início e de término e o local.';
+  if (msg.includes('CRM_ESCALA_DATA_PASSADA')) return 'A data da festa já passou. Mude a data para abrir a escala.';
+  if (msg.includes('CRM_ESCALA_JA_ABERTA')) return 'A escala desta festa já está aberta no painel.';
+  if (msg.includes('CRM_FREELANCERS_INVALIDOS')) return 'Confira os freelancers: talento, quantidade (1 ou mais) e cachê de cada um.';
+  if (msg.includes('CRM_ESCALA_NAO_APLICA')) return 'A escala só abre para festa fechada que precisa de freelancers.';
   return padrao;
 }
 
@@ -263,4 +296,15 @@ export function resumoPainel(clientes: Cliente[], negocios: Negocio[], hoje = ho
     conversao: decididos > 0 ? Math.round((festas.length / decididos) * 100) : null,
     porOrigem: [...por.entries()].map(([origem, v]) => ({ origem, ...v })).sort((a, b) => b.valor - a.valor),
   };
+}
+
+/**
+ * Abre a escala da festa no painel de eventos: cria o evento, as vagas por talento e convida
+ * quem tem o talento (mesmas regras do painel). Devolve quantos recreadores foram convidados.
+ */
+export async function abrirEscala(negocioId: string): Promise<{ eventoId: string; convidados: number }> {
+  const { data, error } = await supabase.rpc('crm_abrir_escala', { p_negocio: negocioId });
+  if (error) throw error;
+  const r = data as { evento_id: string; convidados: number };
+  return { eventoId: r.evento_id, convidados: r.convidados ?? 0 };
 }

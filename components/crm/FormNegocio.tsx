@@ -1,12 +1,14 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { formatDateBR } from '@/lib/utils';
-import { ETAPAS, ORIGENS, STATUS, mensagemErroCrm, type Cliente, type EventoEscala, type Negocio, type Origem, type StatusNegocio } from '@/lib/crm';
+import { formatCurrencyBR } from '@/lib/utils';
+import { buscarTalentos } from '@/lib/talentos';
+import { avisarRecreadores } from '@/lib/push';
+import { ETAPAS, ORIGENS, STATUS, abrirEscala, mensagemErroCrm, type Cliente, type EventoEscala, type Negocio, type Origem, type StatusNegocio, type VagaFreelancer } from '@/lib/crm';
 import { Modal, campoClasse } from './Modal';
 
 const NOVO = '__novo__';
@@ -24,15 +26,21 @@ export function FormNegocio({ empresaId, cliente, clientes = [], negocio, evento
   const [novo, setNovo] = useState({ nome: '', telefone: '', origem: 'indicacao' as Origem });
   const [f, setF] = useState({
     titulo: negocio?.titulo ?? '', descricao: negocio?.descricao ?? '', data_evento: negocio?.data_evento ?? '',
-    horario: negocio?.horario?.slice(0, 5) ?? '', local: negocio?.local ?? '',
+    horario: negocio?.horario?.slice(0, 5) ?? '', horario_fim: negocio?.horario_fim?.slice(0, 5) ?? '', local: negocio?.local ?? '',
     criancas: negocio?.criancas != null ? String(negocio.criancas) : '', idade: negocio?.idade ?? '',
     valor: negocio ? String(negocio.valor) : '', sinal_valor: negocio?.sinal_valor ? String(negocio.sinal_valor) : '',
     sinal_pago: negocio?.sinal_pago ?? false, saldo_pago: negocio?.saldo_pago ?? false,
-    status: (negocio?.status ?? statusInicial ?? 'orcamento') as StatusNegocio, evento_id: negocio?.evento_id ?? '',
+    status: (negocio?.status ?? statusInicial ?? 'orcamento') as StatusNegocio,
     proximo_passo: negocio?.proximo_passo ?? '', proximo_passo_em: negocio?.proximo_passo_em ?? '',
     motivo_perda: negocio?.motivo_perda ?? '',
   });
   const [salvando, setSalvando] = useState(false);
+  const [precisa, setPrecisa] = useState(negocio?.precisa_freelancer ?? false);
+  const [vagas, setVagas] = useState<{ talento: string; qtd: string; cache: string }[]>(
+    negocio?.freelancers?.length ? negocio.freelancers.map(v => ({ talento: v.talento, qtd: String(v.vagas), cache: String(v.cache) })) : [{ talento: '', qtd: '1', cache: '' }]);
+  const [talentos, setTalentos] = useState<string[]>([]);
+  useEffect(() => { buscarTalentos().then(setTalentos); }, []);
+  const ligado = eventos.find(e => e.id === negocio?.evento_id);
   const num = (s: string) => Number(s.replace(',', '.')) || 0;
   const confirmada = f.status === 'fechado' || f.status === 'realizado';
 
@@ -41,6 +49,18 @@ export function FormNegocio({ empresaId, cliente, clientes = [], negocio, evento
     const valor = num(f.valor), sinal = num(f.sinal_valor);
     if (sinal > valor) { toast.error('O sinal não pode ser maior que o valor combinado.'); return; }
     if (confirmada && !f.data_evento) { toast.error('Informe a data da festa para fechar.'); return; }
+    const emEscala = !!negocio?.evento_id;   // escala já aberta: vagas e cachê mudam no painel
+    let freelancers: VagaFreelancer[] = negocio?.freelancers ?? [];
+    if (precisa && !emEscala) {
+      freelancers = vagas.map(v => ({ talento: v.talento.trim(), vagas: Math.floor(num(v.qtd)), cache: num(v.cache) }));
+      if (freelancers.some(v => !v.talento)) { toast.error('Escolha o talento de cada freelancer.'); return; }
+      if (freelancers.some(v => !(v.vagas >= 1))) { toast.error('Cada linha de freelancer precisa de pelo menos 1 vaga.'); return; }
+      if (freelancers.some(v => !(v.cache > 0))) { toast.error('Informe o cachê de cada freelancer.'); return; }
+      if (new Set(freelancers.map(v => v.talento)).size !== freelancers.length) { toast.error('Cada talento só pode aparecer uma vez. Some as quantidades.'); return; }
+    }
+    if (precisa && f.status === 'fechado' && !emEscala && (!f.horario || !f.horario_fim || !f.local.trim())) {
+      toast.error('Para abrir a escala de freelancers informe o horário de início e de término e o local.'); return;
+    }
     if (!cliente && !clienteId) { toast.error('Escolha o cliente ou cadastre um novo.'); return; }
     if (!cliente && clienteId === NOVO && !novo.nome.trim()) { toast.error('Informe o nome do cliente.'); return; }
     setSalvando(true);
@@ -56,19 +76,33 @@ export function FormNegocio({ empresaId, cliente, clientes = [], negocio, evento
 
     const dados = {
       titulo: f.titulo.trim(), descricao: f.descricao.trim() || null, data_evento: f.data_evento || null,
-      horario: f.horario || null, local: f.local.trim() || null,
+      horario: f.horario || null, horario_fim: f.horario_fim || null, local: f.local.trim() || null,
+      precisa_freelancer: precisa, ...(emEscala ? {} : { freelancers: precisa ? freelancers : [] }),
       criancas: f.criancas.trim() ? Math.max(0, Math.min(1000, Math.round(num(f.criancas)))) : null, idade: f.idade.trim() || null,
       valor, sinal_valor: sinal, sinal_pago: sinal > 0 && f.sinal_pago, saldo_pago: confirmada && f.saldo_pago, status: f.status,
-      evento_id: confirmada ? f.evento_id || null : null,
       proximo_passo: f.proximo_passo.trim() || null, proximo_passo_em: f.proximo_passo_em || null,
       motivo_perda: f.status === 'perdido' ? f.motivo_perda.trim() || null : null,
     };
-    const { error } = negocio
-      ? await supabase.from('crm_negocios').update(dados).eq('id', negocio.id)
-      : await supabase.from('crm_negocios').insert({ ...dados, empresa_id: empresaId, cliente_id: cid });
+    const { data: salvo, error } = negocio
+      ? await supabase.from('crm_negocios').update(dados).eq('id', negocio.id).select('id, evento_id').single()
+      : await supabase.from('crm_negocios').insert({ ...dados, empresa_id: empresaId, cliente_id: cid }).select('id, evento_id').single();
+    if (error || !salvo) { setSalvando(false); toast.error(mensagemErroCrm(error, 'Não foi possível salvar o negócio.')); return; }
+
+    // Festa fechada que precisa de freelancers: abre a escala no painel (evento + vagas + convites)
+    if (f.status === 'fechado' && precisa && !salvo.evento_id) {
+      try {
+        const r = await abrirEscala(salvo.id);
+        toast.success(r.convidados > 0 ? `Salvo. Escala aberta no painel e ${r.convidados} recreador(es) convidado(s).` : 'Salvo. Escala aberta no painel; ainda não há recreadores com esses talentos.');
+        if (r.convidados > 0) void avisarRecreadores(r.eventoId, 'convite');
+      } catch (err) {
+        toast.error(`Festa salva, mas a escala não abriu: ${mensagemErroCrm(err as { message?: string }, 'tente de novo pelo cartão da festa.')}`);
+      }
+    } else {
+      toast.success('Salvo.');
+      const mudou = negocio?.evento_id && (negocio.data_evento !== (f.data_evento || null) || negocio.horario?.slice(0, 5) !== (f.horario || undefined) || negocio.local !== (f.local.trim() || null));
+      if (mudou && negocio?.evento_id) void avisarRecreadores(negocio.evento_id, 'mudou');
+    }
     setSalvando(false);
-    if (error) { toast.error(mensagemErroCrm(error, 'Não foi possível salvar o negócio.')); return; }
-    toast.success('Salvo.');
     onSalvo();
   };
 
@@ -116,8 +150,9 @@ export function FormNegocio({ empresaId, cliente, clientes = [], negocio, evento
           <legend className="text-sm font-bold text-gray-900">Dados da festa</legend>
           <div className="grid grid-cols-2 gap-4">
             <Input id="neg-data" label={confirmada ? 'Data da festa' : 'Data (se já souber)'} type="date" value={f.data_evento} onChange={e => setF({ ...f, data_evento: e.target.value })} />
-            <Input id="neg-horario" label="Horário" type="time" value={f.horario} onChange={e => setF({ ...f, horario: e.target.value })} />
+            <Input id="neg-horario" label="Início" type="time" value={f.horario} onChange={e => setF({ ...f, horario: e.target.value })} />
           </div>
+          <Input id="neg-horario-fim" label="Término" type="time" value={f.horario_fim} onChange={e => setF({ ...f, horario_fim: e.target.value })} />
           <Input id="neg-local" label="Local" placeholder="Ex.: Salão do condomínio, buffet, casa da família" value={f.local} onChange={e => setF({ ...f, local: e.target.value })} maxLength={200} />
           <div className="grid grid-cols-2 gap-4">
             <Input id="neg-criancas" label="Nº de crianças" inputMode="numeric" value={f.criancas} onChange={e => setF({ ...f, criancas: e.target.value })} />
@@ -128,6 +163,62 @@ export function FormNegocio({ empresaId, cliente, clientes = [], negocio, evento
             <textarea id="neg-desc" rows={3} value={f.descricao} onChange={e => setF({ ...f, descricao: e.target.value })} maxLength={2000}
               placeholder="Ex.: 3 horas de recreação com 2 recreadores, pintura facial e brincadeiras" className={campoClasse} />
           </div>
+        </fieldset>
+
+        <fieldset className="space-y-3">
+          <legend className="text-sm font-bold text-gray-900">Freelancers</legend>
+          <div className="flex gap-2" role="radiogroup" aria-label="Vai precisar de freelancers?">
+            {[true, false].map(v => (
+              <button key={String(v)} type="button" role="radio" aria-checked={precisa === v} onClick={() => setPrecisa(v)} id={v ? 'neg-precisa-sim' : 'neg-precisa-nao'}
+                className={`flex-1 rounded-xl border px-3 py-2 text-sm font-semibold ${precisa === v ? 'border-indigo-600 bg-indigo-600 text-white' : 'border-gray-200 bg-white text-gray-700'}`}>
+                {v ? 'Vai precisar de freelancers' : 'Não precisa'}
+              </button>
+            ))}
+          </div>
+          {precisa && negocio?.evento_id && (
+            <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3 text-sm text-emerald-900" data-testid="escala-aberta">
+              <p className="font-semibold">Escala aberta no painel de eventos</p>
+              {ligado ? (
+                <>
+                  <p>{ligado.vagas_confirmadas} de {ligado.vagas_totais} freelancer(s) confirmado(s).</p>
+                  {ligado.evento_vagas && ligado.evento_vagas.length > 0 && (
+                    <ul className="mt-1 list-disc pl-5">{ligado.evento_vagas.map(v => <li key={v.talento}>{v.vagas}× {v.talento}{v.cache ? ` (${formatCurrencyBR(Number(v.cache))} cada)` : ''}</li>)}</ul>
+                  )}
+                </>
+              ) : <p>A escala existe no painel (ou foi cancelada).</p>}
+              <p className="mt-1 text-emerald-800">Para mudar quantidade ou cachê, edite o evento no painel. Data, horário e local você muda aqui ou lá: os dois lados ficam iguais.</p>
+            </div>
+          )}
+          {precisa && !negocio?.evento_id && (
+            <div className="space-y-2">
+              {vagas.map((v, i) => (
+                <div key={i} className="grid grid-cols-[1fr_4rem_6rem_auto] items-end gap-2" data-testid="freelancer-linha">
+                  <div>
+                    <label htmlFor={`neg-fl-talento-${i}`} className="block text-xs font-semibold text-gray-600 mb-1">Talento</label>
+                    <select id={`neg-fl-talento-${i}`} value={v.talento} onChange={e => setVagas(vagas.map((x, j) => j === i ? { ...x, talento: e.target.value } : x))} className={campoClasse}>
+                      <option value="">Escolha…</option>
+                      {talentos.map(t => <option key={t} value={t}>{t}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label htmlFor={`neg-fl-qtd-${i}`} className="block text-xs font-semibold text-gray-600 mb-1">Qtd</label>
+                    <input id={`neg-fl-qtd-${i}`} inputMode="numeric" value={v.qtd} onChange={e => setVagas(vagas.map((x, j) => j === i ? { ...x, qtd: e.target.value } : x))} className={campoClasse} />
+                  </div>
+                  <div>
+                    <label htmlFor={`neg-fl-cache-${i}`} className="block text-xs font-semibold text-gray-600 mb-1">Cachê (R$)</label>
+                    <input id={`neg-fl-cache-${i}`} inputMode="decimal" value={v.cache} onChange={e => setVagas(vagas.map((x, j) => j === i ? { ...x, cache: e.target.value } : x))} className={campoClasse} />
+                  </div>
+                  {vagas.length > 1 && <button type="button" aria-label="Tirar esta linha" onClick={() => setVagas(vagas.filter((_, j) => j !== i))} className="mb-2 rounded-lg px-2 py-1 text-rose-600 hover:bg-rose-50">✕</button>}
+                </div>
+              ))}
+              <Button type="button" variant="outline" size="sm" onClick={() => setVagas([...vagas, { talento: '', qtd: '1', cache: '' }])}>+ Outro talento</Button>
+              <p className="text-xs text-gray-500">
+                {f.status === 'fechado'
+                  ? 'Ao salvar, a escala abre no painel de eventos e quem tem o talento é convidado.'
+                  : 'Guardamos o plano. Quando a festa for para "Festa fechada", a escala abre sozinha no painel e os recreadores são convidados.'}
+              </p>
+            </div>
+          )}
         </fieldset>
 
         <fieldset className="space-y-3">
@@ -156,15 +247,6 @@ export function FormNegocio({ empresaId, cliente, clientes = [], negocio, evento
           </fieldset>
         )}
 
-        {confirmada && eventos.length > 0 && (
-          <div>
-            <label htmlFor="neg-evento" className="block text-sm font-semibold text-gray-700 mb-1.5">Equipe (escala de recreadores)</label>
-            <select id="neg-evento" value={f.evento_id} onChange={e => setF({ ...f, evento_id: e.target.value })} className={campoClasse}>
-              <option value="">Sem escala vinculada</option>
-              {eventos.map(ev => <option key={ev.id} value={ev.id}>{ev.titulo} · {formatDateBR(ev.data_evento)}</option>)}
-            </select>
-          </div>
-        )}
         <Button type="submit" isLoading={salvando} className="w-full">Salvar</Button>
       </form>
     </Modal>

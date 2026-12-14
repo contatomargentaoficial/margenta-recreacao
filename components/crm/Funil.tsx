@@ -6,8 +6,9 @@ import { CalendarDays, Clock, MapPin, Plus, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/Button';
 import { formatCurrencyBR, formatDateBR, hojeISO } from '@/lib/utils';
-import { ETAPAS, ORIGENS, STATUS, aReceber, confirmado, diasNaEtapa, mensagemErroCrm, type Cliente, type EventoEscala, type Negocio, type StatusNegocio } from '@/lib/crm';
+import { ETAPAS, ORIGENS, STATUS, aReceber, abrirEscala, confirmado, diasNaEtapa, mensagemErroCrm, podeAbrirEscala, precisaFreelancer, type Cliente, type EventoEscala, type Negocio, type StatusNegocio } from '@/lib/crm';
 import { FormNegocio } from './FormNegocio';
+import { avisarRecreadores } from '@/lib/push';
 
 const COR: Record<StatusNegocio, string> = {
   contato: 'bg-sky-500', orcamento: 'bg-cyan-500', negociando: 'bg-amber-500', fechado: 'bg-emerald-500', realizado: 'bg-indigo-500', perdido: 'bg-gray-400',
@@ -35,14 +36,40 @@ export function Funil({ empresaId, clientes, negocios, eventos, recarregar, some
       setAberto({ negocio: { ...n, status: para } });
       return;
     }
+    // Precisa de freelancers e ainda falta horário, local ou os freelancers: pede no cartão antes de fechar
+    if (para === 'fechado' && n.precisa_freelancer && !n.evento_id && !podeAbrirEscala({ ...n, status: 'fechado' })) {
+      toast.message('Complete horário de início e término, local e freelancers para abrir a escala.');
+      setAberto({ negocio: { ...n, status: para } });
+      return;
+    }
     const { error } = await supabase.from('crm_negocios').update({ status: para }).eq('id', n.id);
     if (error) { toast.error(mensagemErroCrm(error, 'Não foi possível mover o negócio.')); return; }
+    if (para === 'fechado' && n.precisa_freelancer && !n.evento_id) await abrir({ ...n, status: 'fechado' });
+    recarregar();
+  };
+
+  /** Abre a escala no painel (evento, vagas por talento e convites). */
+  const abrir = async (n: Negocio) => {
+    try {
+      const r = await abrirEscala(n.id);
+      toast.success(r.convidados > 0 ? `Escala aberta no painel. ${r.convidados} recreador(es) convidado(s).` : 'Escala aberta no painel; ainda não há recreadores com esses talentos.');
+      if (r.convidados > 0) void avisarRecreadores(r.eventoId, 'convite');
+    } catch (err) {
+      toast.error(`A escala não abriu: ${mensagemErroCrm(err as { message?: string }, 'tente de novo pelo cartão.')}`);
+    }
     recarregar();
   };
 
   const faltam = (n: Negocio) => {
     const e = n.evento_id ? evento.get(n.evento_id) : undefined;
     return e && e.status !== 'cancelado' ? Math.max(e.vagas_totais - e.vagas_confirmadas, 0) : 0;
+  };
+
+  const freelancersTexto = (n: Negocio) => {
+    const e = n.evento_id ? evento.get(n.evento_id) : undefined;
+    if (e) return `${e.vagas_confirmadas}/${e.vagas_totais} freelancers confirmados`;
+    const total = n.freelancers.reduce((t, v) => t + v.vagas, 0);
+    return total > 0 ? `${total} freelancer(s) previstos` : 'precisa de freelancers';
   };
 
   const cartao = (n: Negocio) => {
@@ -53,11 +80,12 @@ export function Funil({ empresaId, clientes, negocios, eventos, recarregar, some
     const selos: { texto: string; cor: string }[] = [];
     if (passoVencido) selos.push({ texto: n.proximo_passo_em === hoje ? 'follow-up hoje' : 'follow-up atrasado', cor: 'bg-rose-100 text-rose-800' });
     if (n.status === 'fechado' && n.sinal_valor > 0 && !n.sinal_pago) selos.push({ texto: 'sinal pendente', cor: 'bg-amber-100 text-amber-800' });
-    if (n.status === 'fechado') {
-      if (!n.evento_id) selos.push({ texto: 'sem equipe', cor: 'bg-amber-100 text-amber-800' });
-      else if (faltam(n) > 0) selos.push({ texto: `faltam ${faltam(n)} recreador(es)`, cor: 'bg-amber-100 text-amber-800' });
+    if (n.status === 'fechado' && precisaFreelancer(n)) {
+      if (!n.evento_id) selos.push({ texto: 'escala não aberta', cor: 'bg-amber-100 text-amber-800' });
+      else if (faltam(n) > 0) selos.push({ texto: `faltam ${faltam(n)} freelancer(s)`, cor: 'bg-amber-100 text-amber-800' });
       else selos.push({ texto: 'equipe completa', cor: 'bg-emerald-100 text-emerald-800' });
     }
+    if (confirmado(n) && n.valor === 0) selos.push({ texto: 'falta o valor', cor: 'bg-gray-100 text-gray-700' });
     if (confirmado(n) && falta > 0 && (n.status === 'realizado' || (n.data_evento && n.data_evento < hoje))) selos.push({ texto: `a receber ${formatCurrencyBR(falta)}`, cor: 'bg-rose-100 text-rose-800' });
     if (n.status === 'realizado' && falta === 0) selos.push({ texto: 'pago', cor: 'bg-emerald-100 text-emerald-800' });
     if ((n.status === 'contato' || n.status === 'orcamento' || n.status === 'negociando') && dias >= 3 && !passoVencido) selos.push({ texto: `parado há ${dias} dias`, cor: 'bg-gray-100 text-gray-700' });
@@ -73,12 +101,17 @@ export function Funil({ empresaId, clientes, negocios, eventos, recarregar, some
             {n.data_evento && <p className="flex items-center gap-1"><CalendarDays className="w-3 h-3" aria-hidden />{formatDateBR(n.data_evento)}{n.horario && <><Clock className="w-3 h-3 ml-1" aria-hidden />{n.horario.slice(0, 5)}</>}</p>}
             {n.local && <p className="flex items-center gap-1 truncate"><MapPin className="w-3 h-3 shrink-0" aria-hidden />{n.local}</p>}
             {n.criancas != null && <p className="flex items-center gap-1"><Users className="w-3 h-3" aria-hidden />{n.criancas} crianças</p>}
+            {precisaFreelancer(n) && <p>🧑‍🎤 {freelancersTexto(n)}</p>}
             {n.proximo_passo && <p className="text-gray-700">➜ {n.proximo_passo}{n.proximo_passo_em ? ` (${formatDateBR(n.proximo_passo_em)})` : ''}</p>}
           </div>
           <p className="mt-1.5 font-bold text-gray-900">{formatCurrencyBR(n.valor)}</p>
         </button>
         {selos.length > 0 && (
           <div className="mt-1.5 flex flex-wrap gap-1">{selos.map(s => <span key={s.texto} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${s.cor}`}>{s.texto}</span>)}</div>
+        )}
+        {!somenteLeitura && n.status === 'fechado' && n.precisa_freelancer && !n.evento_id && (
+          <button onClick={() => (podeAbrirEscala(n) ? abrir(n) : setAberto({ negocio: n }))}
+            className="mt-2 w-full rounded-lg bg-amber-500 px-2 py-1.5 text-xs font-semibold text-white hover:bg-amber-600">Abrir escala no painel</button>
         )}
         {!somenteLeitura && (
           <select aria-label={`Etapa de ${n.titulo}`} value={n.status} onChange={e => mover(n, e.target.value as StatusNegocio)}

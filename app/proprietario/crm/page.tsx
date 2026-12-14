@@ -35,7 +35,7 @@ function Crm() {
     const [c, n, e] = await Promise.all([
       supabase.from('crm_clientes').select('id, nome, telefone, observacoes, origem').order('nome').limit(5000),
       supabase.from('crm_negocios').select(NEGOCIO_COLUNAS).limit(10000),
-      supabase.from('eventos').select('id, titulo, data_evento, vagas_totais, vagas_confirmadas, status').eq('proprietario_id', user.id).order('data_evento'),
+      supabase.from('eventos').select('id, titulo, data_evento, vagas_totais, vagas_confirmadas, status, evento_vagas(talento, vagas, cache)').eq('proprietario_id', user.id).order('data_evento'),
     ]);
     return {
       clientes: (c.data as Cliente[]) ?? [],
