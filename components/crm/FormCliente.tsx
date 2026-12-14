@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { ORIGENS, type Cliente, type Origem } from '@/lib/crm';
+import { ORIGENS, mensagemErroCrm, type Cliente, type Origem } from '@/lib/crm';
 import { Modal, campoClasse } from './Modal';
 
 export function FormCliente({ empresaId, cliente, onClose, onSalvo }: {
@@ -25,7 +25,7 @@ export function FormCliente({ empresaId, cliente, onClose, onSalvo }: {
       ? await supabase.from('crm_clientes').update(dados).eq('id', cliente.id)
       : await supabase.from('crm_clientes').insert({ ...dados, empresa_id: empresaId });
     setSalvando(false);
-    if (error) { toast.error(error.message.includes('CRM_LIMITE') ? 'Limite de 5.000 clientes atingido.' : 'Não foi possível salvar o cliente.'); return; }
+    if (error) { toast.error(mensagemErroCrm(error, 'Não foi possível salvar o cliente.')); return; }
     toast.success(cliente ? 'Cliente atualizado.' : 'Cliente cadastrado.');
     onSalvo();
   };

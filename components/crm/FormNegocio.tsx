@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { formatDateBR } from '@/lib/utils';
-import { STATUS, type Cliente, type EventoEscala, type Negocio, type StatusNegocio } from '@/lib/crm';
+import { STATUS, type Cliente, type EventoEscala, type Negocio, type StatusNegocio, mensagemErroCrm } from '@/lib/crm';
 import { Modal, campoClasse } from './Modal';
 
 export function FormNegocio({ empresaId, cliente, negocio, eventos, onClose, onSalvo }: {
@@ -35,7 +35,7 @@ export function FormNegocio({ empresaId, cliente, negocio, eventos, onClose, onS
       ? await supabase.from('crm_negocios').update(dados).eq('id', negocio.id)
       : await supabase.from('crm_negocios').insert({ ...dados, empresa_id: empresaId, cliente_id: cliente.id });
     setSalvando(false);
-    if (error) { toast.error('Não foi possível salvar o evento do cliente.'); return; }
+    if (error) { toast.error(mensagemErroCrm(error, 'Não foi possível salvar o evento do cliente.')); return; }
     toast.success('Salvo.');
     onSalvo();
   };

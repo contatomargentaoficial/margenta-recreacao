@@ -2,13 +2,14 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Lock } from 'lucide-react';
 import { AuthGuard, useSessao } from '@/components/auth/AuthGuard';
 import { supabase } from '@/lib/supabase';
 import { calcularLembretes, type Cliente, type EventoEscala, type Negocio } from '@/lib/crm';
 import { ClientesTab } from '@/components/crm/ClientesTab';
 import { AgendaTab } from '@/components/crm/AgendaTab';
 import { LembretesTab } from '@/components/crm/LembretesTab';
+import { statusEfetivo, useAssinatura } from '@/components/PlanoBanner';
 
 type Aba = 'clientes' | 'agenda' | 'lembretes';
 
@@ -24,6 +25,9 @@ function Crm() {
   const [negocios, setNegocios] = useState<Negocio[]>([]);
   const [eventos, setEventos] = useState<EventoEscala[]>([]);
   const [carregando, setCarregando] = useState(true);
+  const { assinatura } = useAssinatura(user.id);
+  // Mesma regra do banco (crm_pode_editar): atrasada ou cancelada = só leitura.
+  const somenteLeitura = !!assinatura && ['atrasada', 'cancelada'].includes(statusEfetivo(assinatura));
 
   const buscar = useCallback(async () => {
     const [c, n, e] = await Promise.all([
@@ -64,6 +68,16 @@ function Crm() {
         </div>
       </header>
       <main className="container px-4 py-6 space-y-4">
+        {somenteLeitura && (
+          <div role="status" data-testid="crm-somente-leitura" className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
+            <Lock className="w-5 h-5 shrink-0 mt-0.5" aria-hidden />
+            <p>
+              <strong>Mensalidade em atraso: seus clientes estão guardados, mas só para consulta.</strong>{' '}
+              Para cadastrar, editar ou importar de novo, regularize o pagamento no{' '}
+              <Link href="/proprietario" className="font-semibold underline">painel</Link>.
+            </p>
+          </div>
+        )}
         <nav className="flex gap-2" aria-label="Seções do CRM">
           {abas.map(([id, rotulo]) => (
             <button key={id} onClick={() => setAba(id)} aria-pressed={aba === id}
@@ -72,7 +86,7 @@ function Crm() {
         </nav>
         {carregando ? <p className="text-gray-500">Carregando…</p> : (
           <>
-            {aba === 'clientes' && <ClientesTab empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} eventos={eventos} recarregar={carregar} />}
+            {aba === 'clientes' && <ClientesTab empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} eventos={eventos} recarregar={carregar} somenteLeitura={somenteLeitura} />}
             {aba === 'agenda' && <AgendaTab clientes={clientes} negocios={negocios} eventos={eventos} />}
             {aba === 'lembretes' && <LembretesTab lembretes={lembretes} abrirCliente={() => setAba('clientes')} />}
           </>

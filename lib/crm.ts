@@ -161,3 +161,11 @@ export function clientesDoCSV(texto: string, telefonesExistentes: Set<string> = 
   }
   return { clientes, ignorados, erro: null as string | null };
 }
+
+/** Traduz erros do banco do CRM para uma frase; senão usa o padrão. */
+export function mensagemErroCrm(err: { message?: string } | null | undefined, padrao: string): string {
+  const msg = err?.message ?? '';
+  if (msg.includes('CRM_PLANO_ATRASADO')) return 'Sua mensalidade está em atraso. O CRM fica só para leitura até o pagamento.';
+  if (msg.includes('CRM_LIMITE')) return 'Limite de 5.000 clientes atingido.';
+  return padrao;
+}
