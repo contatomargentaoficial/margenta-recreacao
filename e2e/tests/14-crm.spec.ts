@@ -17,7 +17,7 @@ test.describe('CRM da empresa', () => {
     await page.getByRole('button', { name: 'Salvar' }).click();
     await expect(page.getByText(nome)).toBeVisible();
 
-    await page.getByRole('button', { name: new RegExp(nome) }).click();
+    await page.getByRole('button', { name: new RegExp(`^${nome}`) }).click();
     await page.getByRole('button', { name: /Novo evento \/ orçamento/ }).click();
     await page.locator('#neg-titulo').fill('Aniversário 5 anos');
     await page.locator('#neg-status').selectOption('fechado');
