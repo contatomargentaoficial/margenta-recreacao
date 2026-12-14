@@ -65,6 +65,7 @@ export function ClientesTab({ empresaId, empresa, clientes, negocios, eventos, r
         </Card>
       )}
 
+      <div className="grid gap-3 xl:grid-cols-2 items-start">
       {lista.map(c => {
         const meus = negocios.filter(n => n.cliente_id === c.id).sort((a, b) => (b.data_evento ?? '9999').localeCompare(a.data_evento ?? '9999'));
         const wa = telefoneWhatsApp(c.telefone);
@@ -112,6 +113,7 @@ export function ClientesTab({ empresaId, empresa, clientes, negocios, eventos, r
           </Card>
         );
       })}
+      </div>
 
       {formCliente && <FormCliente empresaId={empresaId} cliente={formCliente.cliente} onClose={() => setFormCliente(null)} onSalvo={() => { setFormCliente(null); recarregar(); }} />}
       {formNegocio && (

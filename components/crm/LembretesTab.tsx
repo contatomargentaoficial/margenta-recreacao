@@ -15,7 +15,7 @@ export function LembretesTab({ lembretes, abrirCliente, abrirEquipe }: { lembret
     return <Card className="p-6 text-center text-gray-600"><Bell className="w-6 h-6 mx-auto mb-2 text-gray-400" aria-hidden /><p>Nada pendente por aqui. Avisamos de sinal sem pagar, saldo a receber, cachê de recreador a pagar, follow-up combinado, orçamento parado e aniversário de festa chegando.</p></Card>;
   }
   return (
-    <ul className="space-y-2">
+    <ul className="grid gap-2 lg:grid-cols-2 items-start">
       {lembretes.map(l => (
         <li key={l.chave}>
           <button onClick={() => (l.tipo === 'cache' ? abrirEquipe() : abrirCliente(l.clienteId))} data-testid="lembrete"

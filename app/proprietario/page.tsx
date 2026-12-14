@@ -316,7 +316,7 @@ function PainelProprietario() {
   return (
     <div className="min-h-screen bg-gray-50">
       <header className="bg-indigo-600 text-white py-4 safe-top sticky top-0 z-40 shadow-lg">
-        <div className="container px-4 flex items-center justify-between">
+        <div className="container-app px-4 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-white/20 rounded-xl flex items-center justify-center font-bold">M</div>
             <div>
@@ -340,7 +340,7 @@ function PainelProprietario() {
         </div>
       </header>
 
-      <main className="container px-4 py-6">
+      <main className="container-app px-4 py-6">
         <CompletarCadastroEmpresa userId={user.id} />
         <PlanoBanner assinatura={assinatura} abrirPagamento={() => setShowAssinatura(true)} />
         <div className="mb-6 empty:hidden"><CaixaAvisos aoMudar={() => carregarEventos(true)} /></div>
@@ -386,16 +386,16 @@ function PainelProprietario() {
           <StatCard title="Cachês previstos" value={formatCurrencyBR(proximos.reduce((acc, e) => acc + custoEvento(e), 0))} icon={DollarSign} color="bg-amber-500" />
         </div>
 
-        <div className="space-y-4">
+        <div className="grid gap-4 xl:grid-cols-2 items-start">
           {loading ? <SkeletonCartoes /> :
-            proximos.length === 0 ? <div className="text-center py-16 text-gray-500">Nenhum evento futuro. Toque em “Novo” para criar.</div> :
+            proximos.length === 0 ? <div className="text-center py-16 text-gray-500 xl:col-span-2">Nenhum evento futuro. Toque em “Novo” para criar.</div> :
             proximos.map(e => (
               <CartaoEvento key={e.id} e={e} empresa={nomeEmpresa}
                 onEscala={() => setEscalaDe(e)} onEditar={() => handleEdit(e)} onCancelar={() => handleCancelar(e)} onAbrirRede={() => abrirRede(e)} />
             ))
           }
           {!loading && passadosOuCancelados.length > 0 && (
-            <details className="rounded-xl bg-white border border-gray-200 p-4">
+            <details className="rounded-xl bg-white border border-gray-200 p-4 xl:col-span-2">
               <summary className="font-semibold text-gray-700 cursor-pointer">Passados e cancelados ({passadosOuCancelados.length})</summary>
               <div className="mt-4 space-y-3">
                 {passadosOuCancelados.map(e => (
@@ -416,7 +416,7 @@ function PainelProprietario() {
         <div className="mt-10 max-w-md"><MeusDados tipo="proprietario" /></div>
       </main>
 
-      <div className="container px-4 pb-10">
+      <div className="container-app px-4 pb-10">
         <details className="rounded-xl bg-white border border-gray-200 p-4">
           <summary className="font-semibold text-gray-700 cursor-pointer">Meus pagamentos</summary>
           <div className="mt-4"><HistoricoPagamentos /></div>

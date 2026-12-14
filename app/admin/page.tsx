@@ -103,7 +103,7 @@ export default function AdminPage() {
   return (
     <div className="min-h-screen bg-gray-50">
       <header className="bg-gray-900 text-white py-4 safe-top">
-        <div className="container px-4 flex items-center justify-between">
+        <div className="container-app px-4 flex items-center justify-between">
           <div>
             <h1 className="font-bold text-lg">Margenta · Assinaturas</h1>
             <p className="text-xs text-gray-300">{aguardando} aguardando conferência de PIX</p>
@@ -115,7 +115,7 @@ export default function AdminPage() {
         </div>
       </header>
 
-      <nav className="container px-4 pt-4 flex gap-2" role="tablist" aria-label="Seções do painel">
+      <nav className="container-app px-4 pt-4 flex gap-2" role="tablist" aria-label="Seções do painel">
         {([['assinaturas', 'Assinaturas'], ['contas', 'Contas']] as const).map(([id, texto]) => (
           <button key={id} role="tab" aria-selected={aba === id} onClick={() => setAba(id)}
             className={`rounded-lg px-4 py-2 text-sm font-bold ${aba === id ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 border border-gray-200'}`}>{texto}</button>
@@ -123,9 +123,9 @@ export default function AdminPage() {
       </nav>
 
       {aba === 'contas' ? (
-        <main className="container px-4 py-6"><AdminContas /></main>
+        <main className="container-app px-4 py-6"><AdminContas /></main>
       ) : (
-      <main className="container px-4 py-6 space-y-3">
+      <main className="container-app px-4 py-6 space-y-3">
         {erro && <p className="rounded-xl bg-rose-50 p-3 text-sm text-rose-700" role="alert">{erro}</p>}
         {linhas.length === 0 && <p className="py-20 text-center text-gray-500">Nenhuma empresa cadastrada.</p>}
         {linhas.map(l => (

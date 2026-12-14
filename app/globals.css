@@ -43,3 +43,13 @@ body {
   padding-inline: 1rem;
   max-width: 80rem;
 }
+
+/* Telas internas (CRM, painel, admin): usam bem mais a largura do monitor; em tela enorme param em 100rem. */
+.container-app {
+  margin-inline: auto;
+  padding-inline: 1rem;
+  max-width: 100rem;
+}
+@media (min-width: 1024px) {
+  .container-app { padding-inline: 1.5rem; }
+}
