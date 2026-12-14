@@ -1,0 +1,83 @@
+import { test, expect } from '@playwright/test';
+import { comoUsuario, criarEmpresa, criarRecreador, criarTalento, criarAdmin, daquiADias, unico, admin } from '../helpers/banco';
+import { entrarComoEmpresa } from '../helpers/telas';
+
+test.describe('CRM da empresa', () => {
+  test('cadastra cliente, fecha evento com sinal, vê lembrete e copia o orçamento', async ({ page, context }) => {
+    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+    const emp = await criarEmpresa();
+    await entrarComoEmpresa(page, emp.email);
+    await page.getByRole('link', { name: /Clientes/ }).click();
+    await expect(page).toHaveURL(/\/proprietario\/crm$/);
+
+    const nome = unico('Maria');
+    await page.getByRole('button', { name: 'Novo cliente' }).click();
+    await page.locator('#cli-nome').fill(nome);
+    await page.locator('#cli-tel').fill('(11) 98888-7777');
+    await page.getByRole('button', { name: 'Salvar' }).click();
+    await expect(page.getByText(nome)).toBeVisible();
+
+    await page.getByRole('button', { name: new RegExp(`^${nome}`) }).click();
+    await page.getByRole('button', { name: /Novo evento \/ orçamento/ }).click();
+    await page.locator('#neg-titulo').fill('Aniversário 5 anos');
+    await page.locator('#neg-status').selectOption('fechado');
+    await page.locator('#neg-data').fill(daquiADias(10));
+    await page.locator('#neg-valor').fill('1500');
+    await page.locator('#neg-sinal').fill('500');
+    await page.locator('#neg-desc').fill('3 horas de recreação');
+    await page.getByRole('button', { name: 'Salvar' }).click();
+    await expect(page.getByTestId('negocio')).toContainText('pendente');
+
+    await page.getByRole('button', { name: 'Copiar texto do orçamento Aniversário 5 anos' }).click();
+    const txt = await page.evaluate(() => navigator.clipboard.readText());
+    expect(txt).toContain('Aniversário 5 anos');
+    expect(txt).toContain('3 horas de recreação');
+
+    await page.getByRole('button', { name: /^Lembretes/ }).click();
+    await expect(page.getByTestId('lembrete')).toContainText('Cobrar o sinal');
+
+    await page.getByRole('button', { name: 'Agenda' }).click();
+    await expect(page.getByTestId(`dia-${daquiADias(10)}`)).toContainText(nome);
+  });
+
+  test('importa planilha CSV e ignora telefone repetido', async ({ page }) => {
+    const emp = await criarEmpresa();
+    await entrarComoEmpresa(page, emp.email);
+    await page.goto('/proprietario/crm');
+    await page.getByRole('button', { name: 'Importar planilha' }).click();
+    const csv = 'Nome;Telefone;Origem;Observações\nAna;11999990001;Instagram;gosta de balão\nBia;11999990002;indicação;\nAna de novo;11999990001;;\n';
+    await page.getByTestId('csv-arquivo').setInputFiles({ name: 'clientes.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+    await expect(page.getByText(/2 cliente\(s\) para importar/)).toBeVisible();
+    await page.getByRole('button', { name: 'Importar clientes' }).click();
+    await expect(page.getByTestId('cliente')).toHaveCount(2);
+    const { data } = await admin().from('crm_clientes').select('nome, origem').eq('empresa_id', emp.id).order('nome');
+    expect(data).toEqual([{ nome: 'Ana', origem: 'instagram' }, { nome: 'Bia', origem: 'indicacao' }]);
+  });
+
+  test('privacidade: outra empresa, recreador e admin não leem nem escrevem nos clientes', async () => {
+    const dona = await criarEmpresa();
+    const outra = await criarEmpresa();
+    const adm = await criarAdmin();
+    const rec = await criarRecreador({ talentos: [await criarTalento()] });
+    const { data: cli, error } = await admin().from('crm_clientes').insert({ empresa_id: dona.id, nome: 'Secreta', telefone: '11911112222' }).select('id').single();
+    expect(error).toBeNull();
+    await admin().from('crm_negocios').insert({ empresa_id: dona.id, cliente_id: cli!.id, titulo: 'Festa', valor: 100 });
+
+    for (const email of [outra.email, adm.email, rec.email]) {
+      const c = await comoUsuario(email);
+      expect((await c.from('crm_clientes').select('id')).data).toEqual([]);
+      expect((await c.from('crm_negocios').select('id')).data).toEqual([]);
+    }
+    // outra empresa não escreve em nome da dona nem aponta negócio para cliente alheio
+    const o = await comoUsuario(outra.email);
+    expect((await o.from('crm_clientes').insert({ empresa_id: dona.id, nome: 'X' })).error).not.toBeNull();
+    expect((await o.from('crm_negocios').insert({ empresa_id: outra.id, cliente_id: cli!.id, titulo: 'X', valor: 1 })).error).not.toBeNull();
+    // recreador não cria clientes
+    const r = await comoUsuario(rec.email);
+    expect((await r.from('crm_clientes').insert({ empresa_id: rec.user_id, nome: 'X' })).error).not.toBeNull();
+    // anônimo não vê nada
+    const { createClient } = await import('@supabase/supabase-js');
+    const anon = createClient(process.env.SUPABASE_URL ?? 'http://127.0.0.1:54321', process.env.SUPABASE_ANON_KEY ?? '');
+    expect((await anon.from('crm_clientes').select('id')).data ?? []).toEqual([]);
+  });
+});

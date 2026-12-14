@@ -1,0 +1,163 @@
+import { formatCurrencyBR, formatDateBR, hojeISO } from './utils';
+
+export type Origem = 'indicacao' | 'instagram' | 'vitrine' | 'outro';
+export type StatusNegocio = 'orcamento' | 'fechado' | 'realizado';
+
+export interface Cliente {
+  id: string;
+  nome: string;
+  telefone: string | null;
+  observacoes: string | null;
+  origem: Origem;
+}
+
+export interface Negocio {
+  id: string;
+  cliente_id: string;
+  titulo: string;
+  descricao: string | null;
+  data_evento: string | null;
+  valor: number;
+  sinal_valor: number;
+  sinal_pago: boolean;
+  status: StatusNegocio;
+  evento_id: string | null;
+}
+
+/** Evento da escala (recreadores) da empresa, só o que o CRM precisa. */
+export interface EventoEscala {
+  id: string;
+  titulo: string;
+  data_evento: string;
+  vagas_totais: number;
+  vagas_confirmadas: number;
+  status: string;
+}
+
+export const ORIGENS: Record<Origem, string> = {
+  indicacao: 'Indicação', instagram: 'Instagram', vitrine: 'Vitrine Margenta', outro: 'Outro',
+};
+export const STATUS: Record<StatusNegocio, string> = { orcamento: 'Orçamento', fechado: 'Fechado', realizado: 'Realizado' };
+
+export interface Lembrete {
+  chave: string;
+  tipo: 'sinal' | 'recontratar';
+  clienteId: string;
+  texto: string;
+  /** Dias até a data que motivou o lembrete (negativo = já passou). Serve para ordenar. */
+  urgencia: number;
+}
+
+function diasEntre(deISO: string, ateISO: string) {
+  const t = (s: string) => { const [y, m, d] = s.split('-').map(Number); return Date.UTC(y, m - 1, d); };
+  return Math.round((t(ateISO) - t(deISO)) / 86_400_000);
+}
+
+/** Mesmo dia do ano seguinte (29/02 vira 28/02). */
+export function mesmoDiaAnoSeguinte(iso: string) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const dia = m === 2 && d === 29 ? 28 : d;
+  return `${y + 1}-${String(m).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+}
+
+/**
+ * Lembretes calculados no próprio app (sem push):
+ *  - cobrar sinal: evento fechado com sinal combinado e ainda não pago;
+ *  - recontratar: evento realizado cujo aniversário (1 ano depois) cai nos próximos 30 dias
+ *    e o cliente não tem outro evento marcado daqui para frente.
+ */
+export function calcularLembretes(clientes: Cliente[], negocios: Negocio[], hoje = hojeISO()): Lembrete[] {
+  const nome = new Map(clientes.map(c => [c.id, c.nome]));
+  const out: Lembrete[] = [];
+  for (const n of negocios) {
+    if (n.status === 'fechado' && n.sinal_valor > 0 && !n.sinal_pago && nome.has(n.cliente_id)) {
+      const dias = n.data_evento ? diasEntre(hoje, n.data_evento) : 999;
+      out.push({
+        chave: `sinal-${n.id}`, tipo: 'sinal', clienteId: n.cliente_id, urgencia: dias,
+        texto: `Cobrar o sinal de ${formatCurrencyBR(n.sinal_valor)} de ${nome.get(n.cliente_id)} (${n.titulo}${n.data_evento ? `, ${formatDateBR(n.data_evento)}` : ''}).`,
+      });
+    }
+  }
+  const comEventoFuturo = new Set(negocios.filter(n => n.status !== 'orcamento' && n.data_evento && n.data_evento >= hoje).map(n => n.cliente_id));
+  for (const n of negocios) {
+    if (n.status === 'orcamento' || !n.data_evento || n.data_evento >= hoje || comEventoFuturo.has(n.cliente_id) || !nome.has(n.cliente_id)) continue;
+    const aniv = mesmoDiaAnoSeguinte(n.data_evento);
+    const dias = diasEntre(hoje, aniv);
+    if (dias >= 0 && dias <= 30) {
+      out.push({
+        chave: `recontratar-${n.id}`, tipo: 'recontratar', clienteId: n.cliente_id, urgencia: dias,
+        texto: `${nome.get(n.cliente_id)} comemorou com você em ${formatDateBR(n.data_evento)} (${n.titulo}). O aniversário é em ${formatDateBR(aniv)}: hora de oferecer de novo.`,
+      });
+    }
+  }
+  return out.sort((a, b) => a.urgencia - b.urgencia);
+}
+
+/** Texto de orçamento pronto para colar no WhatsApp. O sistema não envia nada ao cliente. */
+export function textoOrcamento(n: Negocio, cliente: Cliente, empresa: string) {
+  const linhas = [`Olá, ${cliente.nome.split(' ')[0]}! Segue o orçamento da ${empresa}:`, '', `🎈 ${n.titulo}`];
+  if (n.data_evento) linhas.push(`📅 ${formatDateBR(n.data_evento)}`);
+  if (n.descricao?.trim()) linhas.push(n.descricao.trim());
+  linhas.push('', `💰 Valor: ${formatCurrencyBR(n.valor)}`);
+  if (n.sinal_valor > 0) linhas.push(`Sinal de ${formatCurrencyBR(n.sinal_valor)} para reservar a data.`);
+  linhas.push('', 'Qualquer dúvida é só chamar!');
+  return linhas.join('\n');
+}
+
+/** Lê CSV (separador , ; ou tab; aspas duplas) em linhas de células. */
+export function lerCSV(texto: string): string[][] {
+  const t = texto.replace(/^﻿/, '');
+  const primeira = t.split(/\r?\n/, 1)[0] ?? '';
+  const sep = [';', '\t', ','].map(s => [s, primeira.split(s).length] as const).sort((a, b) => b[1] - a[1])[0][0];
+  const linhas: string[][] = [];
+  let cel = '', lin: string[] = [], aspas = false;
+  for (let i = 0; i < t.length; i++) {
+    const c = t[i];
+    if (aspas) {
+      if (c === '"' && t[i + 1] === '"') { cel += '"'; i++; }
+      else if (c === '"') aspas = false;
+      else cel += c;
+    } else if (c === '"') aspas = true;
+    else if (c === sep) { lin.push(cel); cel = ''; }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && t[i + 1] === '\n') i++;
+      lin.push(cel); cel = '';
+      if (lin.some(x => x.trim())) linhas.push(lin);
+      lin = [];
+    } else cel += c;
+  }
+  lin.push(cel);
+  if (lin.some(x => x.trim())) linhas.push(lin);
+  return linhas;
+}
+
+const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
+
+export interface ClienteImportado { nome: string; telefone: string | null; observacoes: string | null; origem: Origem }
+
+/** Transforma o CSV em clientes. A 1ª linha é o cabeçalho (nome, telefone, observações, origem). */
+export function clientesDoCSV(texto: string, telefonesExistentes: Set<string> = new Set()) {
+  const linhas = lerCSV(texto);
+  if (linhas.length < 2) return { clientes: [] as ClienteImportado[], ignorados: 0, erro: 'A planilha precisa de um cabeçalho e ao menos uma linha.' };
+  const cab = linhas[0].map(semAcento);
+  const col = (...nomes: string[]) => cab.findIndex(h => nomes.some(n => h === n || h.startsWith(n)));
+  const iNome = col('nome', 'cliente'), iTel = col('telefone', 'celular', 'whatsapp', 'fone'), iObs = col('observ', 'obs'), iOri = col('origem');
+  if (iNome < 0) return { clientes: [], ignorados: 0, erro: 'Não achei a coluna "nome" no cabeçalho.' };
+  const vistos = new Set(telefonesExistentes);
+  const clientes: ClienteImportado[] = [];
+  let ignorados = 0;
+  for (const l of linhas.slice(1)) {
+    const nome = (l[iNome] ?? '').trim().slice(0, 120);
+    const telefone = iTel >= 0 ? (l[iTel] ?? '').trim().slice(0, 30) || null : null;
+    const dig = (telefone ?? '').replace(/\D/g, '');
+    if (!nome || (dig && vistos.has(dig))) { ignorados++; continue; }
+    if (dig) vistos.add(dig);
+    const o = semAcento(iOri >= 0 ? l[iOri] ?? '' : '');
+    clientes.push({
+      nome, telefone,
+      observacoes: iObs >= 0 ? (l[iObs] ?? '').trim().slice(0, 2000) || null : null,
+      origem: o.startsWith('indic') ? 'indicacao' : o.startsWith('insta') ? 'instagram' : 'outro',
+    });
+  }
+  return { clientes, ignorados, erro: null as string | null };
+}

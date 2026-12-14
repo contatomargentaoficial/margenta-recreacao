@@ -1,6 +1,6 @@
 /** Perfil público do recreador: apresentação, avaliações e privacidade. */
 import { test, expect } from '@playwright/test';
-import { admin, comoUsuario, criarEmpresa, criarEvento, criarRecreador, criarTalento } from '../helpers/banco';
+import { admin, comoUsuario, criarEmpresa, criarEvento, criarRecreador, criarTalento, daquiADias } from '../helpers/banco';
 
 async function empresaAtiva() {
   const e = await criarEmpresa();
@@ -17,7 +17,7 @@ async function trabalhar(empresa: Awaited<ReturnType<typeof criarEmpresa>>, tale
   const resp = await (await comoUsuario(r.email)).rpc('responder_convite', { p_convite: c!.id, p_resposta: 'confirmado' });
   expect(resp.error).toBeNull();
   if (passado) {
-    const ontem = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+    const ontem = daquiADias(-1); // fuso de Brasília, igual ao banco (UTC errava depois das 21h)
     const up = await admin().from('eventos').update({ data_evento: ontem }).eq('id', ev.id);
     expect(up.error).toBeNull();
     // mudar a data volta o convite para pendente (regra do sistema): confirma de novo, como se tivesse acontecido
