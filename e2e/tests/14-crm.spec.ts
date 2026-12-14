@@ -141,10 +141,11 @@ test.describe('CRM da empresa', () => {
   test('lembretes do funil: follow-up vencido e saldo a receber', async ({ page }) => {
     const emp = await criarEmpresa();
     const { data: cli } = await admin().from('crm_clientes').insert({ empresa_id: emp.id, nome: 'Rita' }).select('id').single();
-    await admin().from('crm_negocios').insert([
-      { empresa_id: emp.id, cliente_id: cli!.id, titulo: 'Orçamento Rita', valor: 800, status: 'orcamento', proximo_passo: 'ligar para a Rita', proximo_passo_em: daquiADias(0) },
-      { empresa_id: emp.id, cliente_id: cli!.id, titulo: 'Festa passada', valor: 1000, sinal_valor: 300, sinal_pago: true, status: 'realizado', data_evento: daquiADias(-5) },
+    const { error } = await admin().from('crm_negocios').insert([
+      { empresa_id: emp.id, cliente_id: cli!.id, titulo: 'Orçamento Rita', valor: 800, sinal_valor: 0, sinal_pago: false, status: 'orcamento', data_evento: null, proximo_passo: 'ligar para a Rita', proximo_passo_em: daquiADias(0) },
+      { empresa_id: emp.id, cliente_id: cli!.id, titulo: 'Festa passada', valor: 1000, sinal_valor: 300, sinal_pago: true, status: 'realizado', data_evento: daquiADias(-5), proximo_passo: null, proximo_passo_em: null },
     ]);
+    expect(error).toBeNull();
     await entrarComoEmpresa(page, emp.email);
     await page.goto('/proprietario/crm');
     await page.getByRole('button', { name: /^Lembretes/ }).click();
