@@ -21,6 +21,7 @@ import { BellRing } from 'lucide-react';
 import { MeusDados } from '@/components/MeusDados';
 import { CaixaAvisos } from '@/components/CaixaAvisos';
 import { EmpresasOndeTrabalhei } from '@/components/EmpresasOndeTrabalhei';
+import { AReceber } from '@/components/AReceber';
 import {
   Calendar, Clock, MapPin, Wallet, Building2, Info, Phone, AlertTriangle, RefreshCw,
 } from 'lucide-react';
@@ -75,7 +76,7 @@ export default function RecreadorPage() {
 
 function AppRecreador() {
   const { user, perfil } = useSessao();
-  const [activeTab, setActiveTab] = useState<'convites' | 'agenda' | 'empresas' | 'perfil'>('convites');
+  const [activeTab, setActiveTab] = useState<'convites' | 'agenda' | 'receber' | 'empresas' | 'perfil'>('convites');
   const [convites, setConvites] = useState<Convite[]>([]);
   const [cadastro, setCadastro] = useState<Cadastro | null>(null);
   const [loading, setLoading] = useState(true);
@@ -133,6 +134,7 @@ function AppRecreador() {
         <div className="flex mt-4 border-t border-indigo-500/30 pt-2">
           <Aba ativa={activeTab === 'convites'} onClick={() => setActiveTab('convites')}>Convites ({pendentes.filter(c => !semLugarNoConvite(c)).length})</Aba>
           <Aba ativa={activeTab === 'agenda'} onClick={() => setActiveTab('agenda')}>Agenda ({confirmados.length})</Aba>
+          <Aba ativa={activeTab === 'receber'} onClick={() => setActiveTab('receber')}>A receber</Aba>
           <Aba ativa={activeTab === 'empresas'} onClick={() => setActiveTab('empresas')}>Empresas</Aba>
           <Aba ativa={activeTab === 'perfil'} onClick={() => setActiveTab('perfil')}>Perfil</Aba>
         </div>
@@ -184,6 +186,7 @@ function AppRecreador() {
               </div>
             )}
 
+            {activeTab === 'receber' && <AReceber />}
             {activeTab === 'empresas' && <EmpresasOndeTrabalhei />}
 
             {activeTab === 'perfil' && cadastro && (
