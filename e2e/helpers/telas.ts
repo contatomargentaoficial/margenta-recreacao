@@ -7,7 +7,10 @@ export async function entrarComoEmpresa(page: Page, email: string, senha = SENHA
   await page.locator('#email').fill(email);
   await page.locator('#senha').fill(senha);
   await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+  // Depois do login a empresa abre no CRM; os testes de escala trabalham no painel de eventos.
   await expect(page).toHaveURL(/\/proprietario\/crm$/);
+  await page.goto('/proprietario');
+  await expect(page).toHaveURL(/\/proprietario$/);
 }
 
 export async function entrarComoRecreador(page: Page, email: string, senha = SENHA) {
