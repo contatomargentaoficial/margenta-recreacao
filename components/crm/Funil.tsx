@@ -25,6 +25,7 @@ export function Funil({ empresaId, clientes, negocios, eventos, recarregar, some
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [sobre, setSobre] = useState<StatusNegocio | null>(null);
   const [verPerdidos, setVerPerdidos] = useState(false);
+  const [etapaCelular, setEtapaCelular] = useState<StatusNegocio>('contato');
   const cliente = useMemo(() => new Map(clientes.map(c => [c.id, c])), [clientes]);
   const evento = useMemo(() => new Map(eventos.map(e => [e.id, e])), [eventos]);
   const perdidos = negocios.filter(n => n.status === 'perdido');
@@ -93,11 +94,11 @@ export function Funil({ empresaId, clientes, negocios, eventos, recarregar, some
       <div key={n.id} draggable={!somenteLeitura} data-testid="cartao" data-status={n.status}
         onDragStart={e => { setArrastando(n.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', n.id); }}
         onDragEnd={() => { setArrastando(null); setSobre(null); }}
-        className={`rounded-xl border border-gray-200 bg-white p-3 shadow-sm ${arrastando === n.id ? 'opacity-50' : ''} ${somenteLeitura ? '' : 'cursor-grab'}`}>
+        className={`rounded-xl border border-gray-200 bg-white p-3 lg:p-2.5 shadow-sm ${arrastando === n.id ? 'opacity-50' : ''} ${somenteLeitura ? '' : 'cursor-grab'}`}>
         <button onClick={() => setAberto({ negocio: n })} className="block w-full text-left" aria-label={`Abrir ${n.titulo}`}>
-          <p className="font-semibold text-gray-900 leading-snug">{n.titulo}</p>
+          <p className="font-semibold text-gray-900 leading-snug lg:text-sm line-clamp-2">{n.titulo}</p>
           {rotuloFicha(n) && <p className="text-xs font-medium text-indigo-700">{rotuloFicha(n)}</p>}
-          <p className="text-sm text-gray-600">{c?.nome ?? 'Cliente'}{c ? <span className="text-gray-400"> · {ORIGENS[c.origem]}</span> : null}</p>
+          <p className="text-sm lg:text-xs text-gray-600 truncate">{c?.nome ?? 'Cliente'}{c ? <span className="text-gray-400"> · {ORIGENS[c.origem]}</span> : null}</p>
           <div className="mt-1 space-y-0.5 text-xs text-gray-600">
             {n.data_evento && <p className="flex items-center gap-1"><CalendarDays className="w-3 h-3" aria-hidden />{formatDateBR(n.data_evento)}{n.horario && <><Clock className="w-3 h-3 ml-1" aria-hidden />{n.horario.slice(0, 5)}</>}</p>}
             {n.local && <p className="flex items-center gap-1 truncate"><MapPin className="w-3 h-3 shrink-0" aria-hidden />{n.local}</p>}
@@ -131,7 +132,19 @@ export function Funil({ empresaId, clientes, negocios, eventos, recarregar, some
         {!somenteLeitura && <Button size="sm" onClick={() => setAberto({ negocio: null, statusInicial: 'contato' })}><Plus className="w-4 h-4" /> Novo negócio</Button>}
       </div>
 
-      <div className="flex gap-3 overflow-x-auto pb-3 -mx-4 px-4 snap-x" data-testid="funil">
+      <div role="tablist" aria-label="Etapas do funil" className="flex gap-2 overflow-x-auto sm:hidden" data-testid="funil-abas">
+        {ETAPAS.map(etapa => {
+          const qtd = negocios.filter(n => n.status === etapa).length;
+          return (
+            <button key={etapa} role="tab" aria-selected={etapaCelular === etapa} onClick={() => setEtapaCelular(etapa)}
+              className={`shrink-0 rounded-full px-3 py-1.5 text-xs font-semibold ${etapaCelular === etapa ? `${COR[etapa]} text-white` : 'bg-white text-gray-700 border border-gray-200'}`}>
+              {STATUS[etapa]} {qtd}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex gap-3 overflow-x-auto pb-3 snap-x lg:overflow-visible" data-testid="funil">
         {ETAPAS.map(etapa => {
           const itens = negocios.filter(n => n.status === etapa);
           const total = itens.reduce((t, n) => t + n.valor, 0);
@@ -144,7 +157,7 @@ export function Funil({ empresaId, clientes, negocios, eventos, recarregar, some
                 const n = negocios.find(x => x.id === (e.dataTransfer.getData('text/plain') || arrastando));
                 if (n) mover(n, etapa);
               }}
-              className={`w-72 shrink-0 snap-start rounded-2xl bg-gray-100 p-2 ${sobre === etapa ? 'ring-2 ring-indigo-400' : ''}`}>
+              className={`${etapa === etapaCelular ? 'block' : 'hidden'} w-full sm:block sm:w-60 shrink-0 snap-start lg:w-auto lg:min-w-0 lg:flex-1 lg:min-h-[60vh] rounded-2xl bg-gray-100 p-2 ${sobre === etapa ? 'ring-2 ring-indigo-400' : ''}`}>
               <header className={`rounded-xl ${COR[etapa]} px-3 py-2 text-white`}>
                 <p className="text-sm font-bold">{STATUS[etapa]} <span className="font-normal opacity-90">· {itens.length}</span></p>
                 <p className="text-xs opacity-90" data-testid={`total-${etapa}`}>{formatCurrencyBR(total)}</p>

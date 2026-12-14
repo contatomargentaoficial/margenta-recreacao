@@ -328,4 +328,22 @@ test.describe('CRM da empresa', () => {
     await expect(page.getByText(/0 festa\(s\) para importar/)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Importar estas festas' })).toBeDisabled();
   });
+
+  test('funil: no computador as 5 etapas cabem sem rolagem; no celular mostra uma etapa por vez', async ({ page }) => {
+    const emp = await criarEmpresa();
+    await entrarComoEmpresa(page, emp.email);
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.goto('/proprietario/crm');
+    const funil = page.getByTestId('funil');
+    await expect(page.getByTestId('coluna-realizado')).toBeVisible();
+    const sobra = await funil.evaluate(el => el.scrollWidth - el.clientWidth);
+    expect(sobra).toBeLessThanOrEqual(1);
+
+    await page.setViewportSize({ width: 390, height: 800 });
+    await expect(page.getByTestId('coluna-contato')).toBeVisible();
+    await expect(page.getByTestId('coluna-fechado')).toBeHidden();
+    await page.getByRole('tab', { name: /Festa fechada/ }).click();
+    await expect(page.getByTestId('coluna-fechado')).toBeVisible();
+    await expect(page.getByTestId('coluna-contato')).toBeHidden();
+  });
 });

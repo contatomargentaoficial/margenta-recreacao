@@ -62,7 +62,7 @@ function Crm() {
   return (
     <div className="min-h-screen bg-gray-50">
       <header className="bg-indigo-600 text-white py-4 safe-top sticky top-0 z-40 shadow-lg">
-        <div className="container px-4 flex items-center gap-3">
+        <div className="container px-4 flex items-center gap-3" style={aba === 'funil' ? { maxWidth: 'none' } : undefined}>
           <div>
             <h1 className="font-bold text-lg">Clientes e festas</h1>
             <p className="text-xs text-indigo-100">{empresa}</p>
@@ -73,7 +73,7 @@ function Crm() {
           <button onClick={sair} aria-label="Sair" title="Sair" className="inline-flex items-center rounded-md p-2 hover:bg-white/10"><LogOut className="w-4 h-4" /></button>
         </div>
       </header>
-      <main className="container px-4 py-6 space-y-4">
+      <main className="container px-4 py-6 space-y-4" style={aba === 'funil' ? { maxWidth: 'none' } : undefined}>
         {somenteLeitura && (
           <div role="status" data-testid="crm-somente-leitura" className="flex items-start gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">
             <Lock className="w-5 h-5 shrink-0 mt-0.5" aria-hidden />
