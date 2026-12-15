@@ -61,6 +61,7 @@ export default function Home() {
             <a href="#como-funciona" className="hidden md:inline text-zinc-600 hover:text-zinc-900">Como funciona</a>
             <a href="#preco" className="hidden md:inline text-zinc-600 hover:text-zinc-900">Preço</a>
             <a href="#faq" className="hidden md:inline text-zinc-600 hover:text-zinc-900">Dúvidas</a>
+            <Link href="/vitrine" data-testid="nav-vitrine" className="text-zinc-600 hover:text-zinc-900">Vitrine</Link>
             <Link href="/login" className="text-zinc-600 hover:text-zinc-900">Entrar</Link>
             <Link href="/login/empresa" className="rounded-full bg-[#d6006f] px-4 py-2 font-bold text-white hover:bg-[#ec0a82]">Começar grátis</Link>
           </div>
