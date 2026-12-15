@@ -11,7 +11,7 @@ export interface EventoDB {
   valor_cache: number;
   perfil_exigido: string;
   talentos_exigidos?: string[];
-  evento_vagas?: { talento: string; vagas: number; ordem: number }[];
+  evento_vagas?: { talento: string; vagas: number; ordem: number; cache?: number | null; a_combinar?: boolean }[];
   vagas_totais: number;
   vagas_confirmadas: number;
   status: string;
@@ -42,7 +42,7 @@ export interface ConviteDB {
   profissional?: ProfissionalDB;
 }
 
-export interface VagaTalento { talento: string; vagas: number }
+export interface VagaTalento { talento: string; vagas: number; cache?: number; a_combinar?: boolean }
 
 /** Grava as vagas do evento, uma quantidade por talento (ex.: 1 mágico, 2 garçons). */
 export async function definirVagasEvento(eventoId: string, vagas: VagaTalento[]): Promise<void> {

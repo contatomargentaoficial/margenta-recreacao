@@ -38,7 +38,8 @@ interface Convite {
   hora_inicio: string;
   hora_fim: string;
   localizacao: string;
-  valor_cache: number;
+  /** null = cachê "a combinar" com a empresa. */
+  valor_cache: number | null;
   talentos: string[];
   observacoes: string | null;
   pagamento_info: string | null;
@@ -46,7 +47,7 @@ interface Convite {
   evento_status: string;
   vagas_restantes: number;
   talento: string | null;
-  opcoes: { talento: string; cache: number; restantes: number }[];
+  opcoes: { talento: string; cache: number | null; a_combinar?: boolean; restantes: number }[];
 }
 
 interface Cadastro {
@@ -65,6 +66,9 @@ async function buscarDados() {
   ]);
   return { conv, cad };
 }
+
+/** Cachê da vaga; sem valor = a empresa combina com você (geralmente no dia da festa). */
+const formatCacheOuCombinar = (v: number | null) => (v === null ? 'A combinar' : formatCurrencyBR(v));
 
 export default function RecreadorPage() {
   return (
@@ -116,7 +120,8 @@ function AppRecreador() {
   const recusados = convites.filter(c => (c.status === 'recusado' || c.status === 'desistiu') && futuro(c) && ativo(c));
   // Avisos de evento cancelado (tirar da escala tem aviso próprio, em CaixaAvisos)
   const avisos = convites.filter(c => futuro(c) && c.aviso && c.evento_status === 'cancelado');
-  const ganhosConfirmados = confirmados.reduce((s, c) => s + Number(c.valor_cache), 0);
+  const ganhosConfirmados = confirmados.reduce((s, c) => s + (c.valor_cache === null ? 0 : Number(c.valor_cache)), 0);
+  const confirmadosACombinar = confirmados.filter(c => c.valor_cache === null).length;
 
   return (
     <div className="min-h-screen bg-gray-50 pb-20">
@@ -179,7 +184,7 @@ function AppRecreador() {
             {activeTab === 'agenda' && (
               <div className="space-y-3">
                 {confirmados.length > 0 && (
-                  <p className="text-sm text-gray-600">A receber nos próximos eventos: <strong className="text-gray-900">{formatCurrencyBR(ganhosConfirmados)}</strong></p>
+                  <p className="text-sm text-gray-600">A receber nos próximos eventos: <strong className="text-gray-900">{formatCurrencyBR(ganhosConfirmados)}</strong>{confirmadosACombinar > 0 && <span> + {confirmadosACombinar} a combinar com a empresa</span>}</p>
                 )}
                 {confirmados.map(c => <CartaoConvite key={c.convite_id} c={c} meusTalentos={cadastro?.especialidades ?? []} aoMudar={() => carregar(true)} />)}
                 {confirmados.length === 0 && <p className="text-center text-sm text-gray-500 py-10">Nenhum evento confirmado ainda.</p>}
@@ -295,7 +300,7 @@ function CartaoConvite({ c, meusTalentos, aoMudar }: { c: Convite; meusTalentos:
           <MapPin className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" />
           <span>{c.localizacao} · <a href={linkMapa(c.localizacao)} target="_blank" rel="noopener noreferrer" className="font-semibold text-indigo-600 underline">ver no mapa</a></span>
         </p>
-        <p className="flex items-center gap-2"><Wallet className="w-4 h-4 text-indigo-500" /> <strong className="text-gray-900">{formatCurrencyBR(variasVagas && vaga ? vaga.cache : c.valor_cache)}</strong>
+        <p className="flex items-center gap-2"><Wallet className="w-4 h-4 text-indigo-500" /> <strong className="text-gray-900">{formatCacheOuCombinar(variasVagas && vaga ? vaga.cache : c.valor_cache)}</strong>
           {c.pagamento_info && <span className="text-gray-600">· {c.pagamento_info}</span>}
         </p>
         {c.observacoes && <p className="flex items-start gap-2"><Info className="w-4 h-4 text-indigo-500 shrink-0 mt-0.5" /> {c.observacoes}</p>}
@@ -332,7 +337,7 @@ function CartaoConvite({ c, meusTalentos, aoMudar }: { c: Convite; meusTalentos:
               <input type="radio" name={`vaga-${c.convite_id}`} className="h-4 w-4 accent-indigo-600" checked={vaga?.talento === o.talento}
                 disabled={o.restantes <= 0} onChange={() => setEscolhida(o.talento)} />
               <span className="flex-1 font-semibold text-gray-900">{o.talento}</span>
-              <span className="font-bold text-gray-900">{formatCurrencyBR(o.cache)}</span>
+              <span className="font-bold text-gray-900">{formatCacheOuCombinar(o.cache)}</span>
               <span className="text-xs text-gray-600">{o.restantes > 0 ? `${o.restantes} vaga${o.restantes > 1 ? 's' : ''}` : 'preenchida'}</span>
             </label>
           ))}

@@ -283,6 +283,9 @@ export function mensagemErroCrm(err: { message?: string } | null | undefined, pa
   if (msg.includes('CACHE_SEM_CONFIRMACAO')) return 'Esse recreador não está mais confirmado nesta festa.';
   if (msg.includes('CACHE_JA_PAGO')) return 'Esse cachê já foi pago. Desfaça o pagamento para mudar o valor.';
   if (msg.includes('CACHE_AJUSTE_INVALIDO')) return 'O desconto não pode deixar o cachê negativo.';
+  if (msg.includes('CACHE_SEM_VALOR')) return 'Defina o valor combinado com o recreador antes de marcar como pago.';
+  if (msg.includes('CACHE_NAO_A_COMBINAR')) return 'Essa vaga tem cachê fixo. Para mudar o valor, edite a vaga no painel de eventos.';
+  if (msg.includes('CACHE_VALOR_INVALIDO')) return 'Informe um valor maior que zero.';
   if (msg.includes('CACHE_NAO_ENCONTRADO')) return 'Não encontrei esse cachê.';
   if (msg.includes('CRM_ESCALA_NAO_APLICA')) return 'A escala só abre para festa fechada que precisa de freelancers.';
   return padrao;

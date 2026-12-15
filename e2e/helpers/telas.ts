@@ -30,11 +30,15 @@ export interface DadosEvento {
 }
 
 /** Preenche a linha n (1, 2, ...) da tabela "quantidade - talento - cachê". */
-export async function preencherLinha(page: Page, n: number, d: { qtd: number; talento: string; cache: number }) {
+export async function preencherLinha(page: Page, n: number, d: { qtd: number; talento: string; cache?: number }) {
   if (n > 1) await page.getByRole('button', { name: 'Adicionar função' }).click();
   await page.getByLabel(`Quantidade da linha ${n}`).fill(String(d.qtd));
   await page.getByLabel(`Talento da linha ${n}`).selectOption({ label: d.talento });
-  await page.getByLabel(`Cachê da linha ${n}`).fill(String(d.cache));
+  // A linha nova já vem com "A combinar" marcado; com valor, desmarca e preenche
+  if (d.cache !== undefined) {
+    await page.getByLabel(`Cachê a combinar na linha ${n}`).uncheck();
+    await page.getByLabel(`Cachê da linha ${n}`).fill(String(d.cache));
+  }
 }
 
 /** Abre "Novo", preenche o formulário e cria o evento (dispara os convites). */

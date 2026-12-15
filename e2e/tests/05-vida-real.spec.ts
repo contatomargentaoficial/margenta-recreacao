@@ -24,6 +24,7 @@ test.describe('Vida real da escala', () => {
     const pE = await (await browser.newContext()).newPage();
     await entrarComoEmpresa(pE, empresa.email);
     await pE.getByRole('button', { name: 'Editar' }).click();
+    await pE.getByLabel('Cachê a combinar na linha 1').uncheck();
     await pE.getByLabel('Cachê da linha 1').fill('250');
     pE.once('dialog', (d) => d.accept());
     await pE.getByRole('button', { name: 'Salvar', exact: true }).click();

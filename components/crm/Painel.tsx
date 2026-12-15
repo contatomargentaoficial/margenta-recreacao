@@ -30,7 +30,7 @@ export function Painel({ clientes, negocios, caches }: { clientes: Cliente[]; ne
         <Numero id="conversao" rotulo="Orçamentos que viram festa" valor={r.conversao == null ? '—' : `${r.conversao}%`} detalhe="festas fechadas ÷ negócios com orçamento" />
       </div>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <Numero id="cache-pagar" rotulo="Cachês a pagar" valor={formatCurrencyBR(eq.aPagar)} detalhe={eq.qtdAPagar > 0 ? `${eq.qtdAPagar} de festas que já aconteceram` : 'nada vencido'} />
+        <Numero id="cache-pagar" rotulo="Cachês a pagar" valor={formatCurrencyBR(eq.aPagar)} detalhe={(eq.qtdAPagar > 0 ? `${eq.qtdAPagar} de festas que já aconteceram` : 'nada vencido') + (eq.qtdADefinir > 0 ? ` · ${eq.qtdADefinir} a definir (a combinar)` : '')} />
         <Numero id="cache-previsto" rotulo="Cachês previstos" valor={formatCurrencyBR(eq.previsto)} detalhe="de festas que ainda vão acontecer" />
         <Numero id="cache-pago" rotulo="Cachês pagos no mês" valor={formatCurrencyBR(eq.pagoMes)} detalhe="recreadores já pagos" />
       </div>
