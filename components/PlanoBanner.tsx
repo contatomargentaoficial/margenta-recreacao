@@ -6,6 +6,7 @@ import QRCode from 'qrcode';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/Button';
 import { formatDateBR } from '@/lib/utils';
+import { VALOR_CARTAO } from '@/lib/planos';
 import { PIX_CHAVE, PIX_NOME, PIX_CIDADE, pixCopiaECola } from '@/lib/pix';
 
 export type StatusPlano = 'teste' | 'ativa' | 'atrasada' | 'cancelada';
@@ -114,6 +115,7 @@ export function ModalPagamentoPix({ empresaId, valor, onClose, onInformado }: {
   const [copiado, setCopiado] = useState(false);
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
+  const [abrindoCartao, setAbrindoCartao] = useState(false);
   const codigo = PIX_CHAVE
     ? pixCopiaECola({ chave: PIX_CHAVE, nome: PIX_NOME, cidade: PIX_CIDADE, valor, txid: 'MARG' + empresaId.replace(/-/g, '').slice(0, 12) })
     : '';
@@ -126,6 +128,27 @@ export function ModalPagamentoPix({ empresaId, valor, onClose, onInformado }: {
     await navigator.clipboard.writeText(codigo);
     setCopiado(true);
     setTimeout(() => setCopiado(false), 2500);
+  };
+
+  const pagarComCartao = async () => {
+    setErro('');
+    setAbrindoCartao(true);
+    try {
+      const { data: sessao } = await supabase.auth.getSession();
+      const resp = await fetch('/api/asaas/assinar', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${sessao.session?.access_token ?? ''}` },
+      });
+      const corpo = await resp.json().catch(() => ({}));
+      if (resp.ok && corpo.url) { window.location.href = corpo.url; return; }
+      setErro(corpo.erro === 'cadastro_incompleto'
+        ? 'Complete o cadastro da empresa (CPF ou CNPJ e endereço) para pagar no cartão.'
+        : corpo.erro === 'cartao_nao_configurado'
+          ? 'O pagamento por cartão ainda não está disponível. Use o PIX.'
+          : 'Não foi possível abrir o pagamento no cartão. Tente novamente ou use o PIX.');
+    } finally {
+      setAbrindoCartao(false);
+    }
   };
 
   const jaPaguei = async () => {
@@ -144,10 +167,19 @@ export function ModalPagamentoPix({ empresaId, valor, onClose, onInformado }: {
         <div className="mb-4 flex items-start justify-between">
           <div>
             <h2 id="titulo-pix" className="text-lg font-bold text-gray-900">Pagar o plano Margenta</h2>
-            <p className="text-sm text-gray-600">{real(valor)} por mês, eventos ilimitados. Pague por PIX.</p>
+            <p className="text-sm text-gray-600">Eventos ilimitados. Pague no cartão ou por PIX.</p>
           </div>
           <button type="button" onClick={onClose} aria-label="Fechar" className="rounded-lg p-1 hover:bg-indigo-50"><X className="w-5 h-5 text-indigo-600" /></button>
         </div>
+
+        <div className="mb-5 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
+          <p className="text-sm font-semibold text-indigo-900">Cartão de crédito: {real(VALOR_CARTAO)}/mês</p>
+          <p className="mb-3 text-xs text-indigo-800">Renova sozinho todo mês. Você digita o cartão na página segura do Asaas, e a liberação é automática.</p>
+          <Button type="button" onClick={pagarComCartao} disabled={abrindoCartao}>
+            {abrindoCartao ? <Loader2 className="w-4 h-4 animate-spin" /> : <><CreditCard className="w-4 h-4 mr-1" />Pagar com cartão</>}
+          </Button>
+        </div>
+        <p className="mb-2 text-sm font-semibold text-gray-900">Ou por PIX: {real(valor)}/mês</p>
 
         {!codigo ? (
           <p className="rounded-xl bg-amber-50 p-4 text-sm text-amber-900">O pagamento por PIX ainda não foi configurado. Fale com a Margenta.</p>
