@@ -13,10 +13,11 @@ import { LembretesTab } from '@/components/crm/LembretesTab';
 import { Funil } from '@/components/crm/Funil';
 import { Painel } from '@/components/crm/Painel';
 import { EquipeTab } from '@/components/crm/EquipeTab';
+import { VitrineTab } from '@/components/crm/VitrineTab';
 import { lembretesCache, normalizarLinhas, type LinhaCache } from '@/lib/equipe';
 import { statusEfetivo, useAssinatura } from '@/components/PlanoBanner';
 
-type Aba = 'funil' | 'clientes' | 'agenda' | 'equipe' | 'lembretes' | 'painel';
+type Aba = 'funil' | 'clientes' | 'agenda' | 'equipe' | 'lembretes' | 'painel' | 'vitrine';
 
 export default function CrmPage() {
   return <AuthGuard tipo="proprietario"><Crm /></AuthGuard>;
@@ -62,7 +63,7 @@ function Crm() {
   }, [buscar, aplicar]);
 
   const lembretes = useMemo(() => [...calcularLembretes(clientes, negocios), ...lembretesCache(caches)].sort((a, b) => a.urgencia - b.urgencia), [clientes, negocios, caches]);
-  const abas: [Aba, string][] = [['funil', 'Funil'], ['clientes', 'Clientes'], ['agenda', 'Agenda'], ['equipe', 'Equipe'], ['lembretes', `Lembretes${lembretes.length ? ` (${lembretes.length})` : ''}`], ['painel', 'Painel']];
+  const abas: [Aba, string][] = [['funil', 'Funil'], ['clientes', 'Clientes'], ['agenda', 'Agenda'], ['equipe', 'Equipe'], ['lembretes', `Lembretes${lembretes.length ? ` (${lembretes.length})` : ''}`], ['painel', 'Painel'], ['vitrine', 'Vitrine']];
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -102,6 +103,7 @@ function Crm() {
             {aba === 'clientes' && <ClientesTab empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} eventos={eventos} recarregar={carregar} somenteLeitura={somenteLeitura} />}
             {aba === 'agenda' && <AgendaTab clientes={clientes} negocios={negocios} eventos={eventos} />}
             {aba === 'equipe' && <EquipeTab linhas={caches} somenteLeitura={somenteLeitura} recarregar={carregar} />}
+            {aba === 'vitrine' && <VitrineTab />}
             {aba === 'lembretes' && <LembretesTab lembretes={lembretes} abrirCliente={() => setAba('funil')} abrirEquipe={() => setAba('equipe')} />}
           </>
         )}

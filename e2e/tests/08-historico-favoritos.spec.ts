@@ -1,6 +1,6 @@
 /** Histórico de recreadores, favoritos, nota privada e convite exclusivo para favoritos. */
 import { test, expect } from '@playwright/test';
-import { admin, comoUsuario, criarEmpresa, criarEvento, criarRecreador, criarTalento } from '../helpers/banco';
+import { admin, comoUsuario, criarEmpresa, criarEvento, criarRecreador, criarTalento, daquiADias } from '../helpers/banco';
 import { entrarComoEmpresa, entrarComoRecreador } from '../helpers/telas';
 
 async function empresaAtiva() {
@@ -10,9 +10,9 @@ async function empresaAtiva() {
 }
 
 /** Recreador confirma um evento da empresa (cenário base do histórico). */
-async function trabalhar(empresa: Awaited<ReturnType<typeof criarEmpresa>>, talento: string, opcoes: { rede?: boolean } = {}) {
+async function trabalhar(empresa: Awaited<ReturnType<typeof criarEmpresa>>, talento: string, opcoes: { rede?: boolean; vagas?: number } = {}) {
   const r = await criarRecreador({ talentos: [talento], disponivel_rede: opcoes.rede ?? true, empresa_id: empresa.id });
-  const ev = await criarEvento(empresa.id, talento);
+  const ev = await criarEvento(empresa.id, talento, { vagas_totais: opcoes.vagas ?? 1 });
   await (await comoUsuario(empresa.email)).rpc('convidar_evento', { p_evento: ev.id });
   const { data: c } = await admin().from('convites_escala').select('id').eq('evento_id', ev.id).eq('profissional_id', r.profissional_id).single();
   const resp = await (await comoUsuario(r.email)).rpc('responder_convite', { p_convite: c!.id, p_resposta: 'confirmado' });
@@ -113,25 +113,71 @@ test.describe('Histórico, favoritos e nota privada', () => {
     expect(data).toHaveLength(1);
   });
 
-  test('telas: empresa favorita e anota; recreador vê a aba Empresas sem a nota', async ({ page }) => {
+  test('telas: empresa favorita e dá estrelas; recreador vê a aba Empresas sem a nota', async ({ page }) => {
     const talento = await criarTalento();
     const empresa = await empresaAtiva();
-    const { r } = await trabalhar(empresa, talento);
+    const { r, ev } = await trabalhar(empresa, talento, { vagas: 2 }); // ainda com vaga: é o caso do bug
+    // anotação escrita de antes das estrelas: continua guardada e visível só para a empresa
+    await admin().from('empresa_recreador_notas').insert({ empresa_id: empresa.id, profissional_id: r.profissional_id, nota: 'nota secreta da empresa' });
+    // um evento que já aconteceu libera as estrelas
+    const passado = await criarEvento(empresa.id, talento);
+    await admin().from('convites_escala').insert({ evento_id: passado.id, profissional_id: r.profissional_id, status: 'confirmado', talento });
+    await admin().from('eventos').update({ data_evento: daquiADias(-1) }).eq('id', passado.id);
+    await admin().from('convites_escala').update({ status: 'confirmado' }).eq('evento_id', passado.id).eq('profissional_id', r.profissional_id);
 
     await entrarComoEmpresa(page, empresa.email);
     await page.getByRole('button', { name: /Já trabalharam comigo/ }).click();
     await expect(page.getByTestId('linha-historico')).toContainText(r.nome);
     await page.getByRole('button', { name: `Favoritar ${r.nome}` }).click();
     await expect(page.getByRole('button', { name: `Tirar ${r.nome} dos favoritos` })).toBeVisible();
-    await page.getByRole('button', { name: /Nota/ }).click();
-    await page.getByLabel('Nota interna (só você vê)').fill('nota secreta da empresa');
-    await page.getByRole('button', { name: 'Salvar nota' }).click();
-    await expect(page.getByText('Nota salva. Só você vê.')).toBeVisible();
+    await page.getByRole('button', { name: /Dar estrelas/ }).click();
+    await expect(page.getByTestId('nota-antiga')).toContainText('nota secreta da empresa');
+
+    // já confirmado no único evento aberto: não oferece convite para ele
+    await expect(page.getByTestId('sem-evento-para-convidar')).toBeVisible();
+    await expect(page.locator(`option:has-text("${ev.titulo}")`)).toHaveCount(0);
+
+    await page.getByRole('radio', { name: '4 estrelas' }).click();
+    await expect(page.getByText(`4 estrelas para ${r.nome}.`)).toBeVisible();
+    await expect(page.getByTestId('media-estrelas')).toContainText('4,0');
+    await expect(page.getByTestId('media-estrelas')).toContainText('1 avaliação');
 
     const pagina = await page.context().newPage();
     await entrarComoRecreador(pagina, r.email);
     await pagina.getByRole('button', { name: 'Empresas', exact: true }).click();
     await expect(pagina.getByTestId('empresa-trabalhei')).toContainText(empresa.empresa_nome);
     await expect(pagina.getByText('nota secreta da empresa')).toHaveCount(0);
+  });
+
+  test('convite só oferece eventos em que o recreador ainda não está', async ({ page }) => {
+    const talento = await criarTalento();
+    const empresa = await empresaAtiva();
+    const { r, ev } = await trabalhar(empresa, talento, { vagas: 2 });
+    const livre = await criarEvento(empresa.id, talento, { data_evento: daquiADias(40) });
+    const pendente = await criarEvento(empresa.id, talento, { data_evento: daquiADias(45) });
+    await admin().from('convites_escala').insert({ evento_id: pendente.id, profissional_id: r.profissional_id, status: 'pendente', talento });
+
+    await entrarComoEmpresa(page, empresa.email);
+    await page.getByRole('button', { name: /Já trabalharam comigo/ }).click();
+    await page.getByRole('button', { name: /Dar estrelas/ }).click();
+    // evento ainda não aconteceu: estrelas só depois
+    await expect(page.getByText(/dá as estrelas depois que o primeiro evento/)).toBeVisible();
+    const select = page.getByLabel('Convidar para um evento aberto');
+    await expect(select.locator('option')).toHaveCount(1);
+    await expect(select.locator('option')).toContainText(livre.titulo);
+    await expect(select).not.toContainText(ev.titulo);
+    await expect(select).not.toContainText(pendente.titulo);
+    await page.getByRole('button', { name: 'Convidar', exact: true }).click();
+    await expect(page.getByText(`${r.nome} foi convidado.`)).toBeVisible();
+    await expect(page.getByTestId('sem-evento-para-convidar')).toBeVisible();
+  });
+
+  test('CRM tem a aba Vitrine só com a explicação', async ({ page }) => {
+    const empresa = await empresaAtiva();
+    await entrarComoEmpresa(page, empresa.email);
+    await page.goto('/proprietario/crm');
+    await page.getByRole('button', { name: 'Vitrine', exact: true }).click();
+    await expect(page.getByTestId('vitrine')).toContainText('Em construção');
+    await expect(page.getByTestId('vitrine')).toContainText('Ainda não está no ar');
   });
 });
