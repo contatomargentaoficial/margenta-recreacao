@@ -1,7 +1,7 @@
 'use client';
 
 import { FotoEDocumentos } from '@/components/DocumentosRecreador';
-import { Estrelas, ListaAvaliacoes, type Avaliacao } from '@/components/PerfilRecreador';
+import { Estrelas } from '@/components/PerfilRecreador';
 import { useState, useEffect, useCallback } from 'react';
 import {
   formatTimeBR, formatCurrencyBR, formatDiaSemanaBR, linkMapa, linkWhatsApp, telefoneWhatsApp, eventoAindaVale,
@@ -376,7 +376,7 @@ function Perfil({ cadastro, nome, email, userId, aoSalvar }: { cadastro: Cadastr
   const [rede, setRede] = useState(cadastro.disponivel_rede);
   const [pausado, setPausado] = useState(cadastro.status === 'indisponivel');
   const [apresentacao, setApresentacao] = useState('');
-  const [aval, setAval] = useState<{ total: number; media: number | null; avaliacoes: Avaliacao[] } | null>(null);
+  const [aval, setAval] = useState<{ liberado: boolean; eventos: number; minimo: number; total: number | null; media: number | null } | null>(null);
   useEffect(() => {
     let vivo = true;
     supabase.from('profissionais').select('apresentacao').eq('user_id', userId).maybeSingle()
@@ -434,11 +434,19 @@ function Perfil({ cadastro, nome, email, userId, aoSalvar }: { cadastro: Cadastr
         </p>
       )}
       {aval && (
-        <div>
-          <p className="flex items-center gap-2 text-sm font-semibold text-gray-700 mb-2">
-            Minhas avaliações {aval.media != null && <><Estrelas nota={aval.media} /><span className="font-normal text-gray-600">{aval.media} ({aval.total})</span></>}
-          </p>
-          <ListaAvaliacoes itens={aval.avaliacoes} />
+        <div data-testid="minha-media">
+          <p className="text-sm font-semibold text-gray-700 mb-1">Minha média de estrelas</p>
+          {!aval.liberado ? (
+            <p className="text-xs text-gray-500">Sua média aparece aqui depois de {aval.minimo} eventos confirmados. Você já tem {aval.eventos}.</p>
+          ) : aval.media == null ? (
+            <p className="text-xs text-gray-500">Nenhuma empresa deu estrelas ainda.</p>
+          ) : (
+            <p className="flex items-center gap-2 text-sm text-gray-700">
+              <Estrelas nota={Number(aval.media)} />
+              <span className="font-semibold">{Number(aval.media).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>
+              <span className="text-gray-500">({aval.total} {aval.total === 1 ? 'avaliação' : 'avaliações'})</span>
+            </p>
+          )}
         </div>
       )}
       <MinhasEquipes />

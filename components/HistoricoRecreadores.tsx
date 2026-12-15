@@ -1,14 +1,14 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { Star, X, MessageCircle, Send, StickyNote } from 'lucide-react';
+import { Star, StarHalf, X, MessageCircle, Send } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { traduzirErro } from '@/lib/api';
 import { avisarRecreadores } from '@/lib/push';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
-import { NomeRecreador } from '@/components/PerfilRecreador';
+import { Estrelas, NomeRecreador } from '@/components/PerfilRecreador';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { formatDiaSemanaBR, linkWhatsApp, telefoneWhatsApp } from '@/lib/utils';
 
@@ -28,12 +28,39 @@ interface Linha {
   convidavel: boolean;
 }
 
-/** "Já trabalharam comigo": quem confirmou eventos da empresa, com favorito, nota privada e convite direto. */
+/** Estrelas do recreador: média de todas as empresas e a avaliação desta empresa. */
+interface Avaliacao { media: number | null; total: number; minha: number | null; comentario: string | null; pode: boolean }
+
+async function buscarAvaliacao(prof: string): Promise<Avaliacao | null> {
+  const { data, error } = await supabase.rpc('perfil_recreador', { p_prof: prof });
+  if (error || !data) return null;
+  return {
+    media: data.media == null ? null : Number(data.media), total: Number(data.total ?? 0),
+    minha: data.minha_avaliacao?.nota ?? null, comentario: data.minha_avaliacao?.comentario ?? null,
+    pode: !!data.pode_avaliar,
+  };
+}
+
+/** "Já trabalharam comigo": quem confirmou eventos da empresa, com favorito, estrelas e convite direto. */
 export function HistoricoRecreadores({ eventosAbertos, onClose }: { eventosAbertos: EventoAberto[]; onClose: () => void }) {
   const [linhas, setLinhas] = useState<Linha[] | null>(null);
   const [erro, setErro] = useState('');
   const [soFavoritos, setSoFavoritos] = useState(false);
-  const [aberto, setAberto] = useState<string | null>(null); // recreador com painel de nota/convite aberto
+  const [aberto, setAberto] = useState<string | null>(null); // recreador com painel de estrelas/convite aberto
+  const [avaliacoes, setAvaliacoes] = useState<Record<string, Avaliacao | null>>({});
+
+  // Média de estrelas de cada um (a lista é pequena: uma chamada por recreador, em paralelo)
+  useEffect(() => {
+    if (!linhas?.length) return;
+    let vivo = true;
+    Promise.all(linhas.map(async l => [l.profissional_id, await buscarAvaliacao(l.profissional_id)] as const))
+      .then(pares => { if (vivo) setAvaliacoes(Object.fromEntries(pares)); });
+    return () => { vivo = false; };
+  }, [linhas]);
+  const atualizarAvaliacao = async (prof: string) => {
+    const a = await buscarAvaliacao(prof);
+    setAvaliacoes(m => ({ ...m, [prof]: a }));
+  };
 
   const carregar = useCallback(async () => {
     const { data, error } = await supabase.rpc('meu_historico_recreadores');
@@ -84,6 +111,7 @@ export function HistoricoRecreadores({ eventosAbertos, onClose }: { eventosAbert
                         {l.eventos} evento{l.eventos > 1 ? 's' : ''}
                         {l.ultimo_evento && <> · último: {formatDiaSemanaBR(l.ultimo_evento)}{l.ultimo_titulo ? ` (${l.ultimo_titulo})` : ''}</>}
                       </p>
+                      <MediaEstrelas a={avaliacoes[l.profissional_id]} />
                       {!l.convidavel && <p className="text-xs text-amber-700 mt-1">Saiu da sua equipe e fechou o perfil: não dá para convidar.</p>}
                     </div>
                     <button onClick={() => favoritar(l)} aria-pressed={l.favorito} aria-label={l.favorito ? `Tirar ${l.nome} dos favoritos` : `Favoritar ${l.nome}`}
@@ -91,7 +119,7 @@ export function HistoricoRecreadores({ eventosAbertos, onClose }: { eventosAbert
                   </div>
                   <div className="flex flex-wrap gap-2 mt-3">
                     <Button size="sm" variant="secondary" onClick={() => setAberto(aberto === l.profissional_id ? null : l.profissional_id)}>
-                      <StickyNote className="w-4 h-4" /> Nota{l.nota ? ' ●' : ''} / Convidar
+                      <StarHalf className="w-4 h-4" /> Dar estrelas / Convidar
                     </Button>
                     {telefoneWhatsApp(l.telefone) && (
                       <a href={linkWhatsApp('Oi! ', l.telefone)} target="_blank" rel="noopener noreferrer"
@@ -100,10 +128,11 @@ export function HistoricoRecreadores({ eventosAbertos, onClose }: { eventosAbert
                       </a>
                     )}
                   </div>
-                  {aberto === l.profissional_id && <PainelRecreador l={l} eventosAbertos={eventosAbertos} aoSalvar={carregar} />}
+                  {aberto === l.profissional_id && <PainelRecreador l={l} eventosAbertos={eventosAbertos} avaliacao={avaliacoes[l.profissional_id]}
+                    aoAvaliar={() => atualizarAvaliacao(l.profissional_id)} />}
                 </div>
               ))}
-              <p className="text-xs text-gray-500 pt-2">As notas e favoritos são só seus: o recreador nunca vê.</p>
+              <p className="text-xs text-gray-500 pt-2">Os favoritos são só seus. As estrelas formam a média do recreador, que só as empresas veem; ele só vê a própria média depois de 10 eventos confirmados.</p>
             </>
           )}
         </div>
@@ -112,17 +141,53 @@ export function HistoricoRecreadores({ eventosAbertos, onClose }: { eventosAbert
   );
 }
 
-function PainelRecreador({ l, eventosAbertos, aoSalvar }: { l: Linha; eventosAbertos: EventoAberto[]; aoSalvar: () => void }) {
-  const [nota, setNota] = useState(l.nota ?? '');
-  const [salvando, setSalvando] = useState(false);
-  const [evento, setEvento] = useState(eventosAbertos[0]?.id ?? '');
+function MediaEstrelas({ a }: { a: Avaliacao | null | undefined }) {
+  if (!a) return null;
+  if (a.total === 0 || a.media == null) return <p className="text-xs text-gray-500 mt-1">Sem estrelas ainda</p>;
+  return (
+    <p className="mt-1 flex items-center gap-1 text-xs text-gray-700" data-testid="media-estrelas">
+      <Estrelas nota={a.media} />
+      <span className="font-semibold">{a.media.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</span>
+      <span className="text-gray-500">({a.total} {a.total === 1 ? 'avaliação' : 'avaliações'})</span>
+    </p>
+  );
+}
+
+function PainelRecreador({ l, eventosAbertos, avaliacao, aoAvaliar }: {
+  l: Linha; eventosAbertos: EventoAberto[]; avaliacao: Avaliacao | null | undefined; aoAvaliar: () => void;
+}) {
+  const [salvando, setSalvando] = useState<number | null>(null);
+  const [disponiveis, setDisponiveis] = useState<EventoAberto[] | null>(null);
+  const [evento, setEvento] = useState('');
   const [enviando, setEnviando] = useState(false);
 
-  const salvarNota = async () => {
-    setSalvando(true);
-    const { error } = await supabase.rpc('salvar_nota_recreador', { p_prof: l.profissional_id, p_nota: nota });
-    setSalvando(false);
-    if (error) toast.error(traduzirErro(error)); else { toast.success('Nota salva. Só você vê.'); aoSalvar(); }
+  // Só oferece eventos em que ele ainda não está: confirmado ou com convite esperando resposta
+  const carregarEventos = useCallback(async () => {
+    if (eventosAbertos.length === 0) { setDisponiveis([]); return; }
+    const { data, error } = await supabase.from('convites_escala').select('evento_id')
+      .eq('profissional_id', l.profissional_id)
+      .in('evento_id', eventosAbertos.map(e => e.id))
+      .in('status', ['confirmado', 'pendente']);
+    if (error) { toast.error(traduzirErro(error)); setDisponiveis(eventosAbertos); return; }
+    const ocupados = new Set((data ?? []).map(c => c.evento_id as string));
+    const livres = eventosAbertos.filter(e => !ocupados.has(e.id));
+    setDisponiveis(livres);
+    setEvento(atual => (livres.some(e => e.id === atual) ? atual : livres[0]?.id ?? ''));
+  }, [eventosAbertos, l.profissional_id]);
+  useEffect(() => {
+    let vivo = true;
+    (async () => { if (vivo) await carregarEventos(); })();
+    return () => { vivo = false; };
+  }, [carregarEventos]);
+
+  const darEstrelas = async (n: number) => {
+    setSalvando(n);
+    // mantém o comentário antigo, se houver: aqui só mudam as estrelas
+    const { error } = await supabase.rpc('avaliar_recreador', { p_prof: l.profissional_id, p_nota: n, p_comentario: avaliacao?.comentario ?? '' });
+    setSalvando(null);
+    if (error) { toast.error(traduzirErro(error)); return; }
+    toast.success(`${n} ${n === 1 ? 'estrela' : 'estrelas'} para ${l.nome}.`);
+    aoAvaliar();
   };
 
   const convidar = async () => {
@@ -131,28 +196,47 @@ function PainelRecreador({ l, eventosAbertos, aoSalvar }: { l: Linha; eventosAbe
     const { data, error } = await supabase.rpc('convidar_recreador', { p_evento: evento, p_prof: l.profissional_id });
     setEnviando(false);
     if (error) { toast.error(traduzirErro(error)); return; }
-    if (data === 'ja_convidado') { toast.info(`${l.nome} já tinha sido convidado para este evento.`); return; }
+    if (data === 'ja_convidado') { toast.info(`${l.nome} já tinha sido convidado para este evento.`); carregarEventos(); return; }
     toast.success(`${l.nome} foi convidado.`);
     void avisarRecreadores(evento, 'convite');
+    carregarEventos();
   };
 
+  const minha = avaliacao?.minha ?? 0;
   return (
     <div className="mt-3 space-y-3 border-t border-gray-100 pt-3">
       <div>
-        <label htmlFor={`nota-${l.profissional_id}`} className="text-xs font-semibold text-gray-700">Nota interna (só você vê)</label>
-        <textarea id={`nota-${l.profissional_id}`} value={nota} onChange={e => setNota(e.target.value)} maxLength={1000} rows={2}
-          placeholder="Ex.: ótimo com criança pequena, sempre pontual"
-          className="mt-1 w-full rounded-xl border border-gray-200 p-2 text-sm text-gray-900 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500" />
-        <Button size="sm" onClick={salvarNota} isLoading={salvando}>Salvar nota</Button>
+        <p className="text-xs font-semibold text-gray-700">Sua avaliação</p>
+        {avaliacao === undefined ? <Skeleton className="h-8 w-40 mt-1" /> :
+          avaliacao && !avaliacao.pode && !avaliacao.minha ? (
+            <p className="text-xs text-gray-500 mt-1">Você dá as estrelas depois que o primeiro evento com {l.nome} acontecer.</p>
+          ) : (
+            <div className="mt-1 flex items-center gap-1" role="radiogroup" aria-label={`Estrelas para ${l.nome}`}>
+              {[1, 2, 3, 4, 5].map(n => (
+                <button key={n} type="button" role="radio" aria-checked={minha === n} aria-label={`${n} ${n === 1 ? 'estrela' : 'estrelas'}`}
+                  disabled={salvando !== null || !avaliacao?.pode} onClick={() => darEstrelas(n)} className="p-0.5 disabled:opacity-60">
+                  <Star className={`h-7 w-7 ${n <= (salvando ?? minha) ? 'fill-amber-400 text-amber-400' : 'text-gray-300'}`} />
+                </button>
+              ))}
+              {minha > 0 && <span className="ml-1 text-xs text-gray-600">{minha} de 5</span>}
+            </div>
+          )}
+        {l.nota && (
+          <p className="mt-2 rounded-lg bg-gray-50 p-2 text-xs text-gray-600" data-testid="nota-antiga">
+            <span className="font-semibold">Sua anotação antiga (só você vê):</span> {l.nota}
+          </p>
+        )}
       </div>
       {l.convidavel && (
         <div>
           <label htmlFor={`ev-${l.profissional_id}`} className="text-xs font-semibold text-gray-700">Convidar para um evento aberto</label>
-          {eventosAbertos.length === 0 ? <p className="text-xs text-gray-500 mt-1">Você não tem evento aberto com vaga agora.</p> : (
+          {disponiveis === null ? <Skeleton className="h-9 mt-1" /> :
+            eventosAbertos.length === 0 ? <p className="text-xs text-gray-500 mt-1">Você não tem evento aberto com vaga agora.</p> :
+            disponiveis.length === 0 ? <p className="text-xs text-gray-500 mt-1" data-testid="sem-evento-para-convidar">{l.nome} já está confirmado ou convidado em todos os seus eventos abertos.</p> : (
             <div className="mt-1 flex gap-2">
               <select id={`ev-${l.profissional_id}`} value={evento} onChange={e => setEvento(e.target.value)}
                 className="min-w-0 flex-1 rounded-xl border border-gray-200 bg-white p-2 text-sm text-gray-900">
-                {eventosAbertos.map(ev => <option key={ev.id} value={ev.id}>{ev.titulo} · {formatDiaSemanaBR(ev.data_evento)}</option>)}
+                {disponiveis.map(ev => <option key={ev.id} value={ev.id}>{ev.titulo} · {formatDiaSemanaBR(ev.data_evento)}</option>)}
               </select>
               <Button size="sm" onClick={convidar} isLoading={enviando}><Send className="w-4 h-4" /> Convidar</Button>
             </div>
