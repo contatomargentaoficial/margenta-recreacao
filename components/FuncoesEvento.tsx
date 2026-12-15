@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Button';
 export interface Funcao { key: string; qtd: string; talento: string; cache: string; combinar: boolean }
 
 let contador = 0;
-export const novaFuncao = (parcial: Partial<Funcao> = {}): Funcao => ({ key: `f${++contador}`, qtd: '1', talento: '', cache: '', combinar: false, ...parcial });
+export const novaFuncao = (parcial: Partial<Funcao> = {}): Funcao => ({ key: `f${++contador}`, qtd: '1', talento: '', cache: '', combinar: true, ...parcial });
 
 const NOVO = '__novo__';
 const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
