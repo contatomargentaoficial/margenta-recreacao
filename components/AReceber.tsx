@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { formatCurrencyBR, formatDateBR, hojeISO } from '@/lib/utils';
 import { mesDoPagamento } from '@/lib/equipe';
 
-interface Linha { evento_id: string; titulo: string; data_evento: string; empresa: string; talento: string | null; total: number; pago_em: string | null; ativo: boolean }
+interface Linha { evento_id: string; titulo: string; data_evento: string; empresa: string; talento: string | null; total: number | null; pago_em: string | null; ativo: boolean }
 
 /** Aba do recreador: o que tem a receber (e já recebeu) de cada festa em que está confirmado. */
 export function AReceber() {
@@ -14,7 +14,7 @@ export function AReceber() {
   useEffect(() => {
     let vivo = true;
     supabase.rpc('meus_a_receber').then(({ data }) => {
-      if (vivo) setLinhas(((data as Linha[]) ?? []).map(l => ({ ...l, total: Number(l.total) })));
+      if (vivo) setLinhas(((data as Linha[]) ?? []).map(l => ({ ...l, total: l.total === null || l.total === undefined ? null : Number(l.total) })));
     });
     return () => { vivo = false; };
   }, []);
@@ -24,7 +24,8 @@ export function AReceber() {
   const devidas = linhas.filter(l => l.ativo && !l.pago_em && l.data_evento <= hoje);
   const previstas = linhas.filter(l => l.ativo && !l.pago_em && l.data_evento > hoje);
   const pagas = linhas.filter(l => l.pago_em).sort((a, b) => (b.pago_em ?? '').localeCompare(a.pago_em ?? ''));
-  const soma = (ls: Linha[]) => ls.reduce((t, l) => t + l.total, 0);
+  const soma = (ls: Linha[]) => ls.reduce((t, l) => t + (l.total ?? 0), 0);
+  const aDefinir = devidas.filter(l => l.total === null).length;
   const recebidoMes = soma(pagas.filter(l => mesDoPagamento(l.pago_em!) === hoje.slice(0, 7)));
 
   if (linhas.length === 0) {
@@ -41,7 +42,7 @@ export function AReceber() {
               <p className="text-gray-600">{l.empresa} · {formatDateBR(l.data_evento)}{l.talento ? ` · ${l.talento}` : ''}</p>
               {l.pago_em && <p className="text-xs text-emerald-700">Recebido em {formatDateBR(new Date(l.pago_em).toLocaleDateString('sv-SE', { timeZone: 'America/Sao_Paulo' }))}</p>}
             </div>
-            <p className="font-bold text-gray-900">{formatCurrencyBR(l.total)}</p>
+            <p className="font-bold text-gray-900">{l.total === null ? 'A combinar' : formatCurrencyBR(l.total)}</p>
           </div>
         </div>
       ))}
@@ -53,7 +54,7 @@ export function AReceber() {
         <div className="rounded-xl bg-white border border-gray-200 p-3" data-testid="receber-devido">
           <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">A receber</p>
           <p className="text-xl font-bold text-gray-900">{formatCurrencyBR(soma(devidas))}</p>
-          <p className="text-xs text-gray-500">de festas que já aconteceram</p>
+          <p className="text-xs text-gray-500">de festas que já aconteceram{aDefinir > 0 ? ` · ${aDefinir} a combinar com a empresa` : ''}</p>
         </div>
         <div className="rounded-xl bg-white border border-gray-200 p-3" data-testid="receber-mes">
           <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">Recebido no mês</p>

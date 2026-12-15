@@ -79,7 +79,7 @@ export async function POST(request: Request) {
   const empresa = perfil?.empresa_nome || perfil?.nome || 'Uma empresa';
   const quando = `${formatDiaSemanaBR(evento.data_evento)}, ${formatTimeBR(evento.hora_inicio)}`;
   const mensagem = {
-    convite: { title: `Vaga nova: ${evento.titulo}`, body: `${empresa} · ${quando} · ${formatCurrencyBR(Number(evento.valor_cache))}. Toque para responder.` },
+    convite: { title: `Vaga nova: ${evento.titulo}`, body: `${empresa} · ${quando}${Number(evento.valor_cache) > 0 ? ` · ${formatCurrencyBR(Number(evento.valor_cache))}` : ' · cachê a combinar'}. Toque para responder.` },
     mudou: { title: `Evento mudou: ${evento.titulo}`, body: `${empresa} alterou o evento (${quando}). Confira e confirme de novo.` },
     cancelado: { title: `Evento cancelado: ${evento.titulo}`, body: `${empresa} cancelou o evento de ${quando}.` },
   }[tipo];

@@ -9,7 +9,7 @@ import { supabase } from '@/lib/supabase';
 import { AuthGuard, useSessao } from '@/components/auth/AuthGuard';
 import { sair } from '@/lib/auth';
 import { FuncoesEvento, novaFuncao, type Funcao } from '@/components/FuncoesEvento';
-import { definirVagasEvento, dispararConvitesParaEvento, traduzirErro } from '@/lib/api';
+import { definirVagasEvento, dispararConvitesParaEvento, traduzirErro, type VagaTalento } from '@/lib/api';
 import { PlanoBanner, ModalPagamentoPix, useAssinatura, podeCriarEvento, mensagemLimitePlano } from '@/components/PlanoBanner';
 import { toast } from 'sonner';
 import { CaixaAvisos } from '@/components/CaixaAvisos';
@@ -39,7 +39,7 @@ interface Evento {
   valor_cache: number;
   perfil_exigido: string;
   talentos_exigidos?: string[];
-  evento_vagas?: { talento: string; vagas: number; ordem: number; cache: number | null }[];
+  evento_vagas?: { talento: string; vagas: number; ordem: number; cache: number | null; a_combinar?: boolean }[];
   vagas_totais: number;
   vagas_confirmadas: number;
   status: string;
@@ -70,25 +70,31 @@ const FORM_VAZIO: FormData = {
 /** Custo previsto do evento: soma de vagas x cachê de cada função. */
 function custoEvento(e: Pick<Evento, 'evento_vagas' | 'valor_cache' | 'vagas_totais'>) {
   return e.evento_vagas?.length
-    ? e.evento_vagas.reduce((a, v) => a + v.vagas * Number(v.cache ?? e.valor_cache), 0)
+    ? e.evento_vagas.reduce((a, v) => (v.a_combinar ? a : a + v.vagas * Number(v.cache ?? e.valor_cache)), 0)
     : Number(e.valor_cache) * e.vagas_totais;
 }
 
 /** "R$ 120,00" ou "R$ 120,00 a R$ 200,00" quando as funções pagam valores diferentes. */
 function faixaCache(e: Pick<Evento, 'evento_vagas' | 'valor_cache'>) {
-  const cs = (e.evento_vagas ?? []).map(v => Number(v.cache ?? e.valor_cache));
-  if (cs.length === 0) return formatCurrencyBR(e.valor_cache);
+  const vs = e.evento_vagas ?? [];
+  if (vs.length === 0) return Number(e.valor_cache) > 0 ? formatCurrencyBR(e.valor_cache) : 'A combinar';
+  const cs = vs.filter(v => !v.a_combinar).map(v => Number(v.cache ?? e.valor_cache));
+  if (cs.length === 0) return 'A combinar';
   const [min, max] = [Math.min(...cs), Math.max(...cs)];
-  return min === max ? formatCurrencyBR(min) : `${formatCurrencyBR(min)} a ${formatCurrencyBR(max)}`;
+  const faixa = min === max ? formatCurrencyBR(min) : `${formatCurrencyBR(min)} a ${formatCurrencyBR(max)}`;
+  return cs.length < vs.length ? `${faixa} (e a combinar)` : faixa;
 }
 
-/** Texto pronto para a empresa mandar no grupo de WhatsApp da equipe. */
-function textoDivulgacao(e: Pick<Evento, 'titulo' | 'data_evento' | 'hora_inicio' | 'hora_fim' | 'localizacao' | 'valor_cache' | 'evento_vagas'>, empresa: string) {
+/**
+ * Texto pronto para a empresa mandar no grupo de WhatsApp da equipe.
+ * Não leva valores (R$): a empresa repassa esta mensagem à própria equipe e o cachê só aparece no app, para quem aceita a vaga.
+ */
+function textoDivulgacao(e: Pick<Evento, 'titulo' | 'data_evento' | 'hora_inicio' | 'hora_fim' | 'localizacao' | 'talentos_exigidos' | 'perfil_exigido' | 'evento_vagas'>, empresa: string) {
   const funcoes = e.evento_vagas?.length
-    ? [...e.evento_vagas].sort((a, b) => a.ordem - b.ordem).map(v => `${v.vagas}× ${v.talento}: ${formatCurrencyBR(v.cache ?? e.valor_cache)}`).join('\n💰 ')
-    : formatCurrencyBR(e.valor_cache);
+    ? [...e.evento_vagas].sort((a, b) => a.ordem - b.ordem).map(v => `${v.vagas}× ${v.talento}`).join('\n👥 ')
+    : (e.talentos_exigidos?.length ? e.talentos_exigidos : [e.perfil_exigido]).join('\n👥 ');
   const origem = typeof window !== 'undefined' ? window.location.origin : '';
-  return `🎈 Vaga de recreação — ${empresa}\n${e.titulo}\n📅 ${formatDiaSemanaBR(e.data_evento)}, ${formatTimeBR(e.hora_inicio)} às ${formatTimeBR(e.hora_fim)}\n📍 ${e.localizacao}\n💰 ${funcoes}\n\nAceite pelo app (quem confirmar primeiro fica com a vaga):\n${origem}/recreador`;
+  return `🎈 Vaga de recreação — ${empresa}\n${e.titulo}\n📅 ${formatDiaSemanaBR(e.data_evento)}, ${formatTimeBR(e.hora_inicio)} às ${formatTimeBR(e.hora_fim)}\n📍 ${e.localizacao}\n👥 ${funcoes}\n\nAceite pelo app (quem confirmar primeiro fica com a vaga):\n${origem}/recreador`;
 }
 
 export default function ProprietarioPage() {
@@ -132,7 +138,7 @@ function PainelProprietario() {
 
   const buscar = useCallback(() => supabase
     .from('eventos')
-    .select('*, evento_vagas(talento, vagas, ordem, cache)')
+    .select('*, evento_vagas(talento, vagas, ordem, cache, a_combinar)')
     .eq('proprietario_id', user.id)
     .order('data_evento', { ascending: true })
     .order('hora_inicio', { ascending: true }), [user.id]);
@@ -170,13 +176,16 @@ function PainelProprietario() {
       setErroForm('A data do evento já passou.'); return;
     }
     if (formData.hora_fim === formData.hora_inicio) { setErroForm('O horário de fim precisa ser diferente do início.'); return; }
-    const vagasLista = funcoes.map(f => ({ talento: f.talento, vagas: Math.floor(Number(f.qtd)), cache: Number(f.cache) }));
+    const vagasLista: VagaTalento[] = funcoes.map(f => (f.combinar
+      ? { talento: f.talento, vagas: Math.floor(Number(f.qtd)), a_combinar: true }
+      : { talento: f.talento, vagas: Math.floor(Number(f.qtd)), cache: Number(f.cache) }));
     if (vagasLista.some(v => !(v.vagas >= 1))) { setErroForm('Cada linha precisa de pelo menos 1 vaga.'); return; }
-    if (vagasLista.some(v => !(v.cache > 0))) { setErroForm('Informe o cachê de todas as linhas.'); return; }
+    if (vagasLista.some(v => !v.a_combinar && !((v.cache ?? 0) > 0))) { setErroForm('Informe o cachê de todas as linhas ou marque "A combinar".'); return; }
     if (new Set(vagasLista.map(v => v.talento)).size !== vagasLista.length) { setErroForm('Cada talento só pode aparecer em uma linha. Some as quantidades.'); return; }
     const talentos = vagasLista.map(v => v.talento);
     const totalVagas = vagasLista.reduce((a, v) => a + v.vagas, 0);
-    const maiorCache = Math.max(...vagasLista.map(v => v.cache));
+    // Todas "a combinar": o evento guarda 0 (a coluna não aceita vazio); o banco recalcula ao gravar as vagas
+    const maiorCache = Math.max(0, ...vagasLista.map(v => v.cache ?? 0));
 
     const payload = {
       titulo: formData.titulo.trim(),
@@ -194,7 +203,7 @@ function PainelProprietario() {
     const o = editingEvento;
     const muda = !!o && (o.data_evento !== payload.data_evento || formatTimeBR(o.hora_inicio) !== formatTimeBR(payload.hora_inicio)
       || formatTimeBR(o.hora_fim) !== formatTimeBR(payload.hora_fim) || o.localizacao !== payload.localizacao
-      || vagasLista.some(v => { const antes = o.evento_vagas?.find(x => x.talento === v.talento); return antes && Number(antes.cache ?? o.valor_cache) !== v.cache; }));
+      || vagasLista.some(v => { const antes = o.evento_vagas?.find(x => x.talento === v.talento); return !!antes && !antes.a_combinar && !v.a_combinar && Number(antes.cache ?? o.valor_cache) !== v.cache; }));
     if (o && o.vagas_confirmadas > 0) {
       if (muda && !confirm(`Você mudou data, horário, local ou cachê. ${o.vagas_confirmadas} recreador(es) confirmado(s) vão precisar aceitar de novo. Continuar?`)) return;
     }
@@ -235,7 +244,7 @@ function PainelProprietario() {
       if (muda) void avisarRecreadores(eventoId, 'mudou');
       else if (novos > 0) void avisarRecreadores(eventoId, 'convite');
       const salvo = { ...payload, id: eventoId, valor_cache: maiorCache, vagas_totais: totalVagas,
-        evento_vagas: vagasLista.map((v, i) => ({ ...v, ordem: i + 1 })) } as unknown as Evento;
+        evento_vagas: vagasLista.map((v, i) => ({ ...v, cache: v.cache ?? null, ordem: i + 1 })) } as unknown as Evento;
       setAviso({
         evento: salvo,
         texto: novos > 0
@@ -271,8 +280,8 @@ function PainelProprietario() {
     const vs = [...(evento.evento_vagas ?? [])].sort((a, b) => a.ordem - b.ordem);
     const nomes = evento.talentos_exigidos?.length ? evento.talentos_exigidos : evento.perfil_exigido ? [evento.perfil_exigido] : [];
     setFuncoes(vs.length
-      ? vs.map(v => novaFuncao({ qtd: String(v.vagas), talento: v.talento, cache: String(v.cache ?? evento.valor_cache) }))
-      : nomes.map(t => novaFuncao({ talento: t, cache: String(evento.valor_cache) })));
+      ? vs.map(v => novaFuncao({ qtd: String(v.vagas), talento: v.talento, cache: v.a_combinar ? '' : String(v.cache ?? evento.valor_cache), combinar: !!v.a_combinar }))
+      : nomes.map(t => novaFuncao({ talento: t, cache: Number(evento.valor_cache) > 0 ? String(evento.valor_cache) : '', combinar: !(Number(evento.valor_cache) > 0) })));
     setFormData({
       titulo: evento.titulo,
       cliente: evento.cliente,
@@ -512,7 +521,7 @@ function CartaoEvento({ e, empresa, onEscala, onEditar, onCancelar, onAbrirRede 
         </div>
         <div className="flex flex-wrap gap-1.5 mb-4">
           {(e.evento_vagas?.length
-            ? [...e.evento_vagas].sort((a, b) => a.ordem - b.ordem).map(v => ({ t: `${v.talento} · ${formatCurrencyBR(v.cache ?? e.valor_cache)}`, n: v.vagas }))
+            ? [...e.evento_vagas].sort((a, b) => a.ordem - b.ordem).map(v => ({ t: `${v.talento} · ${v.a_combinar ? 'a combinar' : formatCurrencyBR(v.cache ?? e.valor_cache)}`, n: v.vagas }))
             : (e.talentos_exigidos?.length ? e.talentos_exigidos : [e.perfil_exigido]).map(t => ({ t, n: 0 }))
           ).map(({ t, n }) => (
             <span key={t} className="px-2 py-0.5 rounded-full bg-indigo-50 text-xs font-semibold text-indigo-700">{n > 0 ? `${n}× ${t}` : t}</span>
