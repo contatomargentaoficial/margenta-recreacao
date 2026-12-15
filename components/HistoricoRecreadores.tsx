@@ -132,7 +132,7 @@ export function HistoricoRecreadores({ eventosAbertos, onClose }: { eventosAbert
                     aoAvaliar={() => atualizarAvaliacao(l.profissional_id)} />}
                 </div>
               ))}
-              <p className="text-xs text-gray-500 pt-2">Os favoritos são só seus. As estrelas formam a média do recreador, que as empresas veem no perfil dele.</p>
+              <p className="text-xs text-gray-500 pt-2">Os favoritos são só seus. As estrelas formam a média do recreador, que só as empresas veem; ele só vê a própria média depois de 10 eventos confirmados.</p>
             </>
           )}
         </div>

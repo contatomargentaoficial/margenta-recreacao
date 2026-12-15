@@ -56,9 +56,22 @@ test.describe('Perfil público e avaliações', () => {
     await c2.rpc('avaliar_recreador', { p_prof: r2.profissional_id, p_nota: 5, p_comentario: 'excelente' });
     expect((await c.rpc('perfil_recreador', { p_prof: r2.profissional_id })).data).toMatchObject({ total: 1, media: 5 });
 
-    // o próprio recreador vê as suas avaliações
-    const minhas = await (await comoUsuario(r2.email)).rpc('minhas_avaliacoes');
-    expect(minhas.data).toMatchObject({ total: 1, media: 5 });
+    // o recreador não vê nada antes de 10 eventos confirmados
+    const cRec = await comoUsuario(r2.email);
+    const antes = await cRec.rpc('minhas_avaliacoes');
+    expect(antes.error).toBeNull();
+    expect(antes.data).toMatchObject({ liberado: false, eventos: 1, minimo: 10, total: null, media: null, avaliacoes: [] });
+
+    // com 10 confirmados vê só a média, nunca as avaliações uma a uma
+    for (let i = 0; i < 9; i++) {
+      const ev = await criarEvento(emp2.id, talento, { data_evento: daquiADias(31 + i) });
+      const ins = await admin().from('convites_escala').insert({ evento_id: ev.id, profissional_id: r2.profissional_id, status: 'confirmado', talento });
+      expect(ins.error).toBeNull();
+    }
+    const depois = await cRec.rpc('minhas_avaliacoes');
+    expect(depois.data).toMatchObject({ liberado: true, eventos: 10, total: 1, avaliacoes: [] });
+    expect(Number(depois.data.media)).toBe(5);
+    expect(JSON.stringify(depois.data)).not.toContain('excelente');
   });
 
   test('perfil não vaza contato e respeita recreador fechado; tabela não é lida direto', async () => {
