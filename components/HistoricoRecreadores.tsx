@@ -11,6 +11,7 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { Estrelas, NomeRecreador } from '@/components/PerfilRecreador';
 import { Skeleton } from '@/components/ui/Skeleton';
 import { formatDiaSemanaBR, linkWhatsApp, telefoneWhatsApp } from '@/lib/utils';
+import { Sobreposicao } from '@/components/ui/Sobreposicao';
 
 export interface EventoAberto { id: string; titulo: string; data_evento: string }
 
@@ -83,7 +84,7 @@ export function HistoricoRecreadores({ eventosAbertos, onClose }: { eventosAbert
   const lista = (linhas ?? []).filter(l => !soFavoritos || l.favorito);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm">
+    <Sobreposicao onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm">
       <Card className="w-full max-w-lg shadow-2xl max-h-[90vh] overflow-y-auto">
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
@@ -137,7 +138,7 @@ export function HistoricoRecreadores({ eventosAbertos, onClose }: { eventosAbert
           )}
         </div>
       </Card>
-    </div>
+    </Sobreposicao>
   );
 }
 

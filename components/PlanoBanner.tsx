@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { formatDateBR } from '@/lib/utils';
 import { VALOR_CARTAO } from '@/lib/planos';
 import { PIX_CHAVE, PIX_NOME, PIX_CIDADE, pixCopiaECola } from '@/lib/pix';
+import { Sobreposicao } from '@/components/ui/Sobreposicao';
 
 export type StatusPlano = 'teste' | 'ativa' | 'atrasada' | 'cancelada';
 
@@ -196,7 +197,7 @@ export function ModalPagamentoPix({ empresaId, valor, onClose, onInformado }: {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="titulo-pix">
+    <Sobreposicao onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="titulo-pix">
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
         <div className="mb-4 flex items-start justify-between">
           <div>
@@ -243,7 +244,7 @@ export function ModalPagamentoPix({ empresaId, valor, onClose, onInformado }: {
           )}
         </div>
       </div>
-    </div>
+    </Sobreposicao>
   );
 }
 
@@ -274,7 +275,7 @@ export function ModalCancelarAssinatura({ acessoAte, onClose, onCancelada }: {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="titulo-cancelar">
+    <Sobreposicao onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="titulo-cancelar">
       <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
         <h2 id="titulo-cancelar" className="mb-2 text-lg font-bold text-gray-900">Cancelar assinatura?</h2>
         <ul className="mb-4 list-disc space-y-1 pl-5 text-sm text-gray-700">
@@ -291,6 +292,6 @@ export function ModalCancelarAssinatura({ acessoAte, onClose, onCancelada }: {
           </Button>
         </div>
       </div>
-    </div>
+    </Sobreposicao>
   );
 }

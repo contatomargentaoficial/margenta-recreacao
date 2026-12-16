@@ -26,6 +26,7 @@ import {
   CheckCircle, XCircle, AlertCircle, Edit, Ban,
   RefreshCw, X, LogOut, ShieldCheck, MessageCircle, Copy, Star, History,
 } from 'lucide-react';
+import { Sobreposicao } from '@/components/ui/Sobreposicao';
 
 interface Evento {
   id: string;
@@ -433,7 +434,7 @@ function PainelProprietario() {
       {showEquipe && <ModalEquipe empresaId={user.id} empresa={nomeEmpresa} onClose={() => setShowEquipe(false)} />}
 
       {showModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm">
+        <Sobreposicao onClose={() => setShowModal(false)} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm">
           <Card className="w-full max-w-lg shadow-2xl max-h-[90vh] overflow-y-auto">
             <CardHeader className="flex flex-row items-center justify-between">
               <h2 className="text-xl font-bold text-gray-900">{editingEvento ? 'Editar' : 'Novo'} Evento</h2>
@@ -476,7 +477,7 @@ function PainelProprietario() {
               <Button type="submit" className="w-full py-4 mt-4" isLoading={submitting}>{editingEvento ? 'Salvar' : 'Criar e convidar'}</Button>
             </form>
           </Card>
-        </div>
+        </Sobreposicao>
       )}
     </div>
   );
@@ -617,7 +618,7 @@ function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void 
   const msgEquipe = `Oi! Sobre "${evento.titulo}" (${formatDiaSemanaBR(evento.data_evento)}, ${formatTimeBR(evento.hora_inicio)}): `;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm">
+    <Sobreposicao onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm">
       <Card className="w-full max-w-lg shadow-2xl max-h-[90vh] overflow-y-auto">
         <CardHeader className="flex flex-row items-center justify-between">
           <div>
@@ -672,7 +673,7 @@ function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void 
           <p className="text-xs text-gray-500 pt-2">O WhatsApp de quem é da rede aparece quando a pessoa confirma; o PIX, só de quem confirmou. Se alguém tirar da escala ou desistir, a vaga reabre e os outros convidados podem aceitar.</p>
         </div>
       </Card>
-    </div>
+    </Sobreposicao>
   );
 }
 
@@ -687,7 +688,7 @@ function ModalEquipe({ empresaId, empresa, onClose }: { empresaId: string; empre
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm">
+    <Sobreposicao onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm">
       <Card className="w-full max-w-md shadow-2xl">
         <CardHeader className="flex flex-row items-center justify-between">
           <h2 className="text-xl font-bold text-gray-900">Convidar minha equipe</h2>
@@ -705,7 +706,7 @@ function ModalEquipe({ empresaId, empresa, onClose }: { empresaId: string; empre
           </div>
         </div>
       </Card>
-    </div>
+    </Sobreposicao>
   );
 }
 
