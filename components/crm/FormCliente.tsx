@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
-import { ORIGENS, mensagemErroCrm, type Cliente, type Origem } from '@/lib/crm';
+import { ORIGENS, ORIGENS_AUTOMATICAS, mensagemErroCrm, type Cliente, type Origem } from '@/lib/crm';
 import { Modal, campoClasse } from './Modal';
 
 export function FormCliente({ empresaId, cliente, onClose, onSalvo }: {
@@ -38,7 +38,7 @@ export function FormCliente({ empresaId, cliente, onClose, onSalvo }: {
         <div>
           <label htmlFor="cli-origem" className="block text-sm font-semibold text-gray-700 mb-1.5">Como chegou até você</label>
           <select id="cli-origem" value={f.origem} onChange={e => setF({ ...f, origem: e.target.value as Origem })} className={campoClasse}>
-            {(Object.keys(ORIGENS) as Origem[]).filter(o => o !== 'vitrine' || cliente?.origem === 'vitrine').map(o => <option key={o} value={o}>{ORIGENS[o]}</option>)}
+            {(Object.keys(ORIGENS) as Origem[]).filter(o => !ORIGENS_AUTOMATICAS.includes(o) || cliente?.origem === o).map(o => <option key={o} value={o}>{ORIGENS[o]}</option>)}
           </select>
         </div>
         <div>

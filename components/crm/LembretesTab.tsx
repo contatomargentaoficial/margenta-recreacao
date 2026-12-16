@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/Card';
 import type { Lembrete } from '@/lib/crm';
 
 const ESTILO: Record<Lembrete['tipo'], string> = {
-  sinal: 'bg-amber-50 border-amber-200 text-amber-900', saldo: 'bg-rose-50 border-rose-200 text-rose-900',
+  pedido: 'bg-pink-50 border-pink-200 text-pink-900', sinal: 'bg-amber-50 border-amber-200 text-amber-900', saldo: 'bg-rose-50 border-rose-200 text-rose-900',
   followup: 'bg-rose-50 border-rose-200 text-rose-900', parado: 'bg-gray-50 border-gray-200 text-gray-800',
   recontratar: 'bg-emerald-50 border-emerald-200 text-emerald-900', cache: 'bg-indigo-50 border-indigo-200 text-indigo-900', escala: 'bg-amber-50 border-amber-200 text-amber-900',
 };
@@ -20,7 +20,7 @@ export function LembretesTab({ lembretes, abrirCliente, abrirEquipe }: { lembret
         <li key={l.chave}>
           <button onClick={() => (l.tipo === 'cache' ? abrirEquipe() : abrirCliente(l.clienteId))} data-testid="lembrete"
             className={`w-full flex items-start gap-3 rounded-xl border p-3 text-left text-sm ${ESTILO[l.tipo]}`}>
-            {l.tipo === 'recontratar' ? <Cake className="w-5 h-5 shrink-0" aria-hidden /> : l.tipo === 'followup' ? <PhoneCall className="w-5 h-5 shrink-0" aria-hidden /> : l.tipo === 'parado' ? <Clock className="w-5 h-5 shrink-0" aria-hidden /> : l.tipo === 'escala' || l.tipo === 'cache' ? <Users className="w-5 h-5 shrink-0" aria-hidden /> : <Wallet className="w-5 h-5 shrink-0" aria-hidden />}
+            {l.tipo === 'pedido' ? <PhoneCall className="w-5 h-5 shrink-0" aria-hidden /> : l.tipo === 'recontratar' ? <Cake className="w-5 h-5 shrink-0" aria-hidden /> : l.tipo === 'followup' ? <PhoneCall className="w-5 h-5 shrink-0" aria-hidden /> : l.tipo === 'parado' ? <Clock className="w-5 h-5 shrink-0" aria-hidden /> : l.tipo === 'escala' || l.tipo === 'cache' ? <Users className="w-5 h-5 shrink-0" aria-hidden /> : <Wallet className="w-5 h-5 shrink-0" aria-hidden />}
             <span>{l.texto}</span>
           </button>
         </li>

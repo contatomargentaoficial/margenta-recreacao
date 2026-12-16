@@ -13,13 +13,14 @@ import { LembretesTab } from '@/components/crm/LembretesTab';
 import { Funil } from '@/components/crm/Funil';
 import { Painel } from '@/components/crm/Painel';
 import { EquipeTab } from '@/components/crm/EquipeTab';
+import { CaptacaoTab } from '@/components/crm/CaptacaoTab';
 import { VitrineTab } from '@/components/crm/VitrineTab';
 import { ExportarDados } from '@/components/crm/ExportarDados';
 import { lembretesCache, normalizarLinhas, type LinhaCache } from '@/lib/equipe';
 import { statusEfetivo, useAssinatura } from '@/components/PlanoBanner';
 import { AssinaturaTab } from '@/components/AssinaturaTab';
 
-type Aba = 'funil' | 'clientes' | 'agenda' | 'equipe' | 'lembretes' | 'painel' | 'vitrine' | 'assinatura';
+type Aba = 'funil' | 'captacao' | 'clientes' | 'agenda' | 'equipe' | 'lembretes' | 'painel' | 'vitrine' | 'assinatura';
 
 export default function CrmPage() {
   return <AuthGuard tipo="proprietario"><Crm /></AuthGuard>;
@@ -67,7 +68,8 @@ function Crm() {
   }, [buscar, aplicar]);
 
   const lembretes = useMemo(() => [...calcularLembretes(clientes, negocios), ...lembretesCache(caches)].sort((a, b) => a.urgencia - b.urgencia), [clientes, negocios, caches]);
-  const abas: [Aba, string][] = [['funil', 'Funil'], ['clientes', 'Clientes'], ['agenda', 'Agenda'], ['equipe', 'Equipe'], ['lembretes', `Lembretes${lembretes.length ? ` (${lembretes.length})` : ''}`], ['painel', 'Painel'], ['vitrine', 'Vitrine'], ['assinatura', 'Assinatura']];
+  const novos = negocios.filter(n => n.pedido_novo).length;
+  const abas: [Aba, string][] = [['funil', `Funil${novos ? ` (${novos} novo${novos > 1 ? 's' : ''})` : ''}`], ['captacao', 'Captação'], ['clientes', 'Clientes'], ['agenda', 'Agenda'], ['equipe', 'Equipe'], ['lembretes', `Lembretes${lembretes.length ? ` (${lembretes.length})` : ''}`], ['painel', 'Painel'], ['vitrine', 'Vitrine'], ['assinatura', 'Assinatura']];
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -105,7 +107,8 @@ function Crm() {
         </nav>
         {carregando ? <p className="text-gray-500">Carregando…</p> : (
           <>
-            {aba === 'funil' && <Funil empresaId={user.id} clientes={clientes} negocios={negocios} eventos={eventos} recarregar={carregar} somenteLeitura={somenteLeitura} />}
+            {aba === 'funil' && <Funil empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} eventos={eventos} recarregar={carregar} somenteLeitura={somenteLeitura} />}
+            {aba === 'captacao' && <CaptacaoTab empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} somenteLeitura={somenteLeitura} />}
             {aba === 'painel' && <Painel clientes={clientes} negocios={negocios} caches={caches} />}
             {aba === 'clientes' && <ClientesTab empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} eventos={eventos} recarregar={carregar} somenteLeitura={somenteLeitura} />}
             {aba === 'agenda' && <AgendaTab clientes={clientes} negocios={negocios} eventos={eventos} />}
