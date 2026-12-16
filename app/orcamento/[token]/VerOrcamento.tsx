@@ -1,7 +1,8 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { CheckCircle2, Printer } from 'lucide-react';
+import { CheckCircle2, Copy, Printer } from 'lucide-react';
+import { pixCopiaECola } from '@/lib/pix';
 import { supabase } from '@/lib/supabase';
 import { formatCurrencyBR, formatDateBR } from '@/lib/utils';
 import { mensagemErroResposta, qtdTexto, type ItemOrcamento } from '@/lib/orcamento';
@@ -10,7 +11,9 @@ interface Publico {
   empresa: string; titulo: string; data_evento: string | null; horario: string | null; local: string | null;
   itens: ItemOrcamento[]; desconto: number; total: number; sinal: number; condicao_pagto: string | null;
   validade: string | null; observacoes: string | null; resposta: 'aceito' | 'ajuste' | null; vencido: boolean;
+  pix?: PixSinal | null;
 }
+interface PixSinal { chave: string; nome: string; cidade: string; valor: number; txid: string }
 
 const campo = 'w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-base text-zinc-900 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-pink-200 focus:border-[#d6006f]';
 
@@ -22,6 +25,7 @@ export function VerOrcamento({ token }: { token: string }) {
   const [recado, setRecado] = useState('');
   const [enviando, setEnviando] = useState(false);
   const [erro, setErro] = useState('');
+  const [pix, setPix] = useState<PixSinal | null>(null);
 
   useEffect(() => {
     let vivo = true;
@@ -30,16 +34,19 @@ export function VerOrcamento({ token }: { token: string }) {
       const d = (data as Publico | null) ?? null;
       setO(d);
       if (d?.resposta) setResposta(d.resposta);
+      if (d?.pix) setPix(d.pix);
     });
     return () => { vivo = false; };
   }, [token]);
 
   const responder = async (r: 'aceito' | 'ajuste') => {
     setErro(''); setEnviando(true);
-    const { error } = await supabase.rpc('orcamento_responder', { p_token: token, p_resposta: r, p_recado: r === 'ajuste' ? recado : '' });
+    const { data, error } = await supabase.rpc('orcamento_responder', { p_token: token, p_resposta: r, p_recado: r === 'ajuste' ? recado : '' });
     setEnviando(false);
     if (error) { setErro(mensagemErroResposta(error.message)); return; }
     setResposta(r); setAjustando(false);
+    const novo = (data as { pix?: PixSinal | null } | null)?.pix;
+    if (novo) setPix(novo);
   };
 
   return (
@@ -86,6 +93,7 @@ export function VerOrcamento({ token }: { token: string }) {
                 <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" aria-hidden />
                 <h2 className="mt-2 text-xl font-black">Você aceitou este orçamento</h2>
                 <p className="mt-1 text-zinc-600">A {o.empresa} foi avisada e vai falar com você para combinar o sinal e reservar a data.</p>
+                {pix && <BlocoPix pix={pix} />}
               </div>
             )}
             {resposta === 'ajuste' && !ajustando && (
@@ -122,6 +130,23 @@ export function VerOrcamento({ token }: { token: string }) {
           </div>
         )}
       </main>
+    </div>
+  );
+}
+
+/** Pix do sinal: o cliente paga direto para a conta da empresa. */
+function BlocoPix({ pix }: { pix: PixSinal }) {
+  const [copiado, setCopiado] = useState(false);
+  const codigo = pixCopiaECola({ chave: pix.chave, nome: pix.nome, cidade: pix.cidade, valor: pix.valor, txid: pix.txid });
+  const copiar = async () => {
+    try { await navigator.clipboard.writeText(codigo); setCopiado(true); } catch { setCopiado(false); }
+  };
+  return (
+    <div className="mt-4 rounded-2xl bg-zinc-50 p-4 text-left" data-testid="orcamento-pix">
+      <p className="text-sm font-semibold">Para reservar a data, pague o sinal de {formatCurrencyBR(pix.valor)} por Pix:</p>
+      <textarea readOnly aria-label="Pix copia e cola" className="mt-2 h-24 w-full rounded-xl border border-zinc-300 bg-white p-2 font-mono text-xs" value={codigo} />
+      <button onClick={copiar} data-testid="orcamento-pix-copiar" className="mt-2 flex w-full items-center justify-center gap-1 rounded-xl bg-emerald-600 px-4 py-3 font-bold text-white hover:bg-emerald-700"><Copy className="h-4 w-4" aria-hidden /> {copiado ? 'Pix copiado!' : 'Copiar Pix'}</button>
+      <p className="mt-2 text-xs text-zinc-500">Recebedor: {pix.nome}. Depois de pagar, avise a empresa pelo WhatsApp.</p>
     </div>
   );
 }

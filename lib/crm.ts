@@ -44,12 +44,14 @@ export interface Negocio {
   homenageado_nasc: string | null;
   /** Pedido recebido pela página pública que a empresa ainda não abriu. */
   pedido_novo: boolean;
+  /** Soma das parcelas do saldo já pagas (mantida pelo banco). */
+  parcelas_pagas: number;
 }
 
 /** Freelancers que a festa precisa: quantos de cada talento e quanto paga cada um. */
 export interface VagaFreelancer { talento: string; vagas: number; cache: number }
 
-export const NEGOCIO_COLUNAS = 'id, cliente_id, titulo, descricao, data_evento, valor, sinal_valor, sinal_pago, status, evento_id, horario, local, criancas, idade, saldo_pago, proximo_passo, proximo_passo_em, motivo_perda, etapa_desde, horario_fim, precisa_freelancer, freelancers, segmento, servicos, condicao_pagto, tema, homenageado, homenageado_nasc, pedido_novo';
+export const NEGOCIO_COLUNAS = 'id, cliente_id, titulo, descricao, data_evento, valor, sinal_valor, sinal_pago, status, evento_id, horario, local, criancas, idade, saldo_pago, proximo_passo, proximo_passo_em, motivo_perda, etapa_desde, horario_fim, precisa_freelancer, freelancers, segmento, servicos, condicao_pagto, tema, homenageado, homenageado_nasc, pedido_novo, parcelas_pagas';
 
 export const SEGMENTOS = ['Aniversário', 'Casamento', 'Chá de Bebê', 'Churrasco', 'Confraternização', 'Evento Corporativo', 'Buffet Infantil', 'Dia das Crianças', 'Festa Junina', 'Halloween', 'Páscoa', 'Colônia de Férias', 'Escola', 'Voluntariado', 'Outro'];
 export const SERVICOS = ['Recreação Infantil', 'Recreação Adultos', 'Escultura de Balões', 'Pintura Artística', 'Colônia de Férias', 'Oficina', 'Recreação Online', 'Interação Temática', 'Espaço Criativo', 'Inflável', 'Dinâmicas', 'PlayBox', 'Balada', 'Saída Pedagógica', 'Apresentação', 'Vídeo'];
@@ -100,7 +102,7 @@ export const emAberto = (n: Pick<Negocio, 'status'>) => n.status === 'orcamento'
 /** Quanto falta receber: só de festa fechada ou realizada. */
 export function aReceber(n: Negocio): number {
   if (!confirmado(n) || n.saldo_pago) return 0;
-  return Math.max(n.valor - (n.sinal_pago ? n.sinal_valor : 0), 0);
+  return Math.max(n.valor - (n.sinal_pago ? n.sinal_valor : 0) - (n.parcelas_pagas ?? 0), 0);
 }
 
 /** Dias parado na etapa atual. */
@@ -111,7 +113,7 @@ export function diasNaEtapa(n: Negocio, agora = Date.now()): number {
 
 export interface Lembrete {
   chave: string;
-  tipo: 'pedido' | 'orcamento' | 'sinal' | 'recontratar' | 'followup' | 'saldo' | 'parado' | 'escala' | 'cache';
+  tipo: 'pedido' | 'orcamento' | 'parcela' | 'sinal' | 'recontratar' | 'followup' | 'saldo' | 'parado' | 'escala' | 'cache';
   clienteId: string;
   texto: string;
   /** Dias até a data que motivou o lembrete (negativo = já passou). Serve para ordenar. */
