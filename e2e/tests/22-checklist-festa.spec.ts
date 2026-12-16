@@ -13,7 +13,7 @@ test.describe('Checklist da festa', () => {
     const emp = await criarEmpresa();
     await festa(emp.id, { data_evento: daquiADias(1), horario: '15:00', local: 'Salão Alegria' });
     await entrarComoEmpresa(page, emp.email);
-    await page.goto('/proprietario/crm');
+    await page.goto('/proprietario/crm?aba=funil');
 
     await page.getByTestId('checklist-abrir').click();
     const form = page.getByTestId('form-checklist');

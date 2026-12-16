@@ -22,8 +22,7 @@ test.describe('Marca da empresa no orçamento', () => {
     const { data: neg } = await admin().from('crm_negocios').insert({ empresa_id: emp.id, cliente_id: cli!.id, titulo: 'Festa da Sol', valor: 0, status: 'contato', data_evento: daquiADias(30), local: 'Buffet Sol' }).select('id').single();
 
     await entrarComoEmpresa(page, emp.email);
-    await page.goto('/proprietario/crm');
-    await page.getByRole('button', { name: 'Assinatura', exact: true }).click();
+    await page.goto('/proprietario/crm?aba=cadastro');
     const card = page.getByTestId('marca-card');
     await card.getByTestId('marca-arquivo').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG });
     await expect(page.getByText('Logo enviada')).toBeVisible();

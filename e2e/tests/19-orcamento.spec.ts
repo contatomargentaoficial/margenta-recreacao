@@ -9,8 +9,7 @@ test.describe('Orçamento com itens e preços', () => {
     await admin().from('crm_negocios').insert({ empresa_id: emp.id, cliente_id: cli!.id, titulo: 'Aniversário da Bia', valor: 0, status: 'contato', pedido_novo: true, servicos: ['Inflável'] });
 
     await entrarComoEmpresa(page, emp.email);
-    await page.goto('/proprietario/crm');
-    await page.getByRole('button', { name: 'Serviços e preços', exact: true }).click();
+    await page.goto('/proprietario/crm?aba=servicos');
     await page.getByTestId('servicos-padrao').click();
     const linha = page.getByTestId('servico').filter({ hasText: 'Inflável' });
     await expect(linha).toBeVisible();

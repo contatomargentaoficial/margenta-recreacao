@@ -85,7 +85,7 @@ test.describe('CRM da empresa', () => {
   test('funil: do primeiro contato à festa fechada, agenda, painel e perdido', async ({ page }) => {
     const emp = await criarEmpresa();
     await entrarComoEmpresa(page, emp.email);
-    await page.goto('/proprietario/crm');
+    await page.goto('/proprietario/crm?aba=funil');
     const festa = unico('Festa');
     const cliente = unico('Cliente');
     const data = daquiADias(10);
@@ -175,7 +175,7 @@ test.describe('CRM da empresa', () => {
     const talento = await criarTalento();
     const ev = await criarEvento(emp.id, talento, { vagas_totais: 3, data_evento: daquiADias(12), hora_inicio: '09:00', hora_fim: '12:00' });
     await entrarComoEmpresa(page, emp.email);
-    await page.goto('/proprietario/crm');
+    await page.goto('/proprietario/crm?aba=funil');
     const cartao = page.getByTestId('coluna-fechado').getByTestId('cartao').filter({ hasText: ev.titulo });
     await expect(cartao).toBeVisible();
     await expect(cartao).toContainText('Cliente Teste');
@@ -238,7 +238,7 @@ test.describe('CRM da empresa', () => {
     // tela: aviso e sem botões de escrita
     await entrarComoEmpresa(page, emp.email);
     await admin().from('crm_negocios').insert({ empresa_id: emp.id, cliente_id: cli!.id, titulo: 'Festa Guardada', valor: 300 });
-    await page.goto('/proprietario/crm');
+    await page.goto('/proprietario/crm?aba=funil');
     await expect(page.getByTestId('crm-somente-leitura')).toBeVisible();
     // funil: vê o cartão, mas não cria nem move
     await expect(page.getByTestId('cartao')).toContainText('Festa Guardada');
@@ -268,7 +268,7 @@ test.describe('CRM da empresa', () => {
   test('ficha da festa: segmento, homenageado, serviços, condição e tema; nascimento só em aniversário', async ({ page }) => {
     const emp = await criarEmpresa();
     await entrarComoEmpresa(page, emp.email);
-    await page.goto('/proprietario/crm');
+    await page.goto('/proprietario/crm?aba=funil');
     await page.getByRole('button', { name: 'Novo negócio' }).click();
     await page.locator('#neg-novo-nome').fill(unico('Carla'));
     await page.locator('#neg-titulo').fill('Festa da Lia');
@@ -333,7 +333,7 @@ test.describe('CRM da empresa', () => {
     const emp = await criarEmpresa();
     await entrarComoEmpresa(page, emp.email);
     await page.setViewportSize({ width: 1366, height: 768 });
-    await page.goto('/proprietario/crm');
+    await page.goto('/proprietario/crm?aba=funil');
     const funil = page.getByTestId('funil');
     await expect(page.getByTestId('coluna-realizado')).toBeVisible();
     const sobra = await funil.evaluate(el => el.scrollWidth - el.clientWidth);
