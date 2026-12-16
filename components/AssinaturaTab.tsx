@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Mail, MessageCircle } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { HistoricoPagamentos } from '@/components/HistoricoPagamentos';
@@ -14,7 +14,7 @@ export const SUPORTE_WHATSAPP_TEXTO = '(11) 99221-3816';
 export const SUPORTE_WHATSAPP_LINK = 'https://wa.me/5511992213816';
 
 /** Aba "Assinatura": plano e vencimento, pagar, cancelar, histórico de pagamentos e contato de ajuda. */
-export function AssinaturaTab({ empresaId }: { empresaId: string }) {
+export function AssinaturaTab({ empresaId, cadastro }: { empresaId: string; cadastro?: ReactNode }) {
   const { assinatura, recarregar } = useAssinatura(empresaId);
   const [pagando, setPagando] = useState(false);
   const [cancelando, setCancelando] = useState(false);
@@ -22,6 +22,8 @@ export function AssinaturaTab({ empresaId }: { empresaId: string }) {
 
   return (
     <div className="space-y-6" data-testid="aba-assinatura">
+      {cadastro && <section aria-label="Cadastro da empresa">{cadastro}</section>}
+
       <section aria-label="Meu plano">
         <h2 className="mb-3 text-lg font-bold text-gray-900">Meu plano</h2>
         {!assinatura && <p className="text-sm text-gray-500">Carregando...</p>}

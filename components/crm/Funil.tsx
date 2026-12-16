@@ -13,6 +13,7 @@ import type { ResumoOrcamento } from '@/lib/orcamento';
 import type { Parcela, PixEmpresa } from '@/lib/parcelas';
 import { FormParcelas } from './FormParcelas';
 import { FormChecklist } from './FormChecklist';
+import type { Marca } from '@/lib/marca';
 import { textoFeitos, type ItemChecklist } from '@/lib/checklist';
 import { avisarRecreadores } from '@/lib/push';
 
@@ -23,8 +24,8 @@ const COR: Record<StatusNegocio, string> = {
 type Aberto = { negocio: Negocio | null; statusInicial?: StatusNegocio };
 
 /** Funil de negócios (kanban): do primeiro contato até a festa realizada e paga. */
-export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos, parcelas, pix, checklist, recarregar, somenteLeitura }: {
-  empresaId: string; empresa: string; clientes: Cliente[]; negocios: Negocio[]; eventos: EventoEscala[]; resumos: ResumoOrcamento[]; parcelas: Parcela[]; pix: PixEmpresa | null; checklist: ItemChecklist[]; recarregar: () => void; somenteLeitura: boolean;
+export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos, parcelas, pix, checklist, marca, recarregar, somenteLeitura }: {
+  empresaId: string; empresa: string; clientes: Cliente[]; negocios: Negocio[]; eventos: EventoEscala[]; resumos: ResumoOrcamento[]; parcelas: Parcela[]; pix: PixEmpresa | null; checklist: ItemChecklist[]; marca: Marca | null; recarregar: () => void; somenteLeitura: boolean;
 }) {
   const hoje = hojeISO();
   const [aberto, setAberto] = useState<Aberto | null>(null);
@@ -234,7 +235,7 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos
       })()}
 
       {orcando && cliente.get(orcando.cliente_id) && (
-        <FormOrcamento negocio={orcando} cliente={cliente.get(orcando.cliente_id)!} empresa={empresa}
+        <FormOrcamento negocio={orcando} cliente={cliente.get(orcando.cliente_id)!} empresa={empresa} marca={marca}
           onClose={() => setOrcando(null)} onSalvo={recarregar} />
       )}
 

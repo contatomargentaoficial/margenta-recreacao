@@ -61,3 +61,10 @@ body {
   #folha-orcamento { display: block; }
   body { background: #fff !important; padding: 0 !important; }
 }
+
+/* Papel: margens da folha do orçamento e cores da marca preservadas ao salvar em PDF. */
+@page { margin: 10mm; }
+@media print {
+  #folha-orcamento, #folha-orcamento * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #folha-orcamento tr { break-inside: avoid; }
+}
