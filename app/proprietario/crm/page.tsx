@@ -14,6 +14,9 @@ import { Funil } from '@/components/crm/Funil';
 import { Painel } from '@/components/crm/Painel';
 import { EquipeTab } from '@/components/crm/EquipeTab';
 import { lembretesOrcamento, RESUMO_COLUNAS, type ResumoOrcamento } from '@/lib/orcamento';
+import { hojeISO } from '@/lib/utils';
+import { PARCELA_COLUNAS, lembretesParcelas, type Parcela, type PixEmpresa } from '@/lib/parcelas';
+import { PixCard } from '@/components/crm/PixCard';
 import { ServicosTab } from '@/components/crm/ServicosTab';
 import { CaptacaoTab } from '@/components/crm/CaptacaoTab';
 import { VitrineTab } from '@/components/crm/VitrineTab';
@@ -38,6 +41,8 @@ function Crm() {
   const [eventos, setEventos] = useState<EventoEscala[]>([]);
   const [caches, setCaches] = useState<LinhaCache[]>([]);
   const [resumos, setResumos] = useState<ResumoOrcamento[]>([]);
+  const [parcelas, setParcelas] = useState<Parcela[]>([]);
+  const [pix, setPix] = useState<PixEmpresa | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [exportando, setExportando] = useState(false);
   const { assinatura } = useAssinatura(user.id);
@@ -45,12 +50,14 @@ function Crm() {
   const somenteLeitura = !!assinatura && ['atrasada', 'cancelada'].includes(statusEfetivo(assinatura));
 
   const buscar = useCallback(async () => {
-    const [c, n, e, q, r] = await Promise.all([
+    const [c, n, e, q, r, pa, px] = await Promise.all([
       supabase.from('crm_clientes').select('id, nome, telefone, observacoes, origem').order('nome').limit(5000),
       supabase.from('crm_negocios').select(NEGOCIO_COLUNAS).limit(10000),
       supabase.from('eventos').select('id, titulo, data_evento, vagas_totais, vagas_confirmadas, status, evento_vagas(talento, vagas, cache)').eq('proprietario_id', user.id).order('data_evento'),
       supabase.rpc('equipe_a_pagar'),
       supabase.from('crm_orcamentos').select(RESUMO_COLUNAS).limit(10000),
+      supabase.from('crm_parcelas').select(PARCELA_COLUNAS).limit(20000),
+      supabase.from('crm_pix').select('chave, nome, cidade').maybeSingle(),
     ]);
     return {
       clientes: (c.data as Cliente[]) ?? [],
@@ -58,11 +65,13 @@ function Crm() {
       eventos: (e.data as EventoEscala[]) ?? [],
       caches: normalizarLinhas(q.data),
       resumos: (r.data as ResumoOrcamento[]) ?? [],
+      parcelas: ((pa.data as Parcela[]) ?? []).map(x => ({ ...x, valor: Number(x.valor) })),
+      pix: (px.data as PixEmpresa | null) ?? null,
     };
   }, [user.id]);
 
   const aplicar = useCallback((d: Awaited<ReturnType<typeof buscar>>) => {
-    setClientes(d.clientes); setNegocios(d.negocios); setEventos(d.eventos); setCaches(d.caches); setResumos(d.resumos); setCarregando(false);
+    setClientes(d.clientes); setNegocios(d.negocios); setEventos(d.eventos); setCaches(d.caches); setResumos(d.resumos); setParcelas(d.parcelas); setPix(d.pix); setCarregando(false);
   }, []);
   const carregar = useCallback(async () => aplicar(await buscar()), [aplicar, buscar]);
 
@@ -72,7 +81,7 @@ function Crm() {
     return () => { vivo = false; };
   }, [buscar, aplicar]);
 
-  const lembretes = useMemo(() => [...calcularLembretes(clientes, negocios), ...lembretesOrcamento(clientes, negocios, resumos), ...lembretesCache(caches)].sort((a, b) => a.urgencia - b.urgencia), [clientes, negocios, caches, resumos]);
+  const lembretes = useMemo(() => [...calcularLembretes(clientes, negocios), ...lembretesOrcamento(clientes, negocios, resumos), ...lembretesParcelas(clientes, negocios, parcelas, hojeISO()), ...lembretesCache(caches)].sort((a, b) => a.urgencia - b.urgencia), [clientes, negocios, caches, resumos, parcelas]);
   const novos = negocios.filter(n => n.pedido_novo).length;
   const abas: [Aba, string][] = [['funil', `Funil${novos ? ` (${novos} novo${novos > 1 ? 's' : ''})` : ''}`], ['captacao', 'Captação'], ['servicos', 'Serviços e preços'], ['clientes', 'Clientes'], ['agenda', 'Agenda'], ['equipe', 'Equipe'], ['lembretes', `Lembretes${lembretes.length ? ` (${lembretes.length})` : ''}`], ['painel', 'Painel'], ['vitrine', 'Vitrine'], ['assinatura', 'Assinatura']];
 
@@ -112,9 +121,9 @@ function Crm() {
         </nav>
         {carregando ? <p className="text-gray-500">Carregando…</p> : (
           <>
-            {aba === 'funil' && <Funil empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} eventos={eventos} resumos={resumos} recarregar={carregar} somenteLeitura={somenteLeitura} />}
+            {aba === 'funil' && <Funil empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} eventos={eventos} resumos={resumos} parcelas={parcelas} pix={pix} recarregar={carregar} somenteLeitura={somenteLeitura} />}
             {aba === 'captacao' && <CaptacaoTab empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} somenteLeitura={somenteLeitura} />}
-            {aba === 'servicos' && <ServicosTab empresaId={user.id} somenteLeitura={somenteLeitura} />}
+            {aba === 'servicos' && <div className="space-y-4"><PixCard key={pix?.chave ?? 'sem'} empresaId={user.id} pix={pix} somenteLeitura={somenteLeitura} onSalvo={carregar} /><ServicosTab empresaId={user.id} somenteLeitura={somenteLeitura} /></div>}
             {aba === 'painel' && <Painel clientes={clientes} negocios={negocios} caches={caches} />}
             {aba === 'clientes' && <ClientesTab empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} eventos={eventos} recarregar={carregar} somenteLeitura={somenteLeitura} />}
             {aba === 'agenda' && <AgendaTab clientes={clientes} negocios={negocios} eventos={eventos} />}
