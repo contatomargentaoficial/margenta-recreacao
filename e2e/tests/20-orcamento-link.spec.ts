@@ -51,7 +51,7 @@ test.describe('Link do orçamento para o cliente', () => {
     await expect(cliente.getByTestId('orcamento-ajuste-enviado')).toBeVisible();
 
     await page.reload();
-    await expect(page.getByTestId('coluna-orcamento').getByTestId('cartao')).toContainText('cliente pediu ajuste');
+    await expect(page.getByTestId('coluna-negociando').getByTestId('cartao')).toContainText('cliente pediu ajuste');
     await page.getByRole('button', { name: /^Lembretes/ }).click();
     await expect(page.getByTestId('lembrete')).toContainText('Pode fazer por 700?');
 

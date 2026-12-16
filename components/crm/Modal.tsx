@@ -2,12 +2,13 @@
 
 import { X } from 'lucide-react';
 import { Card, CardHeader } from '@/components/ui/Card';
+import { Sobreposicao } from '@/components/ui/Sobreposicao';
 import { useLockScroll } from '@/lib/useLockScroll';
 
 export function Modal({ titulo, onClose, children }: { titulo: string; onClose: () => void; children: React.ReactNode }) {
   useLockScroll(true);
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={titulo}>
+    <Sobreposicao onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={titulo}>
       <Card className="w-full max-w-lg shadow-2xl max-h-[90vh] overflow-y-auto">
         <CardHeader className="flex flex-row items-center justify-between">
           <h2 className="text-xl font-bold text-gray-900">{titulo}</h2>
@@ -15,7 +16,7 @@ export function Modal({ titulo, onClose, children }: { titulo: string; onClose: 
         </CardHeader>
         <div className="p-6 space-y-4">{children}</div>
       </Card>
-    </div>
+    </Sobreposicao>
   );
 }
 

@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
 import { Avatar, SeloVerificado } from '@/components/FotoRecreador';
 import { Skeleton } from '@/components/ui/Skeleton';
+import { Sobreposicao } from '@/components/ui/Sobreposicao';
 
 export interface Avaliacao { empresa: string; nota: number; comentario: string | null; data: string; minha?: boolean }
 interface Perfil {
@@ -97,7 +98,7 @@ export function PerfilRecreadorModal({ id, onClose }: { id: string; onClose: () 
   };
 
   return (
-    <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Perfil do recreador">
+    <Sobreposicao onClose={onClose} className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Perfil do recreador">
       <Card className="w-full max-w-lg shadow-2xl max-h-[90vh] overflow-y-auto">
         <CardHeader className="flex flex-row items-center justify-between">
           <h2 className="text-lg font-bold text-gray-900">{p?.nome ?? 'Perfil'}</h2>
@@ -151,6 +152,6 @@ export function PerfilRecreadorModal({ id, onClose }: { id: string; onClose: () 
           )}
         </div>
       </Card>
-    </div>
+    </Sobreposicao>
   );
 }
