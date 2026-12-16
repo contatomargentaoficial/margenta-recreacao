@@ -24,6 +24,7 @@ import { ServicosTab } from '@/components/crm/ServicosTab';
 import { CaptacaoTab } from '@/components/crm/CaptacaoTab';
 import { VitrineTab } from '@/components/crm/VitrineTab';
 import { ExportarDados } from '@/components/crm/ExportarDados';
+import { lembretesVisiveis, lerVistos, marcarVistos } from '@/lib/lembretesVistos';
 import { lembretesCache, normalizarLinhas, type LinhaCache } from '@/lib/equipe';
 import { statusEfetivo, useAssinatura } from '@/components/PlanoBanner';
 import { AssinaturaTab } from '@/components/AssinaturaTab';
@@ -50,6 +51,9 @@ function Crm() {
   const [marca, setMarca] = useState<Marca | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [exportando, setExportando] = useState(false);
+  // Lembretes já vistos somem depois de 24 horas (guardado neste aparelho).
+  const [vistos, setVistos] = useState<Record<string, number>>(() => (typeof window === 'undefined' ? {} : lerVistos(user.id)));
+  const [agora] = useState(() => Date.now());
   const { assinatura } = useAssinatura(user.id);
   // Mesma regra do banco (crm_pode_editar): atrasada ou cancelada = só leitura.
   const somenteLeitura = !!assinatura && ['atrasada', 'cancelada'].includes(statusEfetivo(assinatura));
@@ -90,7 +94,8 @@ function Crm() {
     return () => { vivo = false; };
   }, [buscar, aplicar]);
 
-  const lembretes = useMemo(() => [...calcularLembretes(clientes, negocios), ...lembretesOrcamento(clientes, negocios, resumos), ...lembretesParcelas(clientes, negocios, parcelas, hojeISO()), ...lembretesChecklist(clientes, negocios, checklist, hojeISO()), ...lembretesCache(caches)].sort((a, b) => a.urgencia - b.urgencia), [clientes, negocios, caches, resumos, parcelas, checklist]);
+  const todosLembretes = useMemo(() => [...calcularLembretes(clientes, negocios), ...lembretesOrcamento(clientes, negocios, resumos), ...lembretesParcelas(clientes, negocios, parcelas, hojeISO()), ...lembretesChecklist(clientes, negocios, checklist, hojeISO()), ...lembretesCache(caches)].sort((a, b) => a.urgencia - b.urgencia), [clientes, negocios, caches, resumos, parcelas, checklist]);
+  const lembretes = useMemo(() => lembretesVisiveis(todosLembretes, vistos, agora), [todosLembretes, vistos, agora]);
   const novos = negocios.filter(n => n.pedido_novo).length;
   const abas: [Aba, string][] = [['funil', `Funil${novos ? ` (${novos} novo${novos > 1 ? 's' : ''})` : ''}`], ['captacao', 'Captação'], ['servicos', 'Serviços e preços'], ['clientes', 'Clientes'], ['agenda', 'Agenda'], ['equipe', 'Equipe'], ['lembretes', `Lembretes${lembretes.length ? ` (${lembretes.length})` : ''}`], ['painel', 'Painel'], ['vitrine', 'Vitrine'], ['assinatura', 'Assinatura']];
 
@@ -124,7 +129,7 @@ function Crm() {
         )}
         <nav className="flex gap-2 overflow-x-auto" aria-label="Seções do CRM">
           {abas.map(([id, rotulo]) => (
-            <button key={id} onClick={() => setAba(id)} aria-pressed={aba === id}
+            <button key={id} onClick={() => { if (id === 'lembretes') setVistos(v => marcarVistos(user.id, todosLembretes, v, Date.now())); setAba(id); }} aria-pressed={aba === id}
               className={`shrink-0 rounded-full px-4 py-2 text-sm font-semibold ${aba === id ? 'bg-indigo-600 text-white' : 'bg-white text-gray-700 border border-gray-200'}`}>{rotulo}</button>
           ))}
         </nav>
