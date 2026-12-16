@@ -2,7 +2,7 @@
 -- MARGENTA RECREAÇÃO - PEDIR AJUSTE TAMBÉM MOVE A FESTA PARA "NEGOCIANDO"
 -- Antes só o aceite movia. Agora "Quero ajustar" no link do orçamento também leva a festa de
 -- Contato/Orçamento para Negociando. Só troca a função; sem tabela nova. Idempotente.
--- Pré-requisito: 20270108_orcamento_link.sql.
+-- Pré-requisito: 20270109_pix_empresa.sql (mantém o Pix devolvido no aceite).
 -- ========================================================
 
 CREATE OR REPLACE FUNCTION public.orcamento_responder(p_token TEXT, p_resposta TEXT, p_recado TEXT DEFAULT '')
@@ -28,7 +28,9 @@ BEGIN
     -- Fechar continua sendo decisão do dono; quem já está além de negociando não volta.
     UPDATE crm_negocios SET status = 'negociando'
      WHERE id = o.negocio_id AND status IN ('contato', 'orcamento');
-    RETURN jsonb_build_object('ok', TRUE);
+    RETURN jsonb_build_object('ok', TRUE,
+        'pix', CASE WHEN p_resposta = 'aceito' THEN public.pix_do_sinal(o.empresa_id,
+                    (SELECT sinal_valor FROM crm_negocios WHERE id = o.negocio_id), o.negocio_id) END);
 END;
 $$;
 
