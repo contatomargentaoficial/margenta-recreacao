@@ -8,6 +8,9 @@ const btnBase = 'inline-flex items-center justify-center gap-2 rounded-full px-8
 const btnPrimary = `${btnBase} bg-[#d6006f] text-white shadow-lg shadow-pink-200 hover:bg-[#ec0a82]`;
 const btnGhost = `${btnBase} border border-zinc-300 text-zinc-800 hover:bg-zinc-100`;
 
+// Link para o site principal; ?origem=recreacao só identifica de onde veio a visita.
+const SITE_PRINCIPAL = 'https://margenta.com.br/?origem=recreacao';
+
 function Logo({ className = '' }: { className?: string }) {
   return (
     <span className={`font-black tracking-tight text-zinc-900 ${className}`}>
@@ -254,7 +257,10 @@ export default function Home() {
 
       <footer className="border-t border-zinc-200 py-10 text-zinc-500">
         <div className="container px-4 max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-4 text-center">
-          <div><Logo className="text-lg" /> <span className="text-sm">Recreação</span></div>
+          <div>
+            <a href={SITE_PRINCIPAL} data-testid="footer-site-principal" aria-label="Margenta: ir para o site principal" className="hover:opacity-80"><Logo className="text-lg" /></a> <span className="text-sm">Recreação</span>
+            <p className="text-xs mt-1">Um produto da <a href={SITE_PRINCIPAL} className="underline hover:text-zinc-900">Margenta (margenta.com.br)</a></p>
+          </div>
           <p className="text-sm"><Link href="/termos" className="underline hover:text-zinc-900">Termos de uso</Link> • <Link href="/privacidade" className="underline hover:text-zinc-900">Privacidade</Link></p>
           <div className="flex gap-4 text-sm">
             <Link href="/login/empresa" className="hover:text-zinc-900">Empresa</Link>
