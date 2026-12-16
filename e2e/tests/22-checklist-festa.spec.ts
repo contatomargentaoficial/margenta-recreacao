@@ -34,7 +34,7 @@ test.describe('Checklist da festa', () => {
     await expect(form.getByTestId('agradecer-cliente')).toBeVisible();
 
     await page.goto('/proprietario/crm');
-    await page.getByRole('button', { name: /^Lembretes/ }).click();
+    await page.getByTestId('sino').click();
     await expect(page.getByTestId('lembrete').filter({ hasText: 'Amanhã tem Festa do Pedro' })).toContainText('Lembre o cliente');
   });
 

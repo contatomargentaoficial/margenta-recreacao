@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { CalendarDays, Clock, MapPin, MessageCircle, Plus, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -24,8 +24,10 @@ const COR: Record<StatusNegocio, string> = {
 type Aberto = { negocio: Negocio | null; statusInicial?: StatusNegocio };
 
 /** Funil de negócios (kanban): do primeiro contato até a festa realizada e paga. */
-export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos, parcelas, pix, checklist, marca, recarregar, somenteLeitura }: {
+export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos, parcelas, pix, checklist, marca, recarregar, somenteLeitura, destacar }: {
   empresaId: string; empresa: string; clientes: Cliente[]; negocios: Negocio[]; eventos: EventoEscala[]; resumos: ResumoOrcamento[]; parcelas: Parcela[]; pix: PixEmpresa | null; checklist: ItemChecklist[]; marca: Marca | null; recarregar: () => void; somenteLeitura: boolean;
+  /** Festa a levar para a tela e destacar (vem do sininho). */
+  destacar?: string | null;
 }) {
   const hoje = hojeISO();
   const [aberto, setAberto] = useState<Aberto | null>(null);
@@ -40,6 +42,21 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos
   const resumo = useMemo(() => new Map(resumos.map(r => [r.negocio_id, r])), [resumos]);
   const evento = useMemo(() => new Map(eventos.map(e => [e.id, e])), [eventos]);
   const perdidos = negocios.filter(n => n.status === 'perdido');
+
+  // Vindo do sininho: mostra a etapa da festa (no celular), rola até o cartão e destaca por alguns segundos.
+  const [brilho, setBrilho] = useState<string | null>(null);
+  useEffect(() => {
+    if (!destacar) return;
+    const n = negocios.find(x => x.id === destacar);
+    if (!n) return;
+    const mostrar = setTimeout(() => {
+      if (n.status === 'perdido') setVerPerdidos(true); else setEtapaCelular(n.status);
+      setBrilho(destacar);
+    }, 0);
+    const rolar = setTimeout(() => document.querySelector(`[data-negocio="${destacar}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 120);
+    const apagar = setTimeout(() => setBrilho(b => (b === destacar ? null : b)), 5000);
+    return () => { clearTimeout(mostrar); clearTimeout(rolar); clearTimeout(apagar); };
+  }, [destacar, negocios]);
 
   /** Abre o cartão e tira o selo "novo pedido" (a empresa já viu). */
   const abrirCartao = (n: Negocio) => {
@@ -115,10 +132,10 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos
     if (n.status === 'realizado' && falta === 0) selos.push({ texto: 'pago', cor: 'bg-emerald-100 text-emerald-800' });
     if ((n.status === 'contato' || n.status === 'orcamento' || n.status === 'negociando') && dias >= 3 && !passoVencido) selos.push({ texto: `parado há ${dias} dias`, cor: 'bg-gray-100 text-gray-700' });
     return (
-      <div key={n.id} draggable={!somenteLeitura} data-testid="cartao" data-status={n.status}
+      <div key={n.id} draggable={!somenteLeitura} data-testid="cartao" data-status={n.status} data-negocio={n.id} data-destacado={brilho === n.id ? 'sim' : undefined}
         onDragStart={e => { setArrastando(n.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', n.id); }}
         onDragEnd={() => { setArrastando(null); setSobre(null); }}
-        className={`rounded-xl border border-gray-200 bg-white p-3 lg:p-2.5 shadow-sm ${arrastando === n.id ? 'opacity-50' : ''} ${somenteLeitura ? '' : 'cursor-grab'}`}>
+        className={`rounded-xl border bg-white p-3 lg:p-2.5 shadow-sm ${brilho === n.id ? 'border-indigo-600 ring-4 ring-indigo-300' : 'border-gray-200'} ${arrastando === n.id ? 'opacity-50' : ''} ${somenteLeitura ? '' : 'cursor-grab'}`}>
         <button onClick={() => abrirCartao(n)} className="block w-full text-left" aria-label={`Abrir ${n.titulo}`}>
           <p className="font-semibold text-gray-900 leading-snug lg:text-sm line-clamp-2">{n.titulo}</p>
           {rotuloFicha(n) && <p className="text-xs font-medium text-indigo-700">{rotuloFicha(n)}</p>}

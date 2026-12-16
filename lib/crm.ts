@@ -115,6 +115,8 @@ export interface Lembrete {
   chave: string;
   tipo: 'pedido' | 'orcamento' | 'parcela' | 'festa' | 'sinal' | 'recontratar' | 'followup' | 'saldo' | 'parado' | 'escala' | 'cache';
   clienteId: string;
+  /** Festa (negócio) a que o lembrete se refere; o sininho leva até o cartão dela. */
+  negocioId?: string;
   texto: string;
   /** Dias até a data que motivou o lembrete (negativo = já passou). Serve para ordenar. */
   urgencia: number;
@@ -146,7 +148,7 @@ export function calcularLembretes(clientes: Cliente[], negocios: Negocio[], hoje
   for (const n of negocios) {
     if (n.pedido_novo && n.status === 'contato' && nome.has(n.cliente_id)) {
       out.push({
-        chave: `pedido-${n.id}`, tipo: 'pedido', clienteId: n.cliente_id, urgencia: -2000,
+        chave: `pedido-${n.id}`, tipo: 'pedido', clienteId: n.cliente_id, negocioId: n.id, urgencia: -2000,
         texto: `Novo pedido de orçamento de ${nome.get(n.cliente_id)}${n.data_evento ? ` para ${formatDateBR(n.data_evento)}` : ''}. Responda logo: quem responde primeiro costuma fechar.`,
       });
     }
@@ -155,7 +157,7 @@ export function calcularLembretes(clientes: Cliente[], negocios: Negocio[], hoje
     if (n.status === 'fechado' && n.sinal_valor > 0 && !n.sinal_pago && nome.has(n.cliente_id)) {
       const dias = n.data_evento ? diasEntre(hoje, n.data_evento) : 999;
       out.push({
-        chave: `sinal-${n.id}`, tipo: 'sinal', clienteId: n.cliente_id, urgencia: dias,
+        chave: `sinal-${n.id}`, tipo: 'sinal', clienteId: n.cliente_id, negocioId: n.id, urgencia: dias,
         texto: `Cobrar o sinal de ${formatCurrencyBR(n.sinal_valor)} de ${nome.get(n.cliente_id)} (${n.titulo}${n.data_evento ? `, ${formatDateBR(n.data_evento)}` : ''}).`,
       });
     }
@@ -165,7 +167,7 @@ export function calcularLembretes(clientes: Cliente[], negocios: Negocio[], hoje
     // próximo passo marcado para hoje ou já vencido
     if (n.proximo_passo_em && n.proximo_passo_em <= hoje && n.status !== 'realizado') {
       out.push({
-        chave: `followup-${n.id}`, tipo: 'followup', clienteId: n.cliente_id, urgencia: diasEntre(hoje, n.proximo_passo_em) - 1000,
+        chave: `followup-${n.id}`, tipo: 'followup', clienteId: n.cliente_id, negocioId: n.id, urgencia: diasEntre(hoje, n.proximo_passo_em) - 1000,
         texto: `${n.proximo_passo?.trim() || 'Falar de novo'} com ${nome.get(n.cliente_id)} (${n.titulo}). Combinado para ${formatDateBR(n.proximo_passo_em)}.`,
       });
     } else if (emAberto(n) || n.status === 'contato') {
@@ -173,7 +175,7 @@ export function calcularLembretes(clientes: Cliente[], negocios: Negocio[], hoje
       const dias = diasNaEtapa(n);
       if (!n.proximo_passo_em && dias >= 3) {
         out.push({
-          chave: `parado-${n.id}`, tipo: 'parado', clienteId: n.cliente_id, urgencia: 500 - dias,
+          chave: `parado-${n.id}`, tipo: 'parado', clienteId: n.cliente_id, negocioId: n.id, urgencia: 500 - dias,
           texto: `${n.titulo} de ${nome.get(n.cliente_id)} está há ${dias} dias em "${STATUS[n.status]}" sem retorno. Que tal chamar?`,
         });
       }
@@ -181,7 +183,7 @@ export function calcularLembretes(clientes: Cliente[], negocios: Negocio[], hoje
     // festa fechada que precisa de freelancers e ainda não tem escala aberta
     if (n.status === 'fechado' && n.precisa_freelancer && !n.evento_id && n.data_evento && n.data_evento >= hoje) {
       out.push({
-        chave: `escala-${n.id}`, tipo: 'escala', clienteId: n.cliente_id, urgencia: diasEntre(hoje, n.data_evento) - 200,
+        chave: `escala-${n.id}`, tipo: 'escala', clienteId: n.cliente_id, negocioId: n.id, urgencia: diasEntre(hoje, n.data_evento) - 200,
         texto: `Abrir a escala de freelancers de ${n.titulo} (${nome.get(n.cliente_id)}, ${formatDateBR(n.data_evento)}). Ainda não foi para o painel de eventos.`,
       });
     }
@@ -190,7 +192,7 @@ export function calcularLembretes(clientes: Cliente[], negocios: Negocio[], hoje
       const falta = aReceber(n);
       if (falta > 0) {
         out.push({
-          chave: `saldo-${n.id}`, tipo: 'saldo', clienteId: n.cliente_id, urgencia: -500,
+          chave: `saldo-${n.id}`, tipo: 'saldo', clienteId: n.cliente_id, negocioId: n.id, urgencia: -500,
           texto: `Receber ${formatCurrencyBR(falta)} de ${nome.get(n.cliente_id)} (${n.titulo}${n.data_evento ? `, ${formatDateBR(n.data_evento)}` : ''}).`,
         });
       }
@@ -203,7 +205,7 @@ export function calcularLembretes(clientes: Cliente[], negocios: Negocio[], hoje
     const dias = diasEntre(hoje, aniv);
     if (dias >= 0 && dias <= 30) {
       out.push({
-        chave: `recontratar-${n.id}`, tipo: 'recontratar', clienteId: n.cliente_id, urgencia: dias,
+        chave: `recontratar-${n.id}`, tipo: 'recontratar', clienteId: n.cliente_id, negocioId: n.id, urgencia: dias,
         texto: `${nome.get(n.cliente_id)} comemorou com você em ${formatDateBR(n.data_evento)} (${n.titulo}). O aniversário é em ${formatDateBR(aniv)}: hora de oferecer de novo.`,
       });
     }

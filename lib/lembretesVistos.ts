@@ -1,27 +1,17 @@
 import type { Lembrete } from '@/lib/crm';
 
-/** Depois de vistos, os lembretes somem da lista depois deste tempo (24 horas). */
-export const PRAZO_LEMBRETE_VISTO_MS = 24 * 60 * 60 * 1000;
+/** Depois de lido, o lembrete some da lista depois deste tempo (24 horas). */
+export const PRAZO_LEMBRETE_LIDO_MS = 24 * 60 * 60 * 1000;
 
-type Vistos = Record<string, number>;
-const chaveArmazem = (empresaId: string) => `margenta-lembretes-vistos:${empresaId}`;
+/** chave do lembrete → quando foi lido (ms). Vem da tabela crm_notificacoes_lidas. */
+export type Lidas = Record<string, number>;
 
-export function lerVistos(empresaId: string): Vistos {
-  try {
-    const bruto = JSON.parse(localStorage.getItem(chaveArmazem(empresaId)) ?? '{}');
-    return bruto && typeof bruto === 'object' ? bruto as Vistos : {};
-  } catch { return {}; }
+/** Tira da lista os lembretes lidos há mais do que o prazo. */
+export function lembretesVisiveis(lembretes: Lembrete[], lidas: Lidas, agora: number): Lembrete[] {
+  return lembretes.filter(l => lidas[l.chave] === undefined || agora - lidas[l.chave] < PRAZO_LEMBRETE_LIDO_MS);
 }
 
-/** Marca como vistos os lembretes que ainda não tinham sido; guarda só os que continuam existindo. */
-export function marcarVistos(empresaId: string, atuais: Lembrete[], antigos: Vistos, agora: number): Vistos {
-  const novo: Vistos = {};
-  for (const l of atuais) novo[l.chave] = antigos[l.chave] ?? agora;
-  try { localStorage.setItem(chaveArmazem(empresaId), JSON.stringify(novo)); } catch { /* sem armazenamento: segue sem lembrar */ }
-  return novo;
-}
-
-/** Tira da lista os lembretes vistos há mais do que o prazo. */
-export function lembretesVisiveis(lembretes: Lembrete[], vistos: Vistos, agora: number): Lembrete[] {
-  return lembretes.filter(l => vistos[l.chave] === undefined || agora - vistos[l.chave] < PRAZO_LEMBRETE_VISTO_MS);
+/** Aonde o clique no lembrete leva: a festa no funil, ou a aba Equipe no caso de cachê. */
+export function destinoDoLembrete(l: Lembrete): { aba: 'funil' | 'equipe'; negocioId?: string } {
+  return l.tipo === 'cache' ? { aba: 'equipe' } : { aba: 'funil', negocioId: l.negocioId };
 }

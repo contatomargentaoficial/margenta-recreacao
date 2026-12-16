@@ -73,7 +73,7 @@ export function lembretesParcelas(clientes: Pick<Cliente, 'id' | 'nome'>[], nego
     const dias = diasEntre(hoje, p.vence_em);
     if (dias > 3) continue;
     out.push({
-      chave: `parcela-${p.id}`, tipo: 'parcela', clienteId: n.cliente_id, urgencia: dias - 600,
+      chave: `parcela-${p.id}`, tipo: 'parcela', clienteId: n.cliente_id, negocioId: n.id, urgencia: dias - 600,
       texto: `Cobrar a parcela ${p.numero}/${total.get(p.negocio_id)} de ${formatCurrencyBR(p.valor)} de ${nome.get(n.cliente_id)} (${n.titulo}): ${dias < 0 ? `venceu em ${formatDateBR(p.vence_em)}` : dias === 0 ? 'vence hoje' : `vence em ${formatDateBR(p.vence_em)}`}.`,
     });
   }

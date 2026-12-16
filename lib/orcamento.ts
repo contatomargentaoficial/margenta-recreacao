@@ -26,9 +26,9 @@ export function lembretesOrcamento(clientes: Pick<Cliente, 'id' | 'nome'>[], neg
     const n = neg.get(r.negocio_id);
     if (!n || !r.resposta || !nome.has(n.cliente_id) || n.status === 'fechado' || n.status === 'realizado' || n.status === 'perdido') continue;
     out.push(r.resposta === 'aceito'
-      ? { chave: `orc-aceito-${n.id}`, tipo: 'orcamento', clienteId: n.cliente_id, urgencia: -1900,
+      ? { chave: `orc-aceito-${n.id}`, tipo: 'orcamento', clienteId: n.cliente_id, negocioId: n.id, urgencia: -1900,
           texto: `${nome.get(n.cliente_id)} aceitou o orçamento de ${n.titulo}. Combine o sinal e feche a festa.` }
-      : { chave: `orc-ajuste-${n.id}`, tipo: 'orcamento', clienteId: n.cliente_id, urgencia: -1900,
+      : { chave: `orc-ajuste-${n.id}`, tipo: 'orcamento', clienteId: n.cliente_id, negocioId: n.id, urgencia: -1900,
           texto: `${nome.get(n.cliente_id)} pediu ajuste no orçamento de ${n.titulo}${r.resposta_recado ? `: "${r.resposta_recado}"` : ''}.` });
   }
   return out;
