@@ -26,7 +26,7 @@ test.describe('Link do orçamento para o cliente', () => {
     const emp = await criarEmpresa();
     await festaComOrcamento(emp);
     await entrarComoEmpresa(page, emp.email);
-    await page.goto('/proprietario/crm');
+    await page.goto('/proprietario/crm?aba=funil');
     await page.getByTestId('montar-orcamento').click();
     const form = page.getByTestId('form-orcamento');
     await form.getByTestId('orc-adicionar').selectOption({ label: 'Outro item (digitar)' });

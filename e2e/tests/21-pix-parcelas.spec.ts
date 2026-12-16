@@ -24,9 +24,8 @@ test.describe('Pix da empresa e parcelas', () => {
     const emp = await criarEmpresa();
     await festa(emp.id, { status: 'fechado', valor: 1000, sinal_valor: 200, data_evento: daquiADias(20) });
     await entrarComoEmpresa(page, emp.email);
-    await page.goto('/proprietario/crm');
+    await page.goto('/proprietario/crm?aba=servicos');
 
-    await page.getByRole('button', { name: 'Serviços e preços', exact: true }).click();
     await page.locator('#pix-chave').fill('financeiro@empresa.com');
     await page.locator('#pix-nome').fill('Festa Viva Ltda');
     await page.locator('#pix-cidade').fill('Sao Paulo');

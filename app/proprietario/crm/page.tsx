@@ -28,8 +28,17 @@ import { lembretesVisiveis, lerVistos, marcarVistos } from '@/lib/lembretesVisto
 import { lembretesCache, normalizarLinhas, type LinhaCache } from '@/lib/equipe';
 import { statusEfetivo, useAssinatura } from '@/components/PlanoBanner';
 import { AssinaturaTab } from '@/components/AssinaturaTab';
+import { ConfiguracaoTab, type SubConfig } from '@/components/crm/ConfiguracaoTab';
 
-type Aba = 'funil' | 'captacao' | 'servicos' | 'clientes' | 'agenda' | 'equipe' | 'lembretes' | 'painel' | 'vitrine' | 'assinatura';
+type Aba = 'agenda' | 'funil' | 'captacao' | 'clientes' | 'equipe' | 'painel' | 'vitrine' | 'configuracao' | 'lembretes';
+
+/** Aba de abertura: Agenda. O endereço aceita ?aba=funil, ?aba=servicos, ?aba=cadastro, ?aba=assinatura etc. */
+function abaDoEndereco(): { aba: Aba; sub: SubConfig } {
+  const p = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('aba');
+  if (p === 'servicos' || p === 'cadastro' || p === 'assinatura') return { aba: 'configuracao', sub: p };
+  const abas: Aba[] = ['agenda', 'funil', 'captacao', 'clientes', 'equipe', 'painel', 'vitrine', 'configuracao', 'lembretes'];
+  return { aba: abas.find(a => a === p) ?? 'agenda', sub: 'servicos' };
+}
 
 export default function CrmPage() {
   return <AuthGuard tipo="proprietario"><Crm /></AuthGuard>;
@@ -38,8 +47,11 @@ export default function CrmPage() {
 function Crm() {
   const { user, perfil } = useSessao();
   const empresa = perfil.empresa_nome || perfil.nome;
-  // O link "Ver assinatura" do painel abre direto nesta aba (?aba=assinatura).
-  const [aba, setAba] = useState<Aba>(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('aba') === 'assinatura' ? 'assinatura' : 'funil');
+  // O link "Ver assinatura" do painel abre direto em Configuração > Assinatura (?aba=assinatura).
+  const [inicio] = useState(abaDoEndereco);
+  const [aba, setAba] = useState<Aba>(inicio.aba);
+  const [sub, setSub] = useState<SubConfig>(inicio.sub);
+  const abrirAssinatura = () => { setSub('assinatura'); setAba('configuracao'); };
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [negocios, setNegocios] = useState<Negocio[]>([]);
   const [eventos, setEventos] = useState<EventoEscala[]>([]);
@@ -97,7 +109,7 @@ function Crm() {
   const todosLembretes = useMemo(() => [...calcularLembretes(clientes, negocios), ...lembretesOrcamento(clientes, negocios, resumos), ...lembretesParcelas(clientes, negocios, parcelas, hojeISO()), ...lembretesChecklist(clientes, negocios, checklist, hojeISO()), ...lembretesCache(caches)].sort((a, b) => a.urgencia - b.urgencia), [clientes, negocios, caches, resumos, parcelas, checklist]);
   const lembretes = useMemo(() => lembretesVisiveis(todosLembretes, vistos, agora), [todosLembretes, vistos, agora]);
   const novos = negocios.filter(n => n.pedido_novo).length;
-  const abas: [Aba, string][] = [['funil', `Funil${novos ? ` (${novos} novo${novos > 1 ? 's' : ''})` : ''}`], ['captacao', 'Captação'], ['servicos', 'Serviços e preços'], ['clientes', 'Clientes'], ['agenda', 'Agenda'], ['equipe', 'Equipe'], ['lembretes', `Lembretes${lembretes.length ? ` (${lembretes.length})` : ''}`], ['painel', 'Painel'], ['vitrine', 'Vitrine'], ['assinatura', 'Assinatura']];
+  const abas: [Aba, string][] = [['agenda', 'Agenda'], ['funil', `Funil${novos ? ` (${novos} novo${novos > 1 ? 's' : ''})` : ''}`], ['captacao', 'Captação'], ['clientes', 'Clientes'], ['equipe', 'Equipe'], ['painel', 'Painel'], ['vitrine', 'Vitrine'], ['configuracao', 'Configuração'], ['lembretes', `Lembretes${lembretes.length ? ` (${lembretes.length})` : ''}`]];
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -122,8 +134,8 @@ function Crm() {
             <Lock className="w-5 h-5 shrink-0 mt-0.5" aria-hidden />
             <p>
               <strong>Mensalidade em atraso: seus clientes estão guardados, mas só para consulta.</strong>{' '}
-              Para cadastrar, editar ou importar de novo, regularize o pagamento na aba{' '}
-              <button type="button" onClick={() => setAba('assinatura')} className="font-semibold underline">Assinatura</button>.
+              Para cadastrar, editar ou importar de novo, regularize o pagamento em Configuração, na aba{' '}
+              <button type="button" onClick={abrirAssinatura} className="font-semibold underline">Assinatura</button>.
             </p>
           </div>
         )}
@@ -137,13 +149,15 @@ function Crm() {
           <>
             {aba === 'funil' && <Funil empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} eventos={eventos} resumos={resumos} parcelas={parcelas} pix={pix} checklist={checklist} marca={marca} recarregar={carregar} somenteLeitura={somenteLeitura} />}
             {aba === 'captacao' && <CaptacaoTab empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} somenteLeitura={somenteLeitura} />}
-            {aba === 'servicos' && <div className="space-y-4"><PixCard key={pix?.chave ?? 'sem'} empresaId={user.id} pix={pix} somenteLeitura={somenteLeitura} onSalvo={carregar} /><ServicosTab empresaId={user.id} somenteLeitura={somenteLeitura} /></div>}
+            {aba === 'configuracao' && <ConfiguracaoTab sub={sub} setSub={setSub}
+              servicos={<div className="space-y-4"><PixCard key={pix?.chave ?? 'sem'} empresaId={user.id} pix={pix} somenteLeitura={somenteLeitura} onSalvo={carregar} /><ServicosTab empresaId={user.id} somenteLeitura={somenteLeitura} /></div>}
+              cadastro={<MarcaCard key={marca?.logo_path ?? marca?.cor ?? 'sem'} empresaId={user.id} empresa={empresa} marca={marca} somenteLeitura={somenteLeitura} onSalvo={carregar} />}
+              assinatura={<AssinaturaTab empresaId={user.id} />} />}
             {aba === 'painel' && <Painel clientes={clientes} negocios={negocios} caches={caches} />}
             {aba === 'clientes' && <ClientesTab empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} eventos={eventos} recarregar={carregar} somenteLeitura={somenteLeitura} />}
             {aba === 'agenda' && <AgendaTab clientes={clientes} negocios={negocios} eventos={eventos} />}
             {aba === 'equipe' && <EquipeTab linhas={caches} somenteLeitura={somenteLeitura} recarregar={carregar} />}
             {aba === 'vitrine' && <VitrineTab />}
-            {aba === 'assinatura' && <AssinaturaTab empresaId={user.id} cadastro={<MarcaCard key={marca?.logo_path ?? marca?.cor ?? 'sem'} empresaId={user.id} empresa={empresa} marca={marca} somenteLeitura={somenteLeitura} onSalvo={carregar} />} />}
             {aba === 'lembretes' && <LembretesTab lembretes={lembretes} abrirCliente={() => setAba('funil')} abrirEquipe={() => setAba('equipe')} />}
           </>
         )}

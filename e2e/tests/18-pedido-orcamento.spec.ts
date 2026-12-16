@@ -48,7 +48,7 @@ test.describe('Captação: página pública "Peça seu orçamento"', () => {
     const { data: negocios } = await admin().from('crm_negocios').select('status, pedido_novo, criancas, segmento').eq('empresa_id', emp.id);
     expect(negocios).toEqual([{ status: 'contato', pedido_novo: true, criancas: 15, segmento: 'Aniversário' }]);
 
-    await page.goto('/proprietario/crm');
+    await page.goto('/proprietario/crm?aba=funil');
     await expect(page.getByRole('button', { name: /^Funil \(1 novo\)/ })).toBeVisible();
     const coluna = page.getByTestId('coluna-contato');
     await expect(coluna.getByTestId('cartao')).toContainText('novo pedido');
