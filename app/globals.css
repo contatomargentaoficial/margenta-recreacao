@@ -53,3 +53,11 @@ body {
 @media (min-width: 1024px) {
   .container-app { padding-inline: 1.5rem; }
 }
+
+/* Folha do orçamento: some na tela e é a única coisa que sai na impressão (ou "salvar em PDF"). */
+#folha-orcamento { display: none; }
+@media print {
+  body > *:not(#folha-orcamento) { display: none !important; }
+  #folha-orcamento { display: block; }
+  body { background: #fff !important; padding: 0 !important; }
+}
