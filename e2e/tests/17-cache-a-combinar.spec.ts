@@ -45,7 +45,7 @@ test.describe('Cachê a combinar', () => {
     const empresa = await criarEmpresa();
     await ativarPlano(empresa.id);
     const r = await criarRecreador({ talentos: [talento] });
-    const ev = await criarEvento(empresa.id, talento, { data_evento: daquiADias(0), vagas_por_talento: [{ talento, vagas: 1, a_combinar: true }] });
+    const ev = await criarEvento(empresa.id, talento, { data_evento: daquiADias(0), hora_inicio: '00:00', hora_fim: '23:59', vagas_por_talento: [{ talento, vagas: 1, a_combinar: true }] });
     await convidar(ev.id, [r.profissional_id]);
 
     // recreador: vê "A combinar" e confirma normalmente
