@@ -54,9 +54,9 @@ test.describe('Pix da empresa e parcelas', () => {
     expect(texto).toContain('br.gov.bcb.pix');
     await expect(form.getByTestId('cobrar-sinal')).toBeVisible();
 
-    await form.getByLabel('Parcela 1 paga').check();
+    await form.getByLabel('Parcela 1 paga').click();
     await expect.poll(async () => Number((await admin().from('crm_negocios').select('parcelas_pagas').eq('empresa_id', emp.id).single()).data?.parcelas_pagas)).toBe(400);
-    await form.getByLabel('Parcela 2 paga').check();
+    await form.getByLabel('Parcela 2 paga').click();
     await expect.poll(async () => (await admin().from('crm_negocios').select('saldo_pago').eq('empresa_id', emp.id).single()).data?.saldo_pago).toBe(true);
   });
 
