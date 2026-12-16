@@ -2,6 +2,21 @@
 
 @theme {
   --font-sans: var(--font-inter);
+
+  /* Cor da Margenta (magenta #d6006f, a mesma da página inicial). O sistema usa as classes "indigo-*";
+     aqui elas passam a ser a paleta magenta, então botões, abas, topo e destaques mudam juntos.
+     Texto branco sobre o 600 tem contraste 5,1:1 (passa no mínimo de 4,5:1). */
+  --color-indigo-50: #fff0f7;
+  --color-indigo-100: #ffe1ef;
+  --color-indigo-200: #ffc3e0;
+  --color-indigo-300: #ff94c8;
+  --color-indigo-400: #ff3d9a;
+  --color-indigo-500: #ec0a82;
+  --color-indigo-600: #d6006f;
+  --color-indigo-700: #b00059;
+  --color-indigo-800: #8a0047;
+  --color-indigo-900: #6b0038;
+  --color-indigo-950: #440023;
 }
 
 :root {

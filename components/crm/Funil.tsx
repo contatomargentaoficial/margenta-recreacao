@@ -115,7 +115,7 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos
     const dias = diasNaEtapa(n);
     const passoVencido = !!n.proximo_passo_em && n.proximo_passo_em <= hoje && n.status !== 'realizado';
     const selos: { texto: string; cor: string }[] = [];
-    if (n.pedido_novo) selos.push({ texto: 'novo pedido', cor: 'bg-pink-600 text-white' });
+    if (n.pedido_novo) selos.push({ texto: 'novo pedido', cor: 'bg-orange-700 text-white' });
     const orc = resumo.get(n.id);
     if (orc?.resposta === 'aceito') selos.push({ texto: 'cliente aceitou o orçamento', cor: 'bg-emerald-600 text-white' });
     else if (orc?.resposta === 'ajuste') selos.push({ texto: 'cliente pediu ajuste', cor: 'bg-amber-500 text-white' });
@@ -162,7 +162,7 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos
         )}
         {c && confirmado(n) && (
           <button onClick={() => setListando(n.id)} data-testid="checklist-abrir"
-            className="mt-2 w-full rounded-lg border border-violet-600 bg-white px-2 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">
+            className="mt-2 w-full rounded-lg border border-indigo-600 bg-white px-2 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">
             {(() => { const l = checklist.filter(i => i.negocio_id === n.id); return l.length ? `Checklist (${textoFeitos(l)})` : 'Checklist da festa'; })()}
           </button>
         )}

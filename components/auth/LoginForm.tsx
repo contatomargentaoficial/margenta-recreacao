@@ -23,7 +23,7 @@ type Modo = 'entrar' | 'cadastrar' | 'novaSenha';
 
 const VISUAL = {
   proprietario: {
-    fundo: 'from-violet-700 via-indigo-700 to-indigo-900',
+    fundo: 'from-indigo-600 via-indigo-800 to-indigo-950',
     selo: 'Área da empresa',
     icone: Briefcase,
     subtitulo: 'Crie eventos e escale sua equipe em segundos.',
@@ -31,7 +31,7 @@ const VISUAL = {
     outro: { texto: 'É recreador?', link: 'Entre na área do recreador' },
   },
   recreador: {
-    fundo: 'from-fuchsia-600 via-violet-600 to-indigo-700',
+    fundo: 'from-indigo-500 via-indigo-600 to-indigo-800',
     selo: 'App do recreador',
     icone: Smile,
     subtitulo: 'Gratuito para sempre. Receba convites e organize sua agenda.',
