@@ -14,14 +14,12 @@ export function Sobreposicao({ onClose, className, children, ...resto }: {
   const sujo = useRef(false);
   const [perguntando, setPerguntando] = useState(false);
   const pedirFechar = () => { if (sujo.current) setPerguntando(true); else onClose(); };
-  const pedirRef = useRef(pedirFechar);
-  pedirRef.current = pedirFechar;
 
   useEffect(() => {
-    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') pedirRef.current(); };
+    const tecla = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (sujo.current) setPerguntando(true); else onClose(); } };
     document.addEventListener('keydown', tecla);
     return () => document.removeEventListener('keydown', tecla);
-  }, []);
+  }, [onClose]);
 
   const marcarSujo = (e: React.SyntheticEvent) => {
     const t = e.target as HTMLInputElement;
