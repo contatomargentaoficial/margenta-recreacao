@@ -33,8 +33,10 @@ export async function POST(request: Request) {
   if (!dados) return falha('cadastro_incompleto', 409);
 
   try {
-    const { data: atual } = await db.from('assinaturas').select('provedor, provedor_assinatura_id').eq('empresa_id', uid).maybeSingle();
-    let assinaturaId = atual?.provedor === 'asaas' ? atual.provedor_assinatura_id : null;
+    const { data: atual, error: erroAssinatura } = await db.from('assinaturas').select('provedor, provedor_assinatura_id, cancelada_em').eq('empresa_id', uid).maybeSingle();
+    // Sem ler a assinatura atual não dá para saber se já existe uma: não cria outra por engano.
+    if (erroAssinatura) return falha('falha_banco', 500);
+    let assinaturaId = atual?.provedor === 'asaas' && !atual.cancelada_em ? atual.provedor_assinatura_id : null;
 
     if (!assinaturaId) {
       // Cliente no Asaas (reaproveita se já existe), identificado pelo id da empresa

@@ -10,7 +10,7 @@ import { AuthGuard, useSessao } from '@/components/auth/AuthGuard';
 import { sair } from '@/lib/auth';
 import { FuncoesEvento, novaFuncao, type Funcao } from '@/components/FuncoesEvento';
 import { definirVagasEvento, dispararConvitesParaEvento, traduzirErro, type VagaTalento } from '@/lib/api';
-import { PlanoBanner, ModalPagamentoPix, useAssinatura, podeCriarEvento, mensagemLimitePlano } from '@/components/PlanoBanner';
+import { PlanoBanner, ModalPagamentoPix, ModalCancelarAssinatura, useAssinatura, podeCriarEvento, mensagemLimitePlano } from '@/components/PlanoBanner';
 import { toast } from 'sonner';
 import { CaixaAvisos } from '@/components/CaixaAvisos';
 import { HistoricoPagamentos } from '@/components/HistoricoPagamentos';
@@ -125,6 +125,7 @@ function PainelProprietario() {
   const [temFavoritos, setTemFavoritos] = useState(false);
   const { assinatura, recarregar: recarregarAssinatura } = useAssinatura(user.id);
   const [showAssinatura, setShowAssinatura] = useState(false);
+  const [showCancelar, setShowCancelar] = useState(false);
   const [formData, setFormData] = useState<FormData>(FORM_VAZIO);
   /** Atalho do painel Margenta: só aparece para quem está na tabela admins. */
   const [ehAdmin, setEhAdmin] = useState(false);
@@ -351,7 +352,11 @@ function PainelProprietario() {
 
       <main className="container-app px-4 py-6">
         <CompletarCadastroEmpresa userId={user.id} />
-        <PlanoBanner assinatura={assinatura} abrirPagamento={() => setShowAssinatura(true)} />
+        <PlanoBanner assinatura={assinatura} abrirPagamento={() => setShowAssinatura(true)} abrirCancelamento={() => setShowCancelar(true)} />
+        {showCancelar && (
+          <ModalCancelarAssinatura acessoAte={assinatura?.proximo_vencimento ?? null}
+            onClose={() => setShowCancelar(false)} onCancelada={recarregarAssinatura} />
+        )}
         <div className="mb-6 empty:hidden"><CaixaAvisos aoMudar={() => carregarEventos(true)} /></div>
         {showAssinatura && (
           <ModalPagamentoPix empresaId={user.id} valor={assinatura?.valor ?? 150}

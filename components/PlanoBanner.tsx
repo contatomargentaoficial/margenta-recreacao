@@ -17,6 +17,8 @@ export interface Assinatura {
   eventos_criados: number;
   proximo_vencimento: string | null;
   pagamento_informado_em: string | null;
+  provedor?: string;
+  cancelada_em?: string | null;
 }
 
 /** Lê a assinatura da empresa logada (RLS só deixa ver a própria). */
@@ -27,7 +29,7 @@ export function useAssinatura(userId: string) {
     let ativo = true;
     supabase
       .from('assinaturas')
-      .select('status, valor, eventos_criados, proximo_vencimento, pagamento_informado_em')
+      .select('status, valor, eventos_criados, proximo_vencimento, pagamento_informado_em, provedor, cancelada_em')
       .eq('empresa_id', userId)
       .maybeSingle()
       .then(({ data, error }) => {
@@ -46,7 +48,7 @@ const hojeBR = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America
 
 /** Status real: 'ativa' com vencimento no passado já conta como 'atrasada' (o banco faz o mesmo). */
 export function statusEfetivo(a: Assinatura): StatusPlano {
-  if (a.status === 'ativa' && a.proximo_vencimento && a.proximo_vencimento < hojeBR()) return 'atrasada';
+  if (a.status === 'ativa' && a.proximo_vencimento && a.proximo_vencimento < hojeBR()) return a.cancelada_em ? 'cancelada' : 'atrasada';
   return a.status;
 }
 
@@ -69,25 +71,45 @@ export function mensagemLimitePlano(err: unknown): string | null {
 
 const real = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-export function PlanoBanner({ assinatura, abrirPagamento }: { assinatura: Assinatura | null; abrirPagamento: () => void }) {
+export function PlanoBanner({ assinatura, abrirPagamento, abrirCancelamento }: { assinatura: Assinatura | null; abrirPagamento: () => void; abrirCancelamento?: () => void }) {
   if (!assinatura) return null;
   const status = statusEfetivo(assinatura);
   const { valor, proximo_vencimento, pagamento_informado_em } = assinatura;
 
+  if (status === 'ativa' && assinatura.cancelada_em) {
+    return (
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-amber-50 border border-amber-200 p-4 text-sm text-amber-900">
+        <span className="flex items-center gap-2">
+          <Clock className="w-5 h-5 shrink-0" />
+          Assinatura cancelada. Você não será mais cobrado e continua com acesso{proximo_vencimento ? ` até ${formatDateBR(proximo_vencimento)}` : ''}.
+        </span>
+        <Button size="sm" variant="outline" onClick={abrirPagamento} className="shrink-0">Assinar novamente</Button>
+      </div>
+    );
+  }
+
   if (status === 'ativa') {
+    const cartao = assinatura.provedor === 'asaas';
     return (
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl bg-emerald-50 border border-emerald-200 p-4 text-sm text-emerald-800">
         <span className="flex items-center gap-2">
           <CheckCircle className="w-5 h-5 shrink-0" />
-          Plano ativo ({real(valor)}/mês){proximo_vencimento ? `, pago até ${formatDateBR(proximo_vencimento)}` : ''}.
+          {cartao
+            ? `Plano ativo (${real(VALOR_CARTAO)}/mês no cartão). Renova automaticamente todo mês${proximo_vencimento ? `; pago até ${formatDateBR(proximo_vencimento)}` : ''}. Você pode cancelar quando quiser.`
+            : `Plano ativo (${real(valor)}/mês)${proximo_vencimento ? `, pago até ${formatDateBR(proximo_vencimento)}` : ''}.`}
         </span>
-        <Button size="sm" variant="outline" onClick={abrirPagamento} className="shrink-0">Pagar próximo mês</Button>
+        {cartao
+          ? abrirCancelamento && <Button size="sm" variant="outline" onClick={abrirCancelamento} className="shrink-0">Cancelar assinatura</Button>
+          : <Button size="sm" variant="outline" onClick={abrirPagamento} className="shrink-0">Pagar próximo mês</Button>}
       </div>
     );
   }
 
   const atrasada = status === 'atrasada';
-  const texto = pagamento_informado_em
+  const cancelada = status === 'cancelada' && !!assinatura.cancelada_em;
+  const texto = cancelada
+    ? 'Sua assinatura foi cancelada e não há novas cobranças. Para voltar a criar eventos, assine novamente.'
+    : pagamento_informado_em
     ? 'Recebemos seu aviso de pagamento. Assim que o PIX for conferido, seu plano é liberado.'
     : atrasada
       ? 'Sua mensalidade está em atraso. Novos eventos estão bloqueados até o pagamento.'
@@ -101,7 +123,7 @@ export function PlanoBanner({ assinatura, abrirPagamento }: { assinatura: Assina
         {pagamento_informado_em ? <Clock className="w-5 h-5 shrink-0" /> : atrasada ? <AlertTriangle className="w-5 h-5 shrink-0" /> : <CreditCard className="w-5 h-5 shrink-0" />} {texto}
       </span>
       {!pagamento_informado_em && (
-        <Button size="sm" onClick={abrirPagamento} className="shrink-0">{atrasada ? 'Pagar agora' : 'Assinar plano'}</Button>
+        <Button size="sm" onClick={abrirPagamento} className="shrink-0">{atrasada ? 'Pagar agora' : cancelada ? 'Assinar novamente' : 'Assinar plano'}</Button>
       )}
     </div>
   );
@@ -174,7 +196,7 @@ export function ModalPagamentoPix({ empresaId, valor, onClose, onInformado }: {
 
         <div className="mb-5 rounded-xl border border-indigo-200 bg-indigo-50 p-4">
           <p className="text-sm font-semibold text-indigo-900">Cartão de crédito: {real(VALOR_CARTAO)}/mês</p>
-          <p className="mb-3 text-xs text-indigo-800">Renova sozinho todo mês. Você digita o cartão na página segura do Asaas, e a liberação é automática.</p>
+          <p className="mb-3 text-xs text-indigo-800">Renova automaticamente todo mês até você cancelar. Para cancelar, é só clicar em &quot;Cancelar assinatura&quot; aqui no painel, a qualquer momento, e o acesso continua até o fim do período já pago. Você digita o cartão na página segura do Asaas, e a liberação é automática.</p>
           <Button type="button" onClick={pagarComCartao} disabled={abrindoCartao}>
             {abrindoCartao ? <Loader2 className="w-4 h-4 animate-spin" /> : <><CreditCard className="w-4 h-4 mr-1" />Pagar com cartão</>}
           </Button>
@@ -207,6 +229,54 @@ export function ModalPagamentoPix({ empresaId, valor, onClose, onInformado }: {
               {enviando ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Já paguei'}
             </Button>
           )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** Confirmação de cancelamento da assinatura no cartão. */
+export function ModalCancelarAssinatura({ acessoAte, onClose, onCancelada }: {
+  acessoAte: string | null; onClose: () => void; onCancelada: () => void;
+}) {
+  const [enviando, setEnviando] = useState(false);
+  const [erro, setErro] = useState('');
+
+  const cancelar = async () => {
+    setErro('');
+    setEnviando(true);
+    try {
+      const { data: sessao } = await supabase.auth.getSession();
+      const resp = await fetch('/api/asaas/cancelar', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${sessao.session?.access_token ?? ''}` },
+      });
+      const corpo = await resp.json().catch(() => ({}));
+      if (resp.ok) { onCancelada(); onClose(); return; }
+      setErro(`Não foi possível cancelar agora (código: ${corpo.erro ?? resp.status}). Tente novamente em alguns minutos.`);
+    } catch {
+      setErro('Sem conexão. Tente novamente.');
+    } finally {
+      setEnviando(false);
+    }
+  };
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="titulo-cancelar">
+      <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+        <h2 id="titulo-cancelar" className="mb-2 text-lg font-bold text-gray-900">Cancelar assinatura?</h2>
+        <ul className="mb-4 list-disc space-y-1 pl-5 text-sm text-gray-700">
+          <li>Não haverá novas cobranças no seu cartão.</li>
+          <li>Você continua com todos os recursos{acessoAte ? ` até ${formatDateBR(acessoAte)}` : ' até o fim do período já pago'}.</li>
+          <li>Depois disso, não será possível criar novos eventos. Seus dados ficam guardados.</li>
+          <li>Você pode assinar de novo quando quiser.</li>
+        </ul>
+        {erro && <p className="mb-3 text-sm text-rose-600" role="alert">{erro}</p>}
+        <div className="flex justify-end gap-2">
+          <Button type="button" variant="outline" onClick={onClose}>Manter assinatura</Button>
+          <Button type="button" onClick={cancelar} disabled={enviando}>
+            {enviando ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Cancelar assinatura'}
+          </Button>
         </div>
       </div>
     </div>
