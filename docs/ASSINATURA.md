@@ -43,4 +43,4 @@ no Mercado Pago e uma rota de webhook que chama a mesma lógica de `admin_libera
 - Migração: `20270103_asaas_cartao.sql` (NÃO aplicar sem aprovação).
 - Variáveis na Vercel: `ASAAS_API_KEY`, `ASAAS_BASE_URL` (sandbox `https://api-sandbox.asaas.com/v3`; produção `https://api.asaas.com/v3`), `ASAAS_WEBHOOK_TOKEN` (inventar um texto longo e colar o mesmo no webhook do Asaas), `SUPABASE_SERVICE_ROLE_KEY` (já existe).
 - Webhook no Asaas: URL `https://<site>/api/asaas/webhook`, eventos de cobrança, token igual ao `ASAAS_WEBHOOK_TOKEN`.
-- Cancelar o cartão (por enquanto): cancelar a assinatura no painel do Asaas.
+- Cancelar o cartão: botão "Cancelar assinatura" na faixa do plano (`/api/asaas/cancelar`). Apaga a assinatura no Asaas (sem novas cobranças), marca `cancelada_em` e mantém o acesso até `proximo_vencimento`; depois o status vira `cancelada`. "Assinar novamente" cria uma assinatura nova. Migração: `20270105_cancelar_assinatura_cartao.sql` (NÃO aplicar antes de aprovar; aplicar ANTES do deploy).
