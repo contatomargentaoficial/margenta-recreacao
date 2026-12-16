@@ -111,7 +111,7 @@ export function diasNaEtapa(n: Negocio, agora = Date.now()): number {
 
 export interface Lembrete {
   chave: string;
-  tipo: 'pedido' | 'sinal' | 'recontratar' | 'followup' | 'saldo' | 'parado' | 'escala' | 'cache';
+  tipo: 'pedido' | 'orcamento' | 'sinal' | 'recontratar' | 'followup' | 'saldo' | 'parado' | 'escala' | 'cache';
   clienteId: string;
   texto: string;
   /** Dias até a data que motivou o lembrete (negativo = já passou). Serve para ordenar. */

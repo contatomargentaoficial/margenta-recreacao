@@ -4,13 +4,15 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
-import { MessageCircle, Printer, Trash2 } from 'lucide-react';
+import { Link2, MessageCircle, Printer, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { formatCurrencyBR, formatDateBR, hojeISO, linkWhatsApp, telefoneWhatsApp } from '@/lib/utils';
 import { mensagemErroCrm, type Cliente, type Negocio } from '@/lib/crm';
-import { UNIDADES, mensagemErroOrcamento, numeroBR, qtdTexto, subtotalItens, textoOrcamentoItens, totalOrcamento, validadePadrao, type ItemOrcamento, type Orcamento, type Servico } from '@/lib/orcamento';
+import { UNIDADES, linkOrcamento, mensagemErroOrcamento, numeroBR, qtdTexto, subtotalItens, textoOrcamentoItens, totalOrcamento, validadePadrao, type ItemOrcamento, type Orcamento, type Servico } from '@/lib/orcamento';
 import { Modal, campoClasse } from './Modal';
 
+interface Info { token: string; link_ativo: boolean; resposta: 'aceito' | 'ajuste' | null; resposta_recado: string | null; abertos: number }
+const INFO_COLUNAS = 'token, link_ativo, resposta, resposta_recado, abertos';
 interface Linha { nome: string; unidade: string; preco: string; qtd: string }
 const NOVA = '__nova__';
 const num = (s: string) => numeroBR(s);
@@ -29,18 +31,20 @@ export function FormOrcamento({ negocio, cliente, empresa, onClose, onSalvo }: {
   const [validade, setValidade] = useState(validadePadrao(hojeISO()));
   const [obs, setObs] = useState('');
   const [salvando, setSalvando] = useState(false);
+  const [info, setInfo] = useState<Info | null>(null);
 
   useEffect(() => {
     let vivo = true;
     Promise.all([
       supabase.from('crm_servicos').select('id, nome, preco, unidade').order('nome'),
-      supabase.from('crm_orcamentos').select('itens, desconto, total, validade, observacoes, enviado_em').eq('negocio_id', negocio.id).maybeSingle(),
+      supabase.from('crm_orcamentos').select(`itens, desconto, total, validade, observacoes, enviado_em, ${INFO_COLUNAS}`).eq('negocio_id', negocio.id).maybeSingle(),
     ]).then(([s, o]) => {
       if (!vivo) return;
       const cat = ((s.data as Servico[]) ?? []).map(x => ({ ...x, preco: Number(x.preco) }));
       setCatalogo(cat);
-      const orc = o.data as Orcamento | null;
+      const orc = o.data as (Orcamento & Info) | null;
       if (orc) {
+        setInfo({ token: orc.token, link_ativo: orc.link_ativo, resposta: orc.resposta, resposta_recado: orc.resposta_recado, abertos: orc.abertos });
         setLinhas(orc.itens.map(paraLinha));
         setDesconto(orc.desconto ? String(orc.desconto).replace('.', ',') : '');
         if (orc.validade) setValidade(orc.validade);
@@ -88,7 +92,31 @@ export function FormOrcamento({ negocio, cliente, empresa, onClose, onSalvo }: {
     });
     setSalvando(false);
     if (error) { toast.error(mensagemErroOrcamento(error.message, mensagemErroCrm(error, 'Não foi possível salvar o orçamento.'))); return false; }
+    const { data } = await supabase.from('crm_orcamentos').select(INFO_COLUNAS).eq('negocio_id', negocio.id).maybeSingle();
+    if (data) setInfo(data as Info);
     return true;
+  };
+
+  /** Salva e devolve o link do cliente (ou null se o link está desligado). */
+  const linkAtual = async (): Promise<string | null> => {
+    const { data } = await supabase.from('crm_orcamentos').select('token, link_ativo').eq('negocio_id', negocio.id).maybeSingle();
+    const d = data as { token: string; link_ativo: boolean } | null;
+    return d?.link_ativo ? linkOrcamento(window.location.origin, d.token) : null;
+  };
+  const copiarLink = async () => {
+    if (!(await gravar())) return;
+    const l = await linkAtual();
+    if (!l) { toast.error('O link está desligado. Religue para copiar.'); return; }
+    try { await navigator.clipboard.writeText(l); toast.success('Link copiado. Cole no WhatsApp, e-mail ou onde quiser.'); }
+    catch { toast.error('Não consegui copiar. Selecione o link e copie.'); }
+    onSalvo();
+  };
+  const alternarLink = async () => {
+    if (!info) return;
+    const { error } = await supabase.from('crm_orcamentos').update({ link_ativo: !info.link_ativo }).eq('negocio_id', negocio.id);
+    if (error) { toast.error(mensagemErroCrm(error, 'Não foi possível mudar o link.')); return; }
+    setInfo({ ...info, link_ativo: !info.link_ativo });
+    toast.success(info.link_ativo ? 'Link desligado: o cliente não consegue mais abrir.' : 'Link religado.');
   };
 
   const dados = { negocio, itens, desconto: desc, sinal: sin, validade: validade || null, observacoes: obs };
@@ -99,7 +127,8 @@ export function FormOrcamento({ negocio, cliente, empresa, onClose, onSalvo }: {
     // Abre a aba já no clique (senão o navegador bloqueia) e preenche o endereço depois de salvar.
     const aba = window.open('', '_blank');
     if (!(await gravar())) { aba?.close(); return; }
-    const url = linkWhatsApp(textoOrcamentoItens(cliente, empresa, dados), cliente.telefone);
+    const link = await linkAtual();
+    const url = linkWhatsApp(textoOrcamentoItens(cliente, empresa, { ...dados, link: link ?? undefined }), cliente.telefone);
     if (aba) aba.location.replace(url); else window.open(url, '_blank');
     await supabase.from('crm_orcamentos').update({ enviado_em: new Date().toISOString() }).eq('negocio_id', negocio.id);
     toast.success('Orçamento salvo. Confira a mensagem no WhatsApp e envie.');
@@ -165,8 +194,17 @@ export function FormOrcamento({ negocio, cliente, empresa, onClose, onSalvo }: {
             {wa
               ? <Button variant="success" onClick={enviarWhatsApp} disabled={salvando} data-testid="orc-whatsapp"><MessageCircle className="w-4 h-4" /> Enviar pelo WhatsApp</Button>
               : <p className="self-center text-xs text-gray-500">Cadastre o WhatsApp do cliente para enviar daqui.</p>}
+            <Button variant="secondary" onClick={copiarLink} disabled={salvando} data-testid="orc-copiar-link"><Link2 className="w-4 h-4" /> Copiar link para o cliente</Button>
             <Button variant="secondary" onClick={imprimir} disabled={salvando} data-testid="orc-imprimir"><Printer className="w-4 h-4" /> Imprimir ou salvar em PDF</Button>
           </div>
+          {info && (
+            <div className="rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700" data-testid="orc-link-status">
+              {info.resposta === 'aceito' && <p className="font-semibold text-emerald-700">O cliente aceitou este orçamento.</p>}
+              {info.resposta === 'ajuste' && <p className="font-semibold text-amber-700">O cliente pediu ajuste{info.resposta_recado ? `: "${info.resposta_recado}"` : '.'} Mude o orçamento e salve para enviar a nova versão.</p>}
+              {!info.resposta && <p>{info.abertos > 0 ? `O cliente já abriu o link (${info.abertos} ${info.abertos > 1 ? 'vezes' : 'vez'}).` : 'O cliente ainda não abriu o link.'}</p>}
+              <button type="button" onClick={alternarLink} className="mt-1 font-semibold text-indigo-700 underline">{info.link_ativo ? 'Desligar o link do cliente' : 'Religar o link do cliente'}</button>
+            </div>
+          )}
           <p className="text-xs text-gray-500">Ao salvar, o valor e o sinal da festa passam a ser os deste orçamento.</p>
           {typeof document !== 'undefined' && createPortal(<Folha empresa={empresa} cliente={cliente} d={dados} total={total} sub={sub} />, document.body)}
         </div>

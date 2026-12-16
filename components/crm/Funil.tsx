@@ -9,6 +9,7 @@ import { formatCurrencyBR, formatDateBR, hojeISO, linkWhatsApp, telefoneWhatsApp
 import { ETAPAS, ORIGENS, rotuloFicha, STATUS, aReceber, abrirEscala, confirmado, diasNaEtapa, mensagemErroCrm, mensagemResposta, podeAbrirEscala, precisaFreelancer, type Cliente, type EventoEscala, type Negocio, type StatusNegocio } from '@/lib/crm';
 import { FormNegocio } from './FormNegocio';
 import { FormOrcamento } from './FormOrcamento';
+import type { ResumoOrcamento } from '@/lib/orcamento';
 import { avisarRecreadores } from '@/lib/push';
 
 const COR: Record<StatusNegocio, string> = {
@@ -18,8 +19,8 @@ const COR: Record<StatusNegocio, string> = {
 type Aberto = { negocio: Negocio | null; statusInicial?: StatusNegocio };
 
 /** Funil de negócios (kanban): do primeiro contato até a festa realizada e paga. */
-export function Funil({ empresaId, empresa, clientes, negocios, eventos, recarregar, somenteLeitura }: {
-  empresaId: string; empresa: string; clientes: Cliente[]; negocios: Negocio[]; eventos: EventoEscala[]; recarregar: () => void; somenteLeitura: boolean;
+export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos, recarregar, somenteLeitura }: {
+  empresaId: string; empresa: string; clientes: Cliente[]; negocios: Negocio[]; eventos: EventoEscala[]; resumos: ResumoOrcamento[]; recarregar: () => void; somenteLeitura: boolean;
 }) {
   const hoje = hojeISO();
   const [aberto, setAberto] = useState<Aberto | null>(null);
@@ -29,6 +30,7 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, recarre
   const [verPerdidos, setVerPerdidos] = useState(false);
   const [etapaCelular, setEtapaCelular] = useState<StatusNegocio>('contato');
   const cliente = useMemo(() => new Map(clientes.map(c => [c.id, c])), [clientes]);
+  const resumo = useMemo(() => new Map(resumos.map(r => [r.negocio_id, r])), [resumos]);
   const evento = useMemo(() => new Map(eventos.map(e => [e.id, e])), [eventos]);
   const perdidos = negocios.filter(n => n.status === 'perdido');
 
@@ -90,6 +92,10 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, recarre
     const passoVencido = !!n.proximo_passo_em && n.proximo_passo_em <= hoje && n.status !== 'realizado';
     const selos: { texto: string; cor: string }[] = [];
     if (n.pedido_novo) selos.push({ texto: 'novo pedido', cor: 'bg-pink-600 text-white' });
+    const orc = resumo.get(n.id);
+    if (orc?.resposta === 'aceito') selos.push({ texto: 'cliente aceitou o orçamento', cor: 'bg-emerald-600 text-white' });
+    else if (orc?.resposta === 'ajuste') selos.push({ texto: 'cliente pediu ajuste', cor: 'bg-amber-500 text-white' });
+    else if (orc && orc.abertos > 0 && ['contato', 'orcamento', 'negociando'].includes(n.status)) selos.push({ texto: 'cliente abriu o orçamento', cor: 'bg-cyan-100 text-cyan-800' });
     if (passoVencido) selos.push({ texto: n.proximo_passo_em === hoje ? 'follow-up hoje' : 'follow-up atrasado', cor: 'bg-rose-100 text-rose-800' });
     if (n.status === 'fechado' && n.sinal_valor > 0 && !n.sinal_pago) selos.push({ texto: 'sinal pendente', cor: 'bg-amber-100 text-amber-800' });
     if (n.status === 'fechado' && precisaFreelancer(n)) {
