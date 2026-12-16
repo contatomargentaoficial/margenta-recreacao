@@ -145,7 +145,7 @@ export function ModalPagamentoPix({ empresaId, valor, onClose, onInformado }: {
         ? 'Complete o cadastro da empresa (CPF ou CNPJ e endereço) para pagar no cartão.'
         : corpo.erro === 'cartao_nao_configurado'
           ? 'O pagamento por cartão ainda não está disponível. Use o PIX.'
-          : 'Não foi possível abrir o pagamento no cartão. Tente novamente ou use o PIX.');
+          : `Não foi possível abrir o pagamento no cartão (código: ${corpo.erro ?? resp.status}). Tente novamente ou use o PIX.`);
     } finally {
       setAbrindoCartao(false);
     }
