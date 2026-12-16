@@ -13,6 +13,7 @@ import { definirVagasEvento, dispararConvitesParaEvento, traduzirErro, type Vaga
 import { PlanoBanner, ModalPagamentoPix, precisaAviso, useAssinatura, podeCriarEvento, mensagemLimitePlano } from '@/components/PlanoBanner';
 import { toast } from 'sonner';
 import { CaixaAvisos } from '@/components/CaixaAvisos';
+import { NotificacoesSino } from '@/components/NotificacoesSino';
 import { Skeleton, SkeletonCartoes } from '@/components/ui/Skeleton';
 import { useLockScroll } from '@/lib/useLockScroll';
 import { avisarRecreadores } from '@/lib/push';
@@ -332,6 +333,7 @@ function PainelProprietario() {
               <h1 className="font-bold text-lg">Margenta Recreação</h1>
               <p className="text-xs text-indigo-100">{nomeEmpresa}</p>
             </div>
+            <NotificacoesSino empresaId={user.id} />
           </div>
           <div className="flex gap-2">
             {ehAdmin && (

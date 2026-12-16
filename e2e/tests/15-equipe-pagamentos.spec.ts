@@ -35,8 +35,9 @@ test.describe('Equipe e folha', () => {
     await expect(page.getByTestId('equipe-recreador')).toContainText(r.nome);
 
     // lembrete a partir do dia da festa
-    await page.getByRole('button', { name: /^Lembretes/ }).click();
+    await page.getByTestId('sino').click();
     await expect(page.getByTestId('lembrete').filter({ hasText: `Pagar o cachê de ${r.nome}` })).toBeVisible();
+    await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Equipe', exact: true }).click();
     await page.getByRole('button', { name: new RegExp(`Ajustar valor de ${r.nome} em ${hoje.titulo}`) }).click();

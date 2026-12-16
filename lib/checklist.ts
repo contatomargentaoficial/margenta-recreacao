@@ -61,13 +61,13 @@ export function lembretesChecklist(clientes: Pick<Cliente, 'id' | 'nome'>[], neg
     const cliente = nome.get(n.cliente_id);
     if (dias >= 0 && dias <= 1) {
       const p = pend(['antes', 'vespera']);
-      out.push({ chave: `vespera-${n.id}`, tipo: 'festa', clienteId: n.cliente_id, urgencia: dias - 800,
+      out.push({ chave: `vespera-${n.id}`, tipo: 'festa', clienteId: n.cliente_id, negocioId: n.id, urgencia: dias - 800,
         texto: `${dias === 0 ? 'Hoje' : 'Amanhã'} tem ${n.titulo} de ${cliente}${n.horario ? ` às ${n.horario.slice(0, 5)}` : ''}. ${p ? `Faltam ${p} item(ns) no checklist.` : 'Checklist em dia.'} Lembre o cliente pelo WhatsApp.` });
     } else if (dias > 1 && dias <= 7 && pend(['antes']) > 0) {
-      out.push({ chave: `checklist-${n.id}`, tipo: 'festa', clienteId: n.cliente_id, urgencia: dias - 300,
+      out.push({ chave: `checklist-${n.id}`, tipo: 'festa', clienteId: n.cliente_id, negocioId: n.id, urgencia: dias - 300,
         texto: `${n.titulo} de ${cliente} é em ${dias} dias e o checklist tem ${pend(['antes'])} item(ns) pendente(s).` });
     } else if (dias < 0 && dias >= -15 && pend(['depois']) > 0) {
-      out.push({ chave: `posfesta-${n.id}`, tipo: 'festa', clienteId: n.cliente_id, urgencia: dias - 100,
+      out.push({ chave: `posfesta-${n.id}`, tipo: 'festa', clienteId: n.cliente_id, negocioId: n.id, urgencia: dias - 100,
         texto: `Depois da festa ${n.titulo} de ${cliente}: ${pend(['depois'])} item(ns) pendente(s). Agradeça e peça uma avaliação.` });
     }
   }

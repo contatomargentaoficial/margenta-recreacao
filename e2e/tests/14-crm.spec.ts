@@ -34,8 +34,9 @@ test.describe('CRM da empresa', () => {
     expect(txt).toContain('Aniversário 5 anos');
     expect(txt).toContain('3 horas de recreação');
 
-    await page.getByRole('button', { name: /^Lembretes/ }).click();
+    await page.getByTestId('sino').click();
     await expect(page.getByTestId('lembrete')).toContainText('Cobrar o sinal');
+    await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Agenda' }).click();
     await expect(page.getByTestId(`dia-${daquiADias(10)}`)).toContainText(nome);
@@ -165,7 +166,7 @@ test.describe('CRM da empresa', () => {
     expect(error).toBeNull();
     await entrarComoEmpresa(page, emp.email);
     await page.goto('/proprietario/crm');
-    await page.getByRole('button', { name: /^Lembretes/ }).click();
+    await page.getByTestId('sino').click();
     await expect(page.getByTestId('lembrete').filter({ hasText: 'ligar para a Rita' })).toBeVisible();
     await expect(page.getByTestId('lembrete').filter({ hasText: 'Receber' })).toContainText('700,00');
   });
@@ -352,7 +353,7 @@ test.describe('CRM da empresa', () => {
     await entrarComoEmpresa(page, emp.email);
     await page.setViewportSize({ width: 1800, height: 900 });
     await page.goto('/proprietario/crm');
-    await page.getByRole('button', { name: /^Lembretes/ }).click();
+    await page.getByTestId('sino').click();
     const largura = await page.locator('main').evaluate(el => el.getBoundingClientRect().width);
     expect(largura).toBeGreaterThan(1500);
   });
