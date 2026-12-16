@@ -20,7 +20,7 @@ test.describe('Checklist da festa', () => {
     await form.getByTestId('checklist-comecar').click();
     await expect(form.getByTestId('checklist-item')).toHaveCount(11);
 
-    await form.getByLabel('Confirmar data, horário e local com o cliente').click();
+    await form.getByRole('checkbox', { name: 'Confirmar data, horário e local com o cliente' }).click();
     await expect.poll(async () => (await admin().from('crm_checklist').select('id').eq('empresa_id', emp.id).eq('feito', true)).data?.length).toBe(1);
 
     await form.getByLabel('Novo item de Antes da festa').fill('Comprar bexigas');
