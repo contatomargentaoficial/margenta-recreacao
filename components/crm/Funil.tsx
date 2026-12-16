@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { formatCurrencyBR, formatDateBR, hojeISO, linkWhatsApp, telefoneWhatsApp } from '@/lib/utils';
 import { ETAPAS, ORIGENS, rotuloFicha, STATUS, aReceber, abrirEscala, confirmado, diasNaEtapa, mensagemErroCrm, mensagemResposta, podeAbrirEscala, precisaFreelancer, type Cliente, type EventoEscala, type Negocio, type StatusNegocio } from '@/lib/crm';
 import { FormNegocio } from './FormNegocio';
+import { FormOrcamento } from './FormOrcamento';
 import { avisarRecreadores } from '@/lib/push';
 
 const COR: Record<StatusNegocio, string> = {
@@ -24,6 +25,7 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, recarre
   const [aberto, setAberto] = useState<Aberto | null>(null);
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [sobre, setSobre] = useState<StatusNegocio | null>(null);
+  const [orcando, setOrcando] = useState<Negocio | null>(null);
   const [verPerdidos, setVerPerdidos] = useState(false);
   const [etapaCelular, setEtapaCelular] = useState<StatusNegocio>('contato');
   const cliente = useMemo(() => new Map(clientes.map(c => [c.id, c])), [clientes]);
@@ -124,6 +126,10 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, recarre
           <a href={linkWhatsApp(mensagemResposta(n, c, empresa), c.telefone)} target="_blank" rel="noopener noreferrer" data-testid="responder-whatsapp"
             className="mt-2 flex w-full items-center justify-center gap-1 rounded-lg bg-emerald-600 px-2 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"><MessageCircle className="w-3.5 h-3.5" aria-hidden /> Responder no WhatsApp</a>
         )}
+        {!somenteLeitura && c && (n.status === 'contato' || n.status === 'orcamento' || n.status === 'negociando') && (
+          <button onClick={() => setOrcando(n)} data-testid="montar-orcamento"
+            className="mt-2 w-full rounded-lg bg-indigo-600 px-2 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700">{n.status === 'contato' ? 'Montar orçamento' : 'Abrir orçamento'}</button>
+        )}
         {!somenteLeitura && n.status === 'fechado' && n.precisa_freelancer && !n.evento_id && (
           <button onClick={() => (podeAbrirEscala(n) ? abrir(n) : setAberto({ negocio: n }))}
             className="mt-2 w-full rounded-lg bg-amber-500 px-2 py-1.5 text-xs font-semibold text-white hover:bg-amber-600">Abrir escala no painel</button>
@@ -196,6 +202,11 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, recarre
             </div>
           ))}</div>}
         </div>
+      )}
+
+      {orcando && cliente.get(orcando.cliente_id) && (
+        <FormOrcamento negocio={orcando} cliente={cliente.get(orcando.cliente_id)!} empresa={empresa}
+          onClose={() => setOrcando(null)} onSalvo={recarregar} />
       )}
 
       {aberto && (

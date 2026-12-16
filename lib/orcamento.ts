@@ -1,0 +1,64 @@
+import { formatCurrencyBR, formatDateBR } from './utils';
+import type { Cliente, Negocio } from './crm';
+
+export interface Servico { id: string; nome: string; preco: number; unidade: string }
+export interface ItemOrcamento { nome: string; unidade: string; preco: number; qtd: number }
+export interface Orcamento {
+  itens: ItemOrcamento[]; desconto: number; total: number; validade: string | null; observacoes: string | null; enviado_em: string | null;
+}
+
+export const UNIDADES = ['por festa', 'por hora', 'por criança', 'por pessoa', 'por recreador', 'por dia'];
+
+/** Número digitado em português ("1.200,50" ou "1200.5") para número. */
+export function numeroBR(s: string): number {
+  const t = s.trim();
+  if (!t) return 0;
+  const limpo = t.includes(',') ? t.replace(/\./g, '').replace(',', '.') : t;
+  const n = Number(limpo);
+  return Number.isFinite(n) ? n : 0;
+}
+
+const centavos = (n: number) => Math.round(n * 100) / 100;
+export const subtotalItens = (itens: Pick<ItemOrcamento, 'preco' | 'qtd'>[]) => centavos(itens.reduce((t, i) => t + centavos(i.preco * i.qtd), 0));
+export const totalOrcamento = (itens: Pick<ItemOrcamento, 'preco' | 'qtd'>[], desconto: number) => centavos(subtotalItens(itens) - desconto);
+export const qtdTexto = (q: number) => String(q).replace('.', ',');
+
+/** Validade padrão: 7 dias a partir de hoje (ISO). */
+export function validadePadrao(hoje: string, dias = 7): string {
+  const [y, m, d] = hoje.split('-').map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d + dias));
+  return `${t.getUTCFullYear()}-${String(t.getUTCMonth() + 1).padStart(2, '0')}-${String(t.getUTCDate()).padStart(2, '0')}`;
+}
+
+export function mensagemErroOrcamento(msg: string | undefined, padrao: string): string {
+  const m = msg ?? '';
+  if (m.includes('ORCAMENTO_ITENS')) return 'Confira os itens: nome, quantidade maior que zero e preço sem valor negativo.';
+  if (m.includes('ORCAMENTO_DESCONTO')) return 'O desconto não pode ser maior que a soma dos itens.';
+  if (m.includes('ORCAMENTO_SINAL')) return 'O sinal não pode ser maior que o total.';
+  if (m.includes('ORCAMENTO_NEGOCIO')) return 'Não encontrei esta festa. Atualize a tela e tente de novo.';
+  if (m.includes('CRM_PLANO_ATRASADO')) return 'Sua mensalidade está em atraso. O CRM fica só para leitura até o pagamento.';
+  return padrao;
+}
+
+interface Dados {
+  negocio: Pick<Negocio, 'titulo' | 'data_evento' | 'horario' | 'local' | 'condicao_pagto'>;
+  itens: ItemOrcamento[]; desconto: number; sinal: number; validade: string | null; observacoes: string;
+}
+
+/** Texto do orçamento com itens, pronto para o WhatsApp. */
+export function textoOrcamentoItens(cliente: Pick<Cliente, 'nome'>, empresa: string, d: Dados): string {
+  const total = totalOrcamento(d.itens, d.desconto);
+  const l = [`Olá, ${cliente.nome.split(' ')[0]}! Segue o orçamento da ${empresa}:`, '', `🎈 ${d.negocio.titulo}`];
+  if (d.negocio.data_evento) l.push(`📅 ${formatDateBR(d.negocio.data_evento)}${d.negocio.horario ? ` às ${d.negocio.horario.slice(0, 5)}` : ''}`);
+  if (d.negocio.local?.trim()) l.push(`📍 ${d.negocio.local.trim()}`);
+  l.push('');
+  for (const i of d.itens) l.push(`• ${i.nome}: ${qtdTexto(i.qtd)} × ${formatCurrencyBR(i.preco)} (${i.unidade}) = ${formatCurrencyBR(centavos(i.preco * i.qtd))}`);
+  if (d.desconto > 0) l.push(`Desconto: -${formatCurrencyBR(d.desconto)}`);
+  l.push('', `💰 Total: ${formatCurrencyBR(total)}`);
+  if (d.sinal > 0) l.push(`Sinal de ${formatCurrencyBR(d.sinal)} para reservar a data.`);
+  if (d.negocio.condicao_pagto) l.push(`Pagamento: ${d.negocio.condicao_pagto}.`);
+  if (d.validade) l.push(`Orçamento válido até ${formatDateBR(d.validade)}.`);
+  if (d.observacoes.trim()) l.push('', d.observacoes.trim());
+  l.push('', 'Qualquer dúvida é só chamar!');
+  return l.join('\n');
+}
