@@ -9,7 +9,7 @@ export interface DadosFolha {
 }
 
 /** Folha do orçamento para imprimir ou salvar em PDF. Só texto e logo da empresa: nada de cláusula jurídica. */
-export function FolhaOrcamento({ empresa, cliente, marca, d, total, sub }: {
+export function FolhaOrcamento({ empresa: empresaCadastro, cliente, marca, d, total, sub }: {
   empresa: string; cliente: Pick<Cliente, 'nome'>; marca: Marca | null; d: DadosFolha; total: number; sub: number;
 }) {
   const cor = corValida(marca?.cor);
@@ -22,6 +22,7 @@ export function FolhaOrcamento({ empresa, cliente, marca, d, total, sub }: {
   const contatos = contatosDa(marca);
   const rodape = marca?.rodape?.trim();
 
+  const empresa = marca?.nome?.trim() || empresaCadastro;
   return (
     <div id="folha-orcamento" style={{ fontFamily: 'system-ui, -apple-system, Segoe UI, sans-serif', color: '#111827', maxWidth: 760, margin: '0 auto', fontSize: 14, lineHeight: 1.45 }}>
       <div style={{ background: cor, color: texto, padding: '18px 24px', display: 'flex', alignItems: 'center', gap: 16, WebkitPrintColorAdjust: 'exact', printColorAdjust: 'exact' }}>

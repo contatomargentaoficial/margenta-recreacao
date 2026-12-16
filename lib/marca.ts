@@ -2,11 +2,11 @@ import { supabase } from '@/lib/supabase';
 
 /** Marca da empresa no orçamento: logo, cor e contatos que ela escolheu mostrar ao cliente. */
 export interface Marca {
-  logo_path: string | null; cor: string;
+  nome: string | null; logo_path: string | null; cor: string;
   telefone: string | null; email: string | null; site: string | null; instagram: string | null;
   endereco: string | null; documento: string | null; rodape: string | null;
 }
-export const MARCA_COLUNAS = 'logo_path, cor, telefone, email, site, instagram, endereco, documento, rodape';
+export const MARCA_COLUNAS = 'nome, logo_path, cor, telefone, email, site, instagram, endereco, documento, rodape';
 export const COR_PADRAO = '#4F46E5';
 export const BUCKET_LOGO = 'logos-empresa';
 

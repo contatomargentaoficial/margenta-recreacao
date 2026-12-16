@@ -23,12 +23,13 @@ test.describe('Marca da empresa no orçamento', () => {
 
     await entrarComoEmpresa(page, emp.email);
     await page.goto('/proprietario/crm');
-    await page.getByRole('button', { name: 'Serviços e preços', exact: true }).click();
+    await page.getByRole('button', { name: 'Assinatura', exact: true }).click();
     const card = page.getByTestId('marca-card');
     await card.getByTestId('marca-arquivo').setInputFiles({ name: 'logo.png', mimeType: 'image/png', buffer: PNG });
     await expect(page.getByText('Logo enviada')).toBeVisible();
     await expect(card.getByTestId('marca-logo')).toBeVisible();
     await card.getByLabel('Código da cor').fill('#CC0066');
+    await card.locator('#marca-nome').fill('Festa Sol Recreação');
     await card.locator('#marca-telefone').fill('(11) 4000-1234');
     await card.locator('#marca-instagram').fill('@festasol');
     await card.locator('#marca-rodape').fill('Obrigado pela confiança!');
@@ -51,6 +52,7 @@ test.describe('Marca da empresa no orçamento', () => {
     const folha = await page.locator('#folha-orcamento').textContent();
     expect(folha).toContain('(11) 4000-1234');
     expect(folha).toContain('@festasol');
+    expect(folha).toContain('Festa Sol Recreação');
     expect(folha).toContain('Obrigado pela confiança!');
     expect(folha).toContain('Recreação 3 horas');
     await expect(page.locator('#folha-orcamento img')).toHaveAttribute('src', /logos-empresa/);
@@ -63,6 +65,7 @@ test.describe('Marca da empresa no orçamento', () => {
     await expect(cliente.getByTestId('orcamento-cabecalho')).toHaveCSS('background-color', 'rgb(204, 0, 102)');
     await expect(cliente.getByTestId('orcamento-rodape')).toContainText('Obrigado pela confiança!');
     await expect(cliente.getByTestId('orcamento-rodape')).toContainText('@festasol');
+    await expect(cliente.getByTestId('orcamento-cabecalho')).toContainText('Festa Sol Recreação');
     await ctx.close();
   });
 

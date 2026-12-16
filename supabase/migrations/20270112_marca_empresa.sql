@@ -14,6 +14,7 @@
 CREATE TABLE IF NOT EXISTS public.crm_marca (
     empresa_id    UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
     logo_path     TEXT CHECK (logo_path IS NULL OR char_length(logo_path) <= 200),
+    nome          TEXT CHECK (char_length(nome) <= 80),
     cor           TEXT NOT NULL DEFAULT '#4F46E5' CHECK (cor ~ '^#[0-9A-Fa-f]{6}$'),
     telefone      TEXT CHECK (char_length(telefone) <= 30),
     email         TEXT CHECK (char_length(email) <= 80),
@@ -55,7 +56,7 @@ CREATE POLICY logo_apagar ON storage.objects FOR DELETE TO authenticated
 CREATE OR REPLACE FUNCTION public.marca_publica(p_empresa UUID)
 RETURNS JSONB
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-    SELECT jsonb_build_object('logo_path', m.logo_path, 'cor', m.cor, 'telefone', m.telefone, 'email', m.email,
+    SELECT jsonb_build_object('nome', m.nome, 'logo_path', m.logo_path, 'cor', m.cor, 'telefone', m.telefone, 'email', m.email,
                               'site', m.site, 'instagram', m.instagram, 'endereco', m.endereco,
                               'documento', m.documento, 'rodape', m.rodape)
       FROM crm_marca m WHERE m.empresa_id = p_empresa

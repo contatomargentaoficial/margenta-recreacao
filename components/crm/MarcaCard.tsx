@@ -11,7 +11,7 @@ import { subir } from '@/lib/arquivos';
 import { BUCKET_LOGO, COR_PADRAO, contatosDa, corDoTexto, corValida, reduzirLogo, urlLogo, type Marca } from '@/lib/marca';
 
 const campo = 'w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900';
-const vazia: Marca = { logo_path: null, cor: COR_PADRAO, telefone: null, email: null, site: null, instagram: null, endereco: null, documento: null, rodape: null };
+const vazia: Marca = { nome: null, logo_path: null, cor: COR_PADRAO, telefone: null, email: null, site: null, instagram: null, endereco: null, documento: null, rodape: null };
 
 /** Marca da empresa: logo, cor e contatos que aparecem no orçamento (PDF e link do cliente). */
 export function MarcaCard({ empresaId, empresa, marca, somenteLeitura, onSalvo }: {
@@ -46,7 +46,7 @@ export function MarcaCard({ empresaId, empresa, marca, somenteLeitura, onSalvo }
     const vazioNull = (s: string | null) => (s?.trim() ? s.trim() : null);
     setSalvando(true);
     const { error } = await supabase.from('crm_marca').upsert({
-      empresa_id: empresaId, logo_path: f.logo_path, cor: f.cor, telefone: vazioNull(f.telefone), email: vazioNull(f.email), site: vazioNull(f.site),
+      empresa_id: empresaId, nome: vazioNull(f.nome), logo_path: f.logo_path, cor: f.cor, telefone: vazioNull(f.telefone), email: vazioNull(f.email), site: vazioNull(f.site),
       instagram: vazioNull(f.instagram), endereco: vazioNull(f.endereco), documento: vazioNull(f.documento), rodape: vazioNull(f.rodape),
       atualizado_em: new Date().toISOString(),
     });
@@ -59,9 +59,10 @@ export function MarcaCard({ empresaId, empresa, marca, somenteLeitura, onSalvo }
   };
 
   const logo = urlLogo(f.logo_path);
+  const nomeMostrado = (f.nome ?? '').trim() || empresa;
   return (
     <Card className="p-5" data-testid="marca-card">
-      <h2 className="text-xl font-bold text-gray-900">Sua marca no orçamento</h2>
+      <h2 className="text-xl font-bold text-gray-900">Cadastro da empresa e marca do orçamento</h2>
       <p className="mt-1 text-gray-700">A logo, a cor e os contatos aparecem no orçamento impresso (PDF) e na página que o cliente abre pelo link.</p>
 
       <div className="mt-3 overflow-hidden rounded-xl border border-gray-200" aria-label="Prévia do cabeçalho do orçamento" data-testid="marca-previa">
@@ -70,7 +71,7 @@ export function MarcaCard({ empresaId, empresa, marca, somenteLeitura, onSalvo }
             // eslint-disable-next-line @next/next/no-img-element
             ? <img src={logo} alt="Logo da empresa" className="h-12 max-w-[9rem] rounded bg-white/90 object-contain p-1" data-testid="marca-logo" />
             : <span className="flex h-12 w-12 items-center justify-center rounded bg-white/20 text-xl font-black" aria-hidden>{empresa.slice(0, 1).toUpperCase()}</span>}
-          <div className="min-w-0"><p className="truncate text-lg font-black">{empresa}</p><p className="truncate text-xs opacity-90">{contatosDa(f).join(' · ') || 'Seus contatos aparecem aqui'}</p></div>
+          <div className="min-w-0"><p className="truncate text-lg font-black">{nomeMostrado}</p><p className="truncate text-xs opacity-90">{contatosDa(f).join(' · ') || 'Seus contatos aparecem aqui'}</p></div>
         </div>
       </div>
 
@@ -89,6 +90,10 @@ export function MarcaCard({ empresaId, empresa, marca, somenteLeitura, onSalvo }
             <input id="marca-cor" type="color" disabled={somenteLeitura} value={cor} onChange={e => set('cor', e.target.value)} className="h-10 w-14 cursor-pointer rounded border border-gray-200 bg-white p-1" />
             <input aria-label="Código da cor" className={campo} maxLength={7} disabled={somenteLeitura} value={f.cor} onChange={e => set('cor', e.target.value)} />
           </div>
+        </div>
+        <div className="sm:col-span-2">
+          <label htmlFor="marca-nome" className="mb-1 block text-sm font-semibold text-gray-700">Nome da empresa no orçamento</label>
+          <input id="marca-nome" className={campo} maxLength={80} placeholder={empresa} disabled={somenteLeitura} value={f.nome ?? ''} onChange={e => set('nome', e.target.value)} />
         </div>
         <div>
           <label htmlFor="marca-telefone" className="mb-1 block text-sm font-semibold text-gray-700">Telefone / WhatsApp</label>

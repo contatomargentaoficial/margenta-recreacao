@@ -54,6 +54,7 @@ export function VerOrcamento({ token }: { token: string }) {
   const cor = corValida(o?.marca?.cor);
   const logo = urlLogo(o?.marca?.logo_path);
   const contatos = contatosDa(o?.marca);
+  const nome = o?.marca?.nome?.trim() || o?.empresa || '';
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-900">
       <main className="mx-auto max-w-xl px-4 py-8 safe-top" data-testid="pagina-orcamento">
@@ -70,10 +71,10 @@ export function VerOrcamento({ token }: { token: string }) {
               <div className="flex items-center gap-4 px-5 py-4">
                 {logo
                   // eslint-disable-next-line @next/next/no-img-element
-                  ? <img src={logo} alt={`Logo ${o.empresa}`} className="h-14 max-w-[8rem] rounded-lg bg-white/90 object-contain p-1" data-testid="orcamento-logo" />
+                  ? <img src={logo} alt={`Logo ${nome}`} className="h-14 max-w-[8rem] rounded-lg bg-white/90 object-contain p-1" data-testid="orcamento-logo" />
                   : null}
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xl font-black leading-tight">{o.empresa}</p>
+                  <p className="truncate text-xl font-black leading-tight">{nome}</p>
                   <p className="text-xs opacity-90">Orçamento para a sua festa</p>
                 </div>
               </div>
@@ -105,14 +106,14 @@ export function VerOrcamento({ token }: { token: string }) {
               <div className="rounded-3xl border border-emerald-200 bg-white p-6 text-center" data-testid="orcamento-aceito">
                 <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" aria-hidden />
                 <h2 className="mt-2 text-xl font-black">Você aceitou este orçamento</h2>
-                <p className="mt-1 text-zinc-600">A {o.empresa} foi avisada e vai falar com você para combinar o sinal e reservar a data.</p>
+                <p className="mt-1 text-zinc-600">A {nome} foi avisada e vai falar com você para combinar o sinal e reservar a data.</p>
                 {pix && <BlocoPix pix={pix} />}
               </div>
             )}
             {resposta === 'ajuste' && !ajustando && (
               <div className="rounded-3xl border border-amber-200 bg-white p-6 text-center" data-testid="orcamento-ajuste-enviado">
                 <h2 className="text-xl font-black">Pedido de ajuste enviado</h2>
-                <p className="mt-1 text-zinc-600">A {o.empresa} recebeu seu recado e vai te chamar com um novo orçamento.</p>
+                <p className="mt-1 text-zinc-600">A {nome} recebeu seu recado e vai te chamar com um novo orçamento.</p>
               </div>
             )}
             {resposta !== 'aceito' && !o.vencido && (
@@ -142,7 +143,7 @@ export function VerOrcamento({ token }: { token: string }) {
             {o.marca && (contatos.length > 0 || o.marca.rodape || o.marca.endereco || o.marca.documento) && (
               <footer className="rounded-3xl border border-zinc-200 bg-white p-4 text-center text-sm text-zinc-600" data-testid="orcamento-rodape">
                 {o.marca.rodape && <p className="mb-1 whitespace-pre-wrap font-semibold text-zinc-900">{o.marca.rodape}</p>}
-                {[o.empresa, o.marca.documento, o.marca.endereco].filter(Boolean).join(' · ') && <p>{[o.empresa, o.marca.documento, o.marca.endereco].filter(Boolean).join(' · ')}</p>}
+                {[nome, o.marca.documento, o.marca.endereco].filter(Boolean).join(' · ') && <p>{[nome, o.marca.documento, o.marca.endereco].filter(Boolean).join(' · ')}</p>}
                 {contatos.length > 0 && <p>{contatos.join(' · ')}</p>}
               </footer>
             )}
