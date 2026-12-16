@@ -9,22 +9,28 @@ import { asaas, asaasConfigurado, ASAAS_VALOR_CARTAO } from '@/lib/asaas';
  */
 type Cobranca = { id: string; status: string; invoiceUrl?: string };
 
+/** Responde com erro e deixa o motivo no log da Vercel (antes só os erros do Asaas apareciam). */
+function falha(erro: string, status: number) {
+  console.error('asaas/assinar', erro);
+  return Response.json({ erro }, { status });
+}
+
 export async function POST(request: Request) {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const servico = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!url || !servico || !asaasConfigurado()) return Response.json({ erro: 'cartao_nao_configurado' }, { status: 503 });
+  if (!url || !servico || !asaasConfigurado()) return falha('cartao_nao_configurado', 503);
 
   const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '');
-  if (!token) return Response.json({ erro: 'sem_login' }, { status: 401 });
+  if (!token) return falha('sem_login', 401);
   const db = createClient(url, servico, { auth: { persistSession: false } });
   const { data: quem, error: erroLogin } = await db.auth.getUser(token);
-  if (erroLogin || !quem.user) return Response.json({ erro: 'sem_login' }, { status: 401 });
+  if (erroLogin || !quem.user) return falha('sem_login', 401);
   const uid = quem.user.id;
 
   const { data: perfil } = await db.from('perfis').select('tipo, nome, empresa_nome').eq('id', uid).maybeSingle();
-  if (!perfil || perfil.tipo !== 'proprietario') return Response.json({ erro: 'apenas_empresas' }, { status: 403 });
+  if (!perfil || perfil.tipo !== 'proprietario') return falha('apenas_empresas', 403);
   const { data: dados } = await db.from('empresa_dados').select('doc_tipo, documento, cep, numero').eq('empresa_id', uid).maybeSingle();
-  if (!dados) return Response.json({ erro: 'cadastro_incompleto' }, { status: 409 });
+  if (!dados) return falha('cadastro_incompleto', 409);
 
   try {
     const { data: atual } = await db.from('assinaturas').select('provedor, provedor_assinatura_id').eq('empresa_id', uid).maybeSingle();
@@ -52,10 +58,10 @@ export async function POST(request: Request) {
 
     const cobrancas = await asaas<{ data: Cobranca[] }>(`/subscriptions/${assinaturaId}/payments`);
     const pendente = cobrancas.data?.find(p => p.status === 'PENDING' || p.status === 'OVERDUE');
-    if (!pendente?.invoiceUrl) return Response.json({ erro: 'sem_cobranca_pendente' }, { status: 409 });
+    if (!pendente?.invoiceUrl) return falha('sem_cobranca_pendente', 409);
     return Response.json({ url: pendente.invoiceUrl });
   } catch (e) {
     console.error('asaas/assinar', e);
-    return Response.json({ erro: 'falha_asaas' }, { status: 502 });
+    return falha('falha_asaas', 502);
   }
 }
