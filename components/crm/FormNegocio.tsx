@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/Input';
 import { formatCurrencyBR } from '@/lib/utils';
 import { buscarTalentos } from '@/lib/talentos';
 import { avisarRecreadores } from '@/lib/push';
-import { CONDICOES, ETAPAS, ORIGENS, SEGMENTOS, SERVICOS, STATUS, abrirEscala, ehAniversario, mensagemErroCrm, type Cliente, type EventoEscala, type Negocio, type Origem, type StatusNegocio, type VagaFreelancer } from '@/lib/crm';
+import { CONDICOES, ETAPAS, ORIGENS, ORIGENS_AUTOMATICAS, SEGMENTOS, SERVICOS, STATUS, abrirEscala, ehAniversario, mensagemErroCrm, type Cliente, type EventoEscala, type Negocio, type Origem, type StatusNegocio, type VagaFreelancer } from '@/lib/crm';
 import { Modal, campoClasse } from './Modal';
 
 const NOVO = '__novo__';
@@ -133,7 +133,7 @@ export function FormNegocio({ empresaId, cliente, clientes = [], negocio, evento
                 <div>
                   <label htmlFor="neg-novo-origem" className="block text-sm font-semibold text-gray-700 mb-1.5">De onde veio?</label>
                   <select id="neg-novo-origem" value={novo.origem} onChange={e => setNovo({ ...novo, origem: e.target.value as Origem })} className={campoClasse}>
-                    {(Object.keys(ORIGENS) as Origem[]).filter(o => o !== 'vitrine').map(o => <option key={o} value={o}>{ORIGENS[o]}</option>)}
+                    {(Object.keys(ORIGENS) as Origem[]).filter(o => !ORIGENS_AUTOMATICAS.includes(o)).map(o => <option key={o} value={o}>{ORIGENS[o]}</option>)}
                   </select>
                 </div>
               </>

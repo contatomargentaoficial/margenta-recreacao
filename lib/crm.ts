@@ -1,7 +1,7 @@
 import { formatCurrencyBR, formatDateBR, hojeISO } from './utils';
 import { supabase } from './supabase';
 
-export type Origem = 'indicacao' | 'instagram' | 'facebook' | 'whatsapp' | 'google' | 'vitrine' | 'cliente_antigo' | 'outro';
+export type Origem = 'indicacao' | 'instagram' | 'facebook' | 'whatsapp' | 'google' | 'vitrine' | 'cliente_antigo' | 'outro' | 'link_empresa' | 'qr_code';
 /** Funil: contato -> orçamento -> negociando -> fechado -> realizado (ou perdido). */
 export type StatusNegocio = 'contato' | 'orcamento' | 'negociando' | 'fechado' | 'realizado' | 'perdido';
 
@@ -42,12 +42,14 @@ export interface Negocio {
   tema: string | null;
   homenageado: string | null;
   homenageado_nasc: string | null;
+  /** Pedido recebido pela página pública que a empresa ainda não abriu. */
+  pedido_novo: boolean;
 }
 
 /** Freelancers que a festa precisa: quantos de cada talento e quanto paga cada um. */
 export interface VagaFreelancer { talento: string; vagas: number; cache: number }
 
-export const NEGOCIO_COLUNAS = 'id, cliente_id, titulo, descricao, data_evento, valor, sinal_valor, sinal_pago, status, evento_id, horario, local, criancas, idade, saldo_pago, proximo_passo, proximo_passo_em, motivo_perda, etapa_desde, horario_fim, precisa_freelancer, freelancers, segmento, servicos, condicao_pagto, tema, homenageado, homenageado_nasc';
+export const NEGOCIO_COLUNAS = 'id, cliente_id, titulo, descricao, data_evento, valor, sinal_valor, sinal_pago, status, evento_id, horario, local, criancas, idade, saldo_pago, proximo_passo, proximo_passo_em, motivo_perda, etapa_desde, horario_fim, precisa_freelancer, freelancers, segmento, servicos, condicao_pagto, tema, homenageado, homenageado_nasc, pedido_novo';
 
 export const SEGMENTOS = ['Aniversário', 'Casamento', 'Chá de Bebê', 'Churrasco', 'Confraternização', 'Evento Corporativo', 'Buffet Infantil', 'Dia das Crianças', 'Festa Junina', 'Halloween', 'Páscoa', 'Colônia de Férias', 'Escola', 'Voluntariado', 'Outro'];
 export const SERVICOS = ['Recreação Infantil', 'Recreação Adultos', 'Escultura de Balões', 'Pintura Artística', 'Colônia de Férias', 'Oficina', 'Recreação Online', 'Interação Temática', 'Espaço Criativo', 'Inflável', 'Dinâmicas', 'PlayBox', 'Balada', 'Saída Pedagógica', 'Apresentação', 'Vídeo'];
@@ -71,7 +73,10 @@ export interface EventoEscala {
 export const ORIGENS: Record<Origem, string> = {
   indicacao: 'Indicação', instagram: 'Instagram', facebook: 'Facebook', whatsapp: 'WhatsApp', google: 'Google',
   vitrine: 'Vitrine Margenta', cliente_antigo: 'Cliente antigo', outro: 'Outro',
+  link_empresa: 'Link da empresa', qr_code: 'QR code',
 };
+/** Origens que o sistema marca sozinho: não aparecem na lista para escolher à mão. */
+export const ORIGENS_AUTOMATICAS: Origem[] = ['vitrine', 'link_empresa', 'qr_code'];
 /** A festa depende de freelancers (marcado no CRM, ou veio de um evento do painel). */
 export const precisaFreelancer = (n: Negocio) => n.precisa_freelancer || !!n.evento_id;
 
@@ -106,7 +111,7 @@ export function diasNaEtapa(n: Negocio, agora = Date.now()): number {
 
 export interface Lembrete {
   chave: string;
-  tipo: 'sinal' | 'recontratar' | 'followup' | 'saldo' | 'parado' | 'escala' | 'cache';
+  tipo: 'pedido' | 'sinal' | 'recontratar' | 'followup' | 'saldo' | 'parado' | 'escala' | 'cache';
   clienteId: string;
   texto: string;
   /** Dias até a data que motivou o lembrete (negativo = já passou). Serve para ordenar. */
@@ -136,6 +141,14 @@ export function mesmoDiaAnoSeguinte(iso: string) {
 export function calcularLembretes(clientes: Cliente[], negocios: Negocio[], hoje = hojeISO()): Lembrete[] {
   const nome = new Map(clientes.map(c => [c.id, c.nome]));
   const out: Lembrete[] = [];
+  for (const n of negocios) {
+    if (n.pedido_novo && n.status === 'contato' && nome.has(n.cliente_id)) {
+      out.push({
+        chave: `pedido-${n.id}`, tipo: 'pedido', clienteId: n.cliente_id, urgencia: -2000,
+        texto: `Novo pedido de orçamento de ${nome.get(n.cliente_id)}${n.data_evento ? ` para ${formatDateBR(n.data_evento)}` : ''}. Responda logo: quem responde primeiro costuma fechar.`,
+      });
+    }
+  }
   for (const n of negocios) {
     if (n.status === 'fechado' && n.sinal_valor > 0 && !n.sinal_pago && nome.has(n.cliente_id)) {
       const dias = n.data_evento ? diasEntre(hoje, n.data_evento) : 999;
@@ -413,4 +426,20 @@ export function negocioDaFesta(f: FestaImportada, hoje = hojeISO()) {
     segmento: f.segmento, servicos: f.servicos, condicao_pagto: f.condicao_pagto, tema: f.tema, homenageado: f.homenageado,
     local: f.local, criancas: f.criancas, horario: f.horario, horario_fim: f.horario_fim,
   };
+}
+
+/** Endereço amigável da página de pedidos: letras minúsculas, números e hífens (3 a 50 caracteres). */
+export function slugDaEmpresa(nome: string): string {
+  const base = semAcento(nome).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40).replace(/-+$/g, '');
+  return base.length >= 3 ? base : `recreacao-${base || 'festa'}`.replace(/-+$/g, '');
+}
+
+/** Link da página de pedidos. O QR code leva `?c=qr` para a origem sair como "QR code". */
+export const linkPedido = (origem: string, slug: string, canal: 'link' | 'qr' = 'link') =>
+  `${origem}/o/${slug}${canal === 'qr' ? '?c=qr' : ''}`;
+
+/** Primeira resposta ao cliente que pediu orçamento, pronta para o WhatsApp. */
+export function mensagemResposta(n: Pick<Negocio, 'titulo' | 'data_evento'>, cliente: Cliente, empresa: string) {
+  const data = n.data_evento ? ` para o dia ${formatDateBR(n.data_evento)}` : '';
+  return `Olá, ${cliente.nome.split(' ')[0]}! Aqui é da ${empresa}. Recebi seu pedido de orçamento${data} e vou te passar os valores. Pode me contar mais detalhes da festa?`;
 }

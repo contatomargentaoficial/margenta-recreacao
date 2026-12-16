@@ -2,11 +2,11 @@
 
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { CalendarDays, Clock, MapPin, Plus, Users } from 'lucide-react';
+import { CalendarDays, Clock, MapPin, MessageCircle, Plus, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/Button';
-import { formatCurrencyBR, formatDateBR, hojeISO } from '@/lib/utils';
-import { ETAPAS, ORIGENS, rotuloFicha, STATUS, aReceber, abrirEscala, confirmado, diasNaEtapa, mensagemErroCrm, podeAbrirEscala, precisaFreelancer, type Cliente, type EventoEscala, type Negocio, type StatusNegocio } from '@/lib/crm';
+import { formatCurrencyBR, formatDateBR, hojeISO, linkWhatsApp, telefoneWhatsApp } from '@/lib/utils';
+import { ETAPAS, ORIGENS, rotuloFicha, STATUS, aReceber, abrirEscala, confirmado, diasNaEtapa, mensagemErroCrm, mensagemResposta, podeAbrirEscala, precisaFreelancer, type Cliente, type EventoEscala, type Negocio, type StatusNegocio } from '@/lib/crm';
 import { FormNegocio } from './FormNegocio';
 import { avisarRecreadores } from '@/lib/push';
 
@@ -17,8 +17,8 @@ const COR: Record<StatusNegocio, string> = {
 type Aberto = { negocio: Negocio | null; statusInicial?: StatusNegocio };
 
 /** Funil de negócios (kanban): do primeiro contato até a festa realizada e paga. */
-export function Funil({ empresaId, clientes, negocios, eventos, recarregar, somenteLeitura }: {
-  empresaId: string; clientes: Cliente[]; negocios: Negocio[]; eventos: EventoEscala[]; recarregar: () => void; somenteLeitura: boolean;
+export function Funil({ empresaId, empresa, clientes, negocios, eventos, recarregar, somenteLeitura }: {
+  empresaId: string; empresa: string; clientes: Cliente[]; negocios: Negocio[]; eventos: EventoEscala[]; recarregar: () => void; somenteLeitura: boolean;
 }) {
   const hoje = hojeISO();
   const [aberto, setAberto] = useState<Aberto | null>(null);
@@ -29,6 +29,14 @@ export function Funil({ empresaId, clientes, negocios, eventos, recarregar, some
   const cliente = useMemo(() => new Map(clientes.map(c => [c.id, c])), [clientes]);
   const evento = useMemo(() => new Map(eventos.map(e => [e.id, e])), [eventos]);
   const perdidos = negocios.filter(n => n.status === 'perdido');
+
+  /** Abre o cartão e tira o selo "novo pedido" (a empresa já viu). */
+  const abrirCartao = (n: Negocio) => {
+    setAberto({ negocio: n });
+    if (n.pedido_novo && !somenteLeitura) {
+      void supabase.from('crm_negocios').update({ pedido_novo: false }).eq('id', n.id).then(() => recarregar());
+    }
+  };
 
   const mover = async (n: Negocio, para: StatusNegocio) => {
     if (somenteLeitura || n.status === para) return;
@@ -79,6 +87,7 @@ export function Funil({ empresaId, clientes, negocios, eventos, recarregar, some
     const dias = diasNaEtapa(n);
     const passoVencido = !!n.proximo_passo_em && n.proximo_passo_em <= hoje && n.status !== 'realizado';
     const selos: { texto: string; cor: string }[] = [];
+    if (n.pedido_novo) selos.push({ texto: 'novo pedido', cor: 'bg-pink-600 text-white' });
     if (passoVencido) selos.push({ texto: n.proximo_passo_em === hoje ? 'follow-up hoje' : 'follow-up atrasado', cor: 'bg-rose-100 text-rose-800' });
     if (n.status === 'fechado' && n.sinal_valor > 0 && !n.sinal_pago) selos.push({ texto: 'sinal pendente', cor: 'bg-amber-100 text-amber-800' });
     if (n.status === 'fechado' && precisaFreelancer(n)) {
@@ -95,7 +104,7 @@ export function Funil({ empresaId, clientes, negocios, eventos, recarregar, some
         onDragStart={e => { setArrastando(n.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', n.id); }}
         onDragEnd={() => { setArrastando(null); setSobre(null); }}
         className={`rounded-xl border border-gray-200 bg-white p-3 lg:p-2.5 shadow-sm ${arrastando === n.id ? 'opacity-50' : ''} ${somenteLeitura ? '' : 'cursor-grab'}`}>
-        <button onClick={() => setAberto({ negocio: n })} className="block w-full text-left" aria-label={`Abrir ${n.titulo}`}>
+        <button onClick={() => abrirCartao(n)} className="block w-full text-left" aria-label={`Abrir ${n.titulo}`}>
           <p className="font-semibold text-gray-900 leading-snug lg:text-sm line-clamp-2">{n.titulo}</p>
           {rotuloFicha(n) && <p className="text-xs font-medium text-indigo-700">{rotuloFicha(n)}</p>}
           <p className="text-sm lg:text-xs text-gray-600 truncate">{c?.nome ?? 'Cliente'}{c ? <span className="text-gray-400"> · {ORIGENS[c.origem]}</span> : null}</p>
@@ -110,6 +119,10 @@ export function Funil({ empresaId, clientes, negocios, eventos, recarregar, some
         </button>
         {selos.length > 0 && (
           <div className="mt-1.5 flex flex-wrap gap-1">{selos.map(s => <span key={s.texto} className={`rounded-full px-2 py-0.5 text-[11px] font-semibold ${s.cor}`}>{s.texto}</span>)}</div>
+        )}
+        {n.pedido_novo && c && telefoneWhatsApp(c.telefone) && (
+          <a href={linkWhatsApp(mensagemResposta(n, c, empresa), c.telefone)} target="_blank" rel="noopener noreferrer" data-testid="responder-whatsapp"
+            className="mt-2 flex w-full items-center justify-center gap-1 rounded-lg bg-emerald-600 px-2 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"><MessageCircle className="w-3.5 h-3.5" aria-hidden /> Responder no WhatsApp</a>
         )}
         {!somenteLeitura && n.status === 'fechado' && n.precisa_freelancer && !n.evento_id && (
           <button onClick={() => (podeAbrirEscala(n) ? abrir(n) : setAberto({ negocio: n }))}
