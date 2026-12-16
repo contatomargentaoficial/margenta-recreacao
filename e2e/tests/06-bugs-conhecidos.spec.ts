@@ -32,8 +32,8 @@ test.describe('Bugs conhecidos', () => {
   test('BUG-2: no teste grátis, adiar o evento no próprio dia deveria funcionar', async () => {
     const talento = await criarTalento();
     const empresa = await criarEmpresa();
-    // Evento hoje, mais tarde (ainda não aconteceu)
-    const ev = await criarEvento(empresa.id, talento, { data_evento: daquiADias(0), hora_inicio: '23:00', hora_fim: '23:59' });
+    // Evento hoje, no fim do dia (ainda não aconteceu; só falha nos 2 últimos minutos do dia)
+    const ev = await criarEvento(empresa.id, talento, { data_evento: daquiADias(0), hora_inicio: '23:58', hora_fim: '23:59' });
     const c = await comoUsuario(empresa.email);
     const r = await c.from('eventos').update({ data_evento: daquiADias(7) }).eq('id', ev.id).select('id');
     expect(r.error).toBeNull();
