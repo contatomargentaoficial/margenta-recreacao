@@ -35,3 +35,12 @@ no Mercado Pago e uma rota de webhook que chama a mesma lógica de `admin_libera
 - `components/PlanoBanner.tsx` (faixa de status e janela do PIX)
 - `lib/pix.ts` (gera o PIX copia e cola)
 - `app/admin/page.tsx` (painel de conferência)
+
+## Cartão (Asaas, R$ 155/mês) — adicionado em 15/12/2026
+- O cartão é pago na página do Asaas (link da cobrança). Nosso servidor nunca vê o número do cartão.
+- Taxa do cartão paga pela empresa: por isso R$ 155 no cartão e R$ 150 no PIX (PIX continua direto na chave, sem Asaas).
+- Fluxo: "Pagar com cartão" → `/api/asaas/assinar` cria cliente (CPF ou CNPJ do cadastro) e assinatura mensal → empresa digita o cartão → Asaas avisa `/api/asaas/webhook` → `asaas_confirmar_pagamento` libera 1 mês (idempotente por id de pagamento). Sem pagamento, o vencimento bloqueia sozinho.
+- Migração: `20270103_asaas_cartao.sql` (NÃO aplicar sem aprovação).
+- Variáveis na Vercel: `ASAAS_API_KEY`, `ASAAS_BASE_URL` (sandbox `https://api-sandbox.asaas.com/v3`; produção `https://api.asaas.com/v3`), `ASAAS_WEBHOOK_TOKEN` (inventar um texto longo e colar o mesmo no webhook do Asaas), `SUPABASE_SERVICE_ROLE_KEY` (já existe).
+- Webhook no Asaas: URL `https://<site>/api/asaas/webhook`, eventos de cobrança, token igual ao `ASAAS_WEBHOOK_TOKEN`.
+- Cancelar o cartão (por enquanto): cancelar a assinatura no painel do Asaas.
