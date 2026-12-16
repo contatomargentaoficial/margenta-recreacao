@@ -4,8 +4,8 @@
   "description": "Sistema de gestão e escalação instantânea de recreadores para eventos",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#4f46e5",
-  "theme_color": "#4f46e5",
+  "background_color": "#0b0b0d",
+  "theme_color": "#d6006f",
   "orientation": "portrait",
   "icons": [
     {

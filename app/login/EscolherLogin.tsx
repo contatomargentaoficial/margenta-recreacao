@@ -29,7 +29,7 @@ export function EscolherLogin() {
   ];
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-violet-700 via-indigo-700 to-indigo-900 flex items-center justify-center px-4 py-10">
+    <div className="min-h-screen bg-gradient-to-br from-indigo-600 via-indigo-800 to-indigo-950 flex items-center justify-center px-4 py-10">
       <div className="w-full max-w-md">
         <Link href="/" className="flex items-center justify-center gap-3 mb-8 text-white">
           <div className="w-11 h-11 bg-white/20 rounded-xl flex items-center justify-center font-black text-lg">M</div>

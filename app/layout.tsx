@@ -21,7 +21,7 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#4f46e5",
+  themeColor: "#d6006f",
   viewportFit: "cover", // sem isso o iPhone ignora as safe areas (env(safe-area-inset-*))
 };
 

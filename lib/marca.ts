@@ -7,7 +7,7 @@ export interface Marca {
   endereco: string | null; documento: string | null; rodape: string | null;
 }
 export const MARCA_COLUNAS = 'nome, logo_path, cor, telefone, email, site, instagram, endereco, documento, rodape';
-export const COR_PADRAO = '#4F46E5';
+export const COR_PADRAO = '#D6006F';
 export const BUCKET_LOGO = 'logos-empresa';
 
 export const urlLogo = (path: string | null | undefined): string | null =>
