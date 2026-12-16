@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import Link from 'next/link';
 import { CreditCard, CheckCircle, AlertTriangle, Loader2, X, Copy, Clock } from 'lucide-react';
 import QRCode from 'qrcode';
 import { supabase } from '@/lib/supabase';
@@ -52,6 +53,15 @@ export function statusEfetivo(a: Assinatura): StatusPlano {
   return a.status;
 }
 
+/** Fora da aba Assinatura, a faixa só aparece quando há algo a fazer: teste, atraso, cancelada ou vencendo em até 7 dias. */
+export function precisaAviso(a: Assinatura | null) {
+  if (!a) return false;
+  if (statusEfetivo(a) !== 'ativa' || a.cancelada_em) return true;
+  if (!a.proximo_vencimento) return false;
+  const limite = new Date(hojeBR() + 'T12:00:00'); limite.setDate(limite.getDate() + 7);
+  return a.proximo_vencimento <= limite.toLocaleDateString('en-CA');
+}
+
 /** true quando a empresa pode criar mais um evento. Espelha a regra do banco. */
 export function podeCriarEvento(a: Assinatura | null) {
   if (!a) return true;
@@ -71,7 +81,7 @@ export function mensagemLimitePlano(err: unknown): string | null {
 
 const real = (v: number) => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
-export function PlanoBanner({ assinatura, abrirPagamento, abrirCancelamento }: { assinatura: Assinatura | null; abrirPagamento: () => void; abrirCancelamento?: () => void }) {
+export function PlanoBanner({ assinatura, abrirPagamento, abrirCancelamento, linkAssinatura }: { assinatura: Assinatura | null; abrirPagamento: () => void; abrirCancelamento?: () => void; linkAssinatura?: string }) {
   if (!assinatura) return null;
   const status = statusEfetivo(assinatura);
   const { valor, proximo_vencimento, pagamento_informado_em } = assinatura;
@@ -99,7 +109,9 @@ export function PlanoBanner({ assinatura, abrirPagamento, abrirCancelamento }: {
             : `Plano ativo (${real(valor)}/mês)${proximo_vencimento ? `, pago até ${formatDateBR(proximo_vencimento)}` : ''}.`}
         </span>
         {cartao
-          ? abrirCancelamento && <Button size="sm" variant="outline" onClick={abrirCancelamento} className="shrink-0">Cancelar assinatura</Button>
+          ? abrirCancelamento
+            ? <Button size="sm" variant="outline" onClick={abrirCancelamento} className="shrink-0">Cancelar assinatura</Button>
+            : linkAssinatura && <Link href={linkAssinatura} className="shrink-0 rounded-lg border border-indigo-200 bg-white px-3 py-1.5 text-sm font-semibold text-indigo-700 hover:bg-indigo-50">Ver assinatura</Link>
           : <Button size="sm" variant="outline" onClick={abrirPagamento} className="shrink-0">Pagar próximo mês</Button>}
       </div>
     );

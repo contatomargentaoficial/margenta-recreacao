@@ -10,10 +10,9 @@ import { AuthGuard, useSessao } from '@/components/auth/AuthGuard';
 import { sair } from '@/lib/auth';
 import { FuncoesEvento, novaFuncao, type Funcao } from '@/components/FuncoesEvento';
 import { definirVagasEvento, dispararConvitesParaEvento, traduzirErro, type VagaTalento } from '@/lib/api';
-import { PlanoBanner, ModalPagamentoPix, ModalCancelarAssinatura, useAssinatura, podeCriarEvento, mensagemLimitePlano } from '@/components/PlanoBanner';
+import { PlanoBanner, ModalPagamentoPix, precisaAviso, useAssinatura, podeCriarEvento, mensagemLimitePlano } from '@/components/PlanoBanner';
 import { toast } from 'sonner';
 import { CaixaAvisos } from '@/components/CaixaAvisos';
-import { HistoricoPagamentos } from '@/components/HistoricoPagamentos';
 import { Skeleton, SkeletonCartoes } from '@/components/ui/Skeleton';
 import { useLockScroll } from '@/lib/useLockScroll';
 import { avisarRecreadores } from '@/lib/push';
@@ -125,7 +124,6 @@ function PainelProprietario() {
   const [temFavoritos, setTemFavoritos] = useState(false);
   const { assinatura, recarregar: recarregarAssinatura } = useAssinatura(user.id);
   const [showAssinatura, setShowAssinatura] = useState(false);
-  const [showCancelar, setShowCancelar] = useState(false);
   const [formData, setFormData] = useState<FormData>(FORM_VAZIO);
   /** Atalho do painel Margenta: só aparece para quem está na tabela admins. */
   const [ehAdmin, setEhAdmin] = useState(false);
@@ -352,11 +350,7 @@ function PainelProprietario() {
 
       <main className="container-app px-4 py-6">
         <CompletarCadastroEmpresa userId={user.id} />
-        <PlanoBanner assinatura={assinatura} abrirPagamento={() => setShowAssinatura(true)} abrirCancelamento={() => setShowCancelar(true)} />
-        {showCancelar && (
-          <ModalCancelarAssinatura acessoAte={assinatura?.proximo_vencimento ?? null}
-            onClose={() => setShowCancelar(false)} onCancelada={recarregarAssinatura} />
-        )}
+        {precisaAviso(assinatura) && <PlanoBanner assinatura={assinatura} abrirPagamento={() => setShowAssinatura(true)} linkAssinatura="/proprietario/crm?aba=assinatura" />}
         <div className="mb-6 empty:hidden"><CaixaAvisos aoMudar={() => carregarEventos(true)} /></div>
         {showAssinatura && (
           <ModalPagamentoPix empresaId={user.id} valor={assinatura?.valor ?? 150}
@@ -429,13 +423,6 @@ function PainelProprietario() {
         </div>
         <div className="mt-10 max-w-md"><MeusDados tipo="proprietario" /></div>
       </main>
-
-      <div className="container-app px-4 pb-10">
-        <details className="rounded-xl bg-white border border-gray-200 p-4">
-          <summary className="font-semibold text-gray-700 cursor-pointer">Meus pagamentos</summary>
-          <div className="mt-4"><HistoricoPagamentos /></div>
-        </details>
-      </div>
 
       {escalaDe && <ModalEscala evento={escalaDe} onClose={() => { setEscalaDe(null); carregarEventos(true); }} />}
       {showHistorico && (

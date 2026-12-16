@@ -17,8 +17,9 @@ import { VitrineTab } from '@/components/crm/VitrineTab';
 import { ExportarDados } from '@/components/crm/ExportarDados';
 import { lembretesCache, normalizarLinhas, type LinhaCache } from '@/lib/equipe';
 import { statusEfetivo, useAssinatura } from '@/components/PlanoBanner';
+import { AssinaturaTab } from '@/components/AssinaturaTab';
 
-type Aba = 'funil' | 'clientes' | 'agenda' | 'equipe' | 'lembretes' | 'painel' | 'vitrine';
+type Aba = 'funil' | 'clientes' | 'agenda' | 'equipe' | 'lembretes' | 'painel' | 'vitrine' | 'assinatura';
 
 export default function CrmPage() {
   return <AuthGuard tipo="proprietario"><Crm /></AuthGuard>;
@@ -27,7 +28,8 @@ export default function CrmPage() {
 function Crm() {
   const { user, perfil } = useSessao();
   const empresa = perfil.empresa_nome || perfil.nome;
-  const [aba, setAba] = useState<Aba>('funil');
+  // O link "Ver assinatura" do painel abre direto nesta aba (?aba=assinatura).
+  const [aba, setAba] = useState<Aba>(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('aba') === 'assinatura' ? 'assinatura' : 'funil');
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [negocios, setNegocios] = useState<Negocio[]>([]);
   const [eventos, setEventos] = useState<EventoEscala[]>([]);
@@ -65,7 +67,7 @@ function Crm() {
   }, [buscar, aplicar]);
 
   const lembretes = useMemo(() => [...calcularLembretes(clientes, negocios), ...lembretesCache(caches)].sort((a, b) => a.urgencia - b.urgencia), [clientes, negocios, caches]);
-  const abas: [Aba, string][] = [['funil', 'Funil'], ['clientes', 'Clientes'], ['agenda', 'Agenda'], ['equipe', 'Equipe'], ['lembretes', `Lembretes${lembretes.length ? ` (${lembretes.length})` : ''}`], ['painel', 'Painel'], ['vitrine', 'Vitrine']];
+  const abas: [Aba, string][] = [['funil', 'Funil'], ['clientes', 'Clientes'], ['agenda', 'Agenda'], ['equipe', 'Equipe'], ['lembretes', `Lembretes${lembretes.length ? ` (${lembretes.length})` : ''}`], ['painel', 'Painel'], ['vitrine', 'Vitrine'], ['assinatura', 'Assinatura']];
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -90,8 +92,8 @@ function Crm() {
             <Lock className="w-5 h-5 shrink-0 mt-0.5" aria-hidden />
             <p>
               <strong>Mensalidade em atraso: seus clientes estão guardados, mas só para consulta.</strong>{' '}
-              Para cadastrar, editar ou importar de novo, regularize o pagamento no{' '}
-              <Link href="/proprietario" className="font-semibold underline">painel</Link>.
+              Para cadastrar, editar ou importar de novo, regularize o pagamento na aba{' '}
+              <button type="button" onClick={() => setAba('assinatura')} className="font-semibold underline">Assinatura</button>.
             </p>
           </div>
         )}
@@ -109,6 +111,7 @@ function Crm() {
             {aba === 'agenda' && <AgendaTab clientes={clientes} negocios={negocios} eventos={eventos} />}
             {aba === 'equipe' && <EquipeTab linhas={caches} somenteLeitura={somenteLeitura} recarregar={carregar} />}
             {aba === 'vitrine' && <VitrineTab />}
+            {aba === 'assinatura' && <AssinaturaTab empresaId={user.id} />}
             {aba === 'lembretes' && <LembretesTab lembretes={lembretes} abrirCliente={() => setAba('funil')} abrirEquipe={() => setAba('equipe')} />}
           </>
         )}
