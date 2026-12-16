@@ -12,6 +12,8 @@ import { FormOrcamento } from './FormOrcamento';
 import type { ResumoOrcamento } from '@/lib/orcamento';
 import type { Parcela, PixEmpresa } from '@/lib/parcelas';
 import { FormParcelas } from './FormParcelas';
+import { FormChecklist } from './FormChecklist';
+import { textoFeitos, type ItemChecklist } from '@/lib/checklist';
 import { avisarRecreadores } from '@/lib/push';
 
 const COR: Record<StatusNegocio, string> = {
@@ -21,8 +23,8 @@ const COR: Record<StatusNegocio, string> = {
 type Aberto = { negocio: Negocio | null; statusInicial?: StatusNegocio };
 
 /** Funil de negócios (kanban): do primeiro contato até a festa realizada e paga. */
-export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos, parcelas, pix, recarregar, somenteLeitura }: {
-  empresaId: string; empresa: string; clientes: Cliente[]; negocios: Negocio[]; eventos: EventoEscala[]; resumos: ResumoOrcamento[]; parcelas: Parcela[]; pix: PixEmpresa | null; recarregar: () => void; somenteLeitura: boolean;
+export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos, parcelas, pix, checklist, recarregar, somenteLeitura }: {
+  empresaId: string; empresa: string; clientes: Cliente[]; negocios: Negocio[]; eventos: EventoEscala[]; resumos: ResumoOrcamento[]; parcelas: Parcela[]; pix: PixEmpresa | null; checklist: ItemChecklist[]; recarregar: () => void; somenteLeitura: boolean;
 }) {
   const hoje = hojeISO();
   const [aberto, setAberto] = useState<Aberto | null>(null);
@@ -30,6 +32,7 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos
   const [sobre, setSobre] = useState<StatusNegocio | null>(null);
   const [orcando, setOrcando] = useState<Negocio | null>(null);
   const [cobrando, setCobrando] = useState<string | null>(null);
+  const [listando, setListando] = useState<string | null>(null);
   const [verPerdidos, setVerPerdidos] = useState(false);
   const [etapaCelular, setEtapaCelular] = useState<StatusNegocio>('contato');
   const cliente = useMemo(() => new Map(clientes.map(c => [c.id, c])), [clientes]);
@@ -139,6 +142,12 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos
           <button onClick={() => setOrcando(n)} data-testid="montar-orcamento"
             className="mt-2 w-full rounded-lg bg-indigo-600 px-2 py-1.5 text-xs font-semibold text-white hover:bg-indigo-700">{n.status === 'contato' ? 'Montar orçamento' : 'Abrir orçamento'}</button>
         )}
+        {c && confirmado(n) && (
+          <button onClick={() => setListando(n.id)} data-testid="checklist-abrir"
+            className="mt-2 w-full rounded-lg border border-violet-600 bg-white px-2 py-1.5 text-xs font-semibold text-violet-700 hover:bg-violet-50">
+            {(() => { const l = checklist.filter(i => i.negocio_id === n.id); return l.length ? `Checklist (${textoFeitos(l)})` : 'Checklist da festa'; })()}
+          </button>
+        )}
         {c && confirmado(n) && n.valor > 0 && (
           <button onClick={() => setCobrando(n.id)} data-testid="parcelas-abrir"
             className="mt-2 w-full rounded-lg border border-emerald-600 bg-white px-2 py-1.5 text-xs font-semibold text-emerald-700 hover:bg-emerald-50">Parcelas e cobrança</button>
@@ -216,6 +225,13 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos
           ))}</div>}
         </div>
       )}
+
+      {listando && (() => {
+        const nc = negocios.find(x => x.id === listando);
+        const cc = nc && cliente.get(nc.cliente_id);
+        return nc && cc ? <FormChecklist negocio={nc} cliente={cc} empresa={empresa} itens={checklist} somenteLeitura={somenteLeitura}
+          onClose={() => setListando(null)} onSalvo={recarregar} /> : null;
+      })()}
 
       {orcando && cliente.get(orcando.cliente_id) && (
         <FormOrcamento negocio={orcando} cliente={cliente.get(orcando.cliente_id)!} empresa={empresa}

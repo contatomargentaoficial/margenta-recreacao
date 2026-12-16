@@ -5,7 +5,7 @@ import { Card } from '@/components/ui/Card';
 import type { Lembrete } from '@/lib/crm';
 
 const ESTILO: Record<Lembrete['tipo'], string> = {
-  pedido: 'bg-pink-50 border-pink-200 text-pink-900', orcamento: 'bg-cyan-50 border-cyan-200 text-cyan-900', parcela: 'bg-rose-50 border-rose-200 text-rose-900', sinal: 'bg-amber-50 border-amber-200 text-amber-900', saldo: 'bg-rose-50 border-rose-200 text-rose-900',
+  pedido: 'bg-pink-50 border-pink-200 text-pink-900', orcamento: 'bg-cyan-50 border-cyan-200 text-cyan-900', parcela: 'bg-rose-50 border-rose-200 text-rose-900', festa: 'bg-violet-50 border-violet-200 text-violet-900', sinal: 'bg-amber-50 border-amber-200 text-amber-900', saldo: 'bg-rose-50 border-rose-200 text-rose-900',
   followup: 'bg-rose-50 border-rose-200 text-rose-900', parado: 'bg-gray-50 border-gray-200 text-gray-800',
   recontratar: 'bg-emerald-50 border-emerald-200 text-emerald-900', cache: 'bg-indigo-50 border-indigo-200 text-indigo-900', escala: 'bg-amber-50 border-amber-200 text-amber-900',
 };
