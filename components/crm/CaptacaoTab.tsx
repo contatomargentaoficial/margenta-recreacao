@@ -91,7 +91,7 @@ export function CaptacaoTab({ empresaId, empresa, clientes, negocios, somenteLei
           </a>
         </div>
         <p className="flex items-center gap-2 text-sm">
-          <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${pagina.ativa ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{pagina.ativa ? 'Recebendo pedidos' : 'Pausada'}</span>
+          <span data-testid="captacao-status" className={`rounded-full px-2 py-0.5 text-xs font-semibold ${pagina.ativa ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'}`}>{pagina.ativa ? 'Recebendo pedidos' : 'Pausada'}</span>
           {!somenteLeitura && (
             <button onClick={alternar} data-testid="captacao-alternar" className="inline-flex items-center gap-1 font-semibold text-indigo-700 underline">
               {pagina.ativa ? <><PauseCircle className="w-4 h-4" /> Pausar</> : <><PlayCircle className="w-4 h-4" /> Reativar</>}

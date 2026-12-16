@@ -78,7 +78,7 @@ test.describe('Captação: página pública "Peça seu orçamento"', () => {
     await page.getByRole('button', { name: 'Captação', exact: true }).click();
     const link = await page.getByTestId('captacao-link').inputValue();
     await page.getByTestId('captacao-alternar').click();
-    await expect(page.getByText('Pausada')).toBeVisible();
+    await expect(page.getByTestId('captacao-status')).toHaveText('Pausada');
     await v.goto(link);
     await expect(v.getByTestId('pedido-indisponivel')).toBeVisible();
     await ctx.close();
