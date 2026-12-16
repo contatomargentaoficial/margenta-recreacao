@@ -90,7 +90,7 @@ export function NotificacoesSino({ empresaId, lembretes, abrir }: {
       </button>
       {aberto && (
         <div data-testid="sino-painel" role="dialog" aria-label="Notificações"
-          className="fixed inset-x-3 top-16 z-50 max-h-[75vh] overflow-y-auto rounded-xl border border-gray-200 bg-white text-gray-900 shadow-2xl sm:absolute sm:inset-x-auto sm:right-0 sm:top-full sm:mt-2 sm:w-[26rem]">
+          className="fixed inset-x-3 top-16 z-50 max-h-[75vh] overflow-y-auto rounded-xl border border-gray-200 bg-white text-gray-900 shadow-2xl sm:absolute sm:inset-x-auto sm:left-0 sm:right-auto sm:top-full sm:mt-2 sm:w-[26rem]">
           <div className="flex items-center justify-between border-b border-gray-100 px-4 py-2.5">
             <p className="text-sm font-bold">Notificações{naoLidos ? ` · ${naoLidos} nova${naoLidos > 1 ? 's' : ''}` : ''}</p>
             {naoLidos > 0 && (

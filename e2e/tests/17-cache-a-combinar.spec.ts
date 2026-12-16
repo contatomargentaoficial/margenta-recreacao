@@ -72,6 +72,7 @@ test.describe('Cachê a combinar', () => {
     await expect(page.getByTestId('equipe-a-pagar')).toContainText(reais(0));
     await page.getByTestId('sino').click();
     await expect(page.getByTestId('lembrete').filter({ hasText: `Definir o cachê a combinar de ${r.nome}` })).toBeVisible();
+    await page.keyboard.press('Escape');
 
     // empresa define o valor combinado no dia da festa
     await page.getByRole('button', { name: 'Equipe', exact: true }).click();

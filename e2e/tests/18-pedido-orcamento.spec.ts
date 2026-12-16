@@ -56,6 +56,7 @@ test.describe('Captação: página pública "Peça seu orçamento"', () => {
     await expect(coluna.getByTestId('responder-whatsapp')).toBeVisible();
     await page.getByTestId('sino').click();
     await expect(page.getByTestId('lembrete')).toContainText('Novo pedido de orçamento');
+    await page.keyboard.press('Escape');
 
     // Abrir o cartão tira o selo
     await page.getByRole('button', { name: 'Funil', exact: false }).first().click();

@@ -36,6 +36,7 @@ test.describe('CRM da empresa', () => {
 
     await page.getByTestId('sino').click();
     await expect(page.getByTestId('lembrete')).toContainText('Cobrar o sinal');
+    await page.keyboard.press('Escape');
 
     await page.getByRole('button', { name: 'Agenda' }).click();
     await expect(page.getByTestId(`dia-${daquiADias(10)}`)).toContainText(nome);

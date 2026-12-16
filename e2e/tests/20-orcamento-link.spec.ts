@@ -54,6 +54,7 @@ test.describe('Link do orçamento para o cliente', () => {
     await expect(page.getByTestId('coluna-negociando').getByTestId('cartao')).toContainText('cliente pediu ajuste');
     await page.getByTestId('sino').click();
     await expect(page.getByTestId('lembrete')).toContainText('Pode fazer por 700?');
+    await page.keyboard.press('Escape');
 
     // O dono ajusta o valor: a resposta antiga sai e o cliente aceita a nova versão.
     await page.getByRole('button', { name: /^Funil/ }).click();
