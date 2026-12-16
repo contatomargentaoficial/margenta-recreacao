@@ -10,6 +10,8 @@ import { formatCurrencyBR, formatDateBR, hojeISO, linkWhatsApp, telefoneWhatsApp
 import { mensagemErroCrm, type Cliente, type Negocio } from '@/lib/crm';
 import { UNIDADES, linkOrcamento, mensagemErroOrcamento, numeroBR, qtdTexto, subtotalItens, textoOrcamentoItens, totalOrcamento, validadePadrao, type ItemOrcamento, type Orcamento, type Servico } from '@/lib/orcamento';
 import { Modal, campoClasse } from './Modal';
+import { FolhaOrcamento } from '@/components/orcamento/FolhaOrcamento';
+import type { Marca } from '@/lib/marca';
 
 interface Info { token: string; link_ativo: boolean; resposta: 'aceito' | 'ajuste' | null; resposta_recado: string | null; abertos: number }
 const INFO_COLUNAS = 'token, link_ativo, resposta, resposta_recado, abertos';
@@ -20,8 +22,8 @@ const doTexto = (l: Linha): ItemOrcamento => ({ nome: l.nome.trim(), unidade: l.
 const paraLinha = (i: ItemOrcamento): Linha => ({ nome: i.nome, unidade: i.unidade, preco: String(i.preco).replace('.', ','), qtd: qtdTexto(i.qtd) });
 
 /** Orçamento da festa: serviços, quantidade, preço, desconto, sinal e validade. Envia pelo WhatsApp ou imprime em PDF. */
-export function FormOrcamento({ negocio, cliente, empresa, onClose, onSalvo }: {
-  negocio: Negocio; cliente: Cliente; empresa: string; onClose: () => void; onSalvo: () => void;
+export function FormOrcamento({ negocio, cliente, empresa, marca, onClose, onSalvo }: {
+  negocio: Negocio; cliente: Cliente; empresa: string; marca: Marca | null; onClose: () => void; onSalvo: () => void;
 }) {
   const [carregado, setCarregado] = useState(false);
   const [catalogo, setCatalogo] = useState<Servico[]>([]);
@@ -205,48 +207,11 @@ export function FormOrcamento({ negocio, cliente, empresa, onClose, onSalvo }: {
               <button type="button" onClick={alternarLink} className="mt-1 font-semibold text-indigo-700 underline">{info.link_ativo ? 'Desligar o link do cliente' : 'Religar o link do cliente'}</button>
             </div>
           )}
+          {!marca?.logo_path && <p className="text-xs text-gray-500">Dica: coloque a logo e as cores da sua empresa na aba &quot;Serviços e preços&quot; para o orçamento sair com a sua cara.</p>}
           <p className="text-xs text-gray-500">Ao salvar, o valor e o sinal da festa passam a ser os deste orçamento.</p>
-          {typeof document !== 'undefined' && createPortal(<Folha empresa={empresa} cliente={cliente} d={dados} total={total} sub={sub} />, document.body)}
+          {typeof document !== 'undefined' && createPortal(<FolhaOrcamento empresa={empresa} cliente={cliente} marca={marca} d={dados} total={total} sub={sub} />, document.body)}
         </div>
       )}
     </Modal>
-  );
-}
-
-/** Folha que sai na impressão (some na tela). Sem texto jurídico: só o que foi combinado. */
-function Folha({ empresa, cliente, d, total, sub }: {
-  empresa: string; cliente: Cliente; d: { negocio: Negocio; itens: ItemOrcamento[]; desconto: number; sinal: number; validade: string | null; observacoes: string }; total: number; sub: number;
-}) {
-  const n = d.negocio;
-  return (
-    <div id="folha-orcamento" style={{ fontFamily: 'system-ui, sans-serif', color: '#111', padding: '24px', maxWidth: '720px', margin: '0 auto' }}>
-      <h1 style={{ fontSize: 26, fontWeight: 800, margin: 0 }}>{empresa}</h1>
-      <p style={{ margin: '2px 0 18px', color: '#555' }}>Orçamento para {cliente.nome}</p>
-      <h2 style={{ fontSize: 18, margin: '0 0 4px' }}>{n.titulo}</h2>
-      <p style={{ margin: 0, color: '#333' }}>
-        {[n.data_evento && formatDateBR(n.data_evento) + (n.horario ? ` às ${n.horario.slice(0, 5)}` : ''), n.local].filter(Boolean).join(' · ')}
-      </p>
-      <table style={{ width: '100%', borderCollapse: 'collapse', margin: '18px 0', fontSize: 14 }}>
-        <thead><tr style={{ borderBottom: '2px solid #111', textAlign: 'left' }}><th style={{ padding: '6px 4px' }}>Serviço</th><th style={{ padding: '6px 4px' }}>Qtd.</th><th style={{ padding: '6px 4px', textAlign: 'right' }}>Preço</th><th style={{ padding: '6px 4px', textAlign: 'right' }}>Valor</th></tr></thead>
-        <tbody>
-          {d.itens.map((i, k) => (
-            <tr key={k} style={{ borderBottom: '1px solid #ddd' }}>
-              <td style={{ padding: '6px 4px' }}>{i.nome}<br /><span style={{ color: '#666', fontSize: 12 }}>{i.unidade}</span></td>
-              <td style={{ padding: '6px 4px' }}>{qtdTexto(i.qtd)}</td>
-              <td style={{ padding: '6px 4px', textAlign: 'right' }}>{formatCurrencyBR(i.preco)}</td>
-              <td style={{ padding: '6px 4px', textAlign: 'right' }}>{formatCurrencyBR(Math.round(i.preco * i.qtd * 100) / 100)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <div style={{ textAlign: 'right', fontSize: 15 }}>
-        {d.desconto > 0 && <p style={{ margin: '2px 0' }}>Itens {formatCurrencyBR(sub)} · desconto -{formatCurrencyBR(d.desconto)}</p>}
-        <p style={{ margin: '4px 0', fontSize: 22, fontWeight: 800 }}>Total {formatCurrencyBR(total)}</p>
-        {d.sinal > 0 && <p style={{ margin: '2px 0' }}>Sinal para reservar a data: {formatCurrencyBR(d.sinal)}</p>}
-        {n.condicao_pagto && <p style={{ margin: '2px 0' }}>Pagamento: {n.condicao_pagto}</p>}
-      </div>
-      {d.validade && <p style={{ marginTop: 18, color: '#333' }}>Orçamento válido até {formatDateBR(d.validade)}.</p>}
-      {d.observacoes.trim() && <p style={{ marginTop: 10, whiteSpace: 'pre-wrap' }}>{d.observacoes.trim()}</p>}
-    </div>
   );
 }

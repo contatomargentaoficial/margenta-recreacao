@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { CheckCircle2, Copy, Printer } from 'lucide-react';
 import { pixCopiaECola } from '@/lib/pix';
+import { contatosDa, corDoTexto, corValida, urlLogo, type Marca } from '@/lib/marca';
 import { supabase } from '@/lib/supabase';
 import { formatCurrencyBR, formatDateBR } from '@/lib/utils';
 import { mensagemErroResposta, qtdTexto, type ItemOrcamento } from '@/lib/orcamento';
@@ -12,6 +13,7 @@ interface Publico {
   itens: ItemOrcamento[]; desconto: number; total: number; sinal: number; condicao_pagto: string | null;
   validade: string | null; observacoes: string | null; resposta: 'aceito' | 'ajuste' | null; vencido: boolean;
   pix?: PixSinal | null;
+  marca?: Marca | null;
 }
 interface PixSinal { chave: string; nome: string; cidade: string; valor: number; txid: string }
 
@@ -49,6 +51,9 @@ export function VerOrcamento({ token }: { token: string }) {
     if (novo) setPix(novo);
   };
 
+  const cor = corValida(o?.marca?.cor);
+  const logo = urlLogo(o?.marca?.logo_path);
+  const contatos = contatosDa(o?.marca);
   return (
     <div className="min-h-screen bg-zinc-50 text-zinc-900">
       <main className="mx-auto max-w-xl px-4 py-8 safe-top" data-testid="pagina-orcamento">
@@ -61,9 +66,17 @@ export function VerOrcamento({ token }: { token: string }) {
         )}
         {o && (
           <div className="space-y-4">
-            <header className="text-center">
-              <p className="text-sm font-semibold text-zinc-500">{o.empresa}</p>
-              <h1 className="mt-1 text-3xl font-black tracking-tight">Seu orçamento</h1>
+            <header className="overflow-hidden rounded-3xl shadow-sm" data-testid="orcamento-cabecalho" style={{ background: cor, color: corDoTexto(cor) }}>
+              <div className="flex items-center gap-4 px-5 py-4">
+                {logo
+                  // eslint-disable-next-line @next/next/no-img-element
+                  ? <img src={logo} alt={`Logo ${o.empresa}`} className="h-14 max-w-[8rem] rounded-lg bg-white/90 object-contain p-1" data-testid="orcamento-logo" />
+                  : null}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xl font-black leading-tight">{o.empresa}</p>
+                  <p className="text-xs opacity-90">Orçamento para a sua festa</p>
+                </div>
+              </div>
             </header>
             <section className="rounded-3xl border border-zinc-200 bg-white p-5 shadow-sm">
               <h2 className="text-lg font-bold">{o.titulo}</h2>
@@ -80,7 +93,7 @@ export function VerOrcamento({ token }: { token: string }) {
               </ul>
               <div className="mt-3 space-y-1 border-t border-zinc-200 pt-3 text-right">
                 {o.desconto > 0 && <p className="text-sm text-zinc-600">Desconto -{formatCurrencyBR(o.desconto)}</p>}
-                <p className="text-2xl font-black" data-testid="orcamento-total">Total {formatCurrencyBR(o.total)}</p>
+                <p className="text-2xl font-black" style={{ color: cor }} data-testid="orcamento-total">Total {formatCurrencyBR(o.total)}</p>
                 {o.sinal > 0 && <p className="text-sm text-zinc-700">Sinal para reservar a data: {formatCurrencyBR(o.sinal)}</p>}
                 {o.condicao_pagto && <p className="text-sm text-zinc-700">Pagamento: {o.condicao_pagto}</p>}
               </div>
@@ -125,6 +138,13 @@ export function VerOrcamento({ token }: { token: string }) {
                 )}
                 <p className="text-center text-xs text-zinc-500">Aceitar avisa a empresa que você concorda com este orçamento. Não é um contrato.</p>
               </div>
+            )}
+            {o.marca && (contatos.length > 0 || o.marca.rodape || o.marca.endereco || o.marca.documento) && (
+              <footer className="rounded-3xl border border-zinc-200 bg-white p-4 text-center text-sm text-zinc-600" data-testid="orcamento-rodape">
+                {o.marca.rodape && <p className="mb-1 whitespace-pre-wrap font-semibold text-zinc-900">{o.marca.rodape}</p>}
+                {[o.empresa, o.marca.documento, o.marca.endereco].filter(Boolean).join(' · ') && <p>{[o.empresa, o.marca.documento, o.marca.endereco].filter(Boolean).join(' · ')}</p>}
+                {contatos.length > 0 && <p>{contatos.join(' · ')}</p>}
+              </footer>
             )}
             <button onClick={() => window.print()} className="mx-auto flex items-center gap-1 text-sm font-semibold text-zinc-600 underline print:hidden"><Printer className="h-4 w-4" aria-hidden /> Imprimir ou salvar em PDF</button>
           </div>
