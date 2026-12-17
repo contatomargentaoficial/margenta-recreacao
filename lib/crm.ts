@@ -30,8 +30,8 @@ export interface Cliente {
 
 export const CLIENTE_COLUNAS = 'id, nome, telefone, observacoes, origem, email, cep, rua, numero, complemento, bairro, cidade, uf, faixa_etaria, dor_desejo, sem_filhos, cpf, cpf_consentimento_em';
 
-export interface Filho { id: string; cliente_id: string; nome: string; nascimento: string | null }
-export const FILHO_COLUNAS = 'id, cliente_id, nome, nascimento';
+export interface Filho { id: string; cliente_id: string; nome: string; nascimento: string | null; gosta: string | null }
+export const FILHO_COLUNAS = 'id, cliente_id, nome, nascimento, gosta';
 
 export interface Negocio {
   id: string;
@@ -137,7 +137,7 @@ export function diasNaEtapa(n: Negocio, agora = Date.now()): number {
 
 export interface Lembrete {
   chave: string;
-  tipo: 'pedido' | 'orcamento' | 'parcela' | 'festa' | 'sinal' | 'recontratar' | 'followup' | 'saldo' | 'parado' | 'escala' | 'cache';
+  tipo: 'pedido' | 'orcamento' | 'parcela' | 'festa' | 'sinal' | 'recontratar' | 'followup' | 'saldo' | 'parado' | 'escala' | 'cache' | 'formulario';
   clienteId: string;
   /** Festa (negócio) a que o lembrete se refere; o sininho leva até o cartão dela. */
   negocioId?: string;
