@@ -8,10 +8,12 @@ test.describe('Histórico e margem por cliente', () => {
     const nome = unico('Marta');
     const { data: c } = await admin().from('crm_clientes').insert({ empresa_id: emp.id, nome, telefone: '11955554444' }).select('id').single();
     const base = { empresa_id: emp.id, cliente_id: c!.id };
-    await admin().from('crm_negocios').insert([
-      { ...base, titulo: 'Festa sem custo', status: 'realizado', data_evento: daquiADias(-30), valor: 1000, saldo_pago: true },
-      { ...base, titulo: 'Festa futura', status: 'fechado', data_evento: daquiADias(20), valor: 2000, sinal_valor: 500, sinal_pago: true },
+    // as duas linhas com as mesmas colunas: o insert em lote põe NULL no que falta e quebra os NOT NULL
+    const { error: erroFestas } = await admin().from('crm_negocios').insert([
+      { ...base, titulo: 'Festa sem custo', status: 'realizado', data_evento: daquiADias(-30), valor: 1000, sinal_valor: 0, sinal_pago: false, saldo_pago: true },
+      { ...base, titulo: 'Festa futura', status: 'fechado', data_evento: daquiADias(20), valor: 2000, sinal_valor: 500, sinal_pago: true, saldo_pago: false },
     ]);
+    expect(erroFestas).toBeNull();
 
     await entrarComoEmpresa(page, emp.email);
     await page.goto('/proprietario/crm?aba=clientes');
