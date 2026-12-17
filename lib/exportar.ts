@@ -1,5 +1,6 @@
 import { ORIGENS, STATUS, aReceber, type Cliente, type Negocio } from './crm';
 import { situacao, totalLinha, type LinhaCache } from './equipe';
+import { MESES_LONGOS, type FolhaRecreador, type LinhaMes } from './financeiro';
 import { hojeISO } from './utils';
 
 type Celula = string | number | boolean | null | undefined;
@@ -64,4 +65,25 @@ export function baixarArquivo(nome: string, conteudo: string) {
   const a = document.createElement('a');
   a.href = url; a.download = nome; document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+const ROTULO_FOLHA = { pago: 'Pago', pendente: 'Pendente', parcial: 'Parcialmente pago' } as const;
+
+/** Folha de um mês: uma linha por recreador. Cachê "a combinar" sem valor fica de fora do total e vai na coluna "A definir". */
+export function csvFolha(grupos: FolhaRecreador[]): string {
+  return montarCSV(['Recreador', 'Chave PIX', 'Festas no mês', 'Total do mês', 'Cachês a definir', 'Situação'],
+    grupos.map(g => [g.nome, g.pix_chave, g.festas, g.total, g.qtdADefinir, ROTULO_FOLHA[g.situacaoPagto]]));
+}
+
+/** Resumo mensal do ano (jan a dez e total). Vazio onde não há valor informado. */
+export function csvResumo(meses: LinhaMes[], total: LinhaMes): string {
+  const cab = ['Linha', ...meses.map(m => MESES_LONGOS[m.mes]), 'Total do ano'];
+  const todas = [...meses, total];
+  const linha = (nome: string, f: (l: LinhaMes) => number | null) => [nome, ...todas.map(f)];
+  return montarCSV(cab, [
+    linha('Festas', l => l.festas), linha('Receita', l => l.receita), linha('Despesa de festa', l => l.despesaFesta),
+    linha('Folha (cachê da equipe)', l => l.folha), linha('Comissão', l => l.comissao), linha('Despesas gerais', l => l.gerais),
+    linha('Nota fiscal (imposto)', l => l.nf), linha('Caixa / margem', l => l.caixa), linha('Depreciação', l => l.depreciacao),
+    linha('Saldo', l => l.saldo), ['Avisos', ...todas.map(l => l.avisos.join(' | '))],
+  ]);
 }

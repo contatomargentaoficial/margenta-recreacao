@@ -13,6 +13,7 @@ import { NotificacoesSino } from '@/components/NotificacoesSino';
 import { Funil } from '@/components/crm/Funil';
 import { Painel } from '@/components/crm/Painel';
 import { EquipeTab } from '@/components/crm/EquipeTab';
+import { FinanceiroTab } from '@/components/crm/FinanceiroTab';
 import { RESUMO_COLUNAS, type ResumoOrcamento } from '@/lib/orcamento';
 import { PARCELA_COLUNAS, type Parcela, type PixEmpresa } from '@/lib/parcelas';
 import { CHECKLIST_COLUNAS, type ItemChecklist } from '@/lib/checklist';
@@ -30,13 +31,13 @@ import { statusEfetivo, useAssinatura } from '@/components/PlanoBanner';
 import { AssinaturaTab } from '@/components/AssinaturaTab';
 import { ConfiguracaoTab, type SubConfig } from '@/components/crm/ConfiguracaoTab';
 
-type Aba = 'agenda' | 'funil' | 'captacao' | 'clientes' | 'equipe' | 'painel' | 'vitrine' | 'configuracao';
+type Aba = 'agenda' | 'funil' | 'captacao' | 'clientes' | 'equipe' | 'financeiro' | 'painel' | 'vitrine' | 'configuracao';
 
 /** Aba de abertura: Agenda. O endereço aceita ?aba=funil, ?aba=servicos, ?aba=cadastro, ?aba=assinatura etc. */
 function abaDoEndereco(): { aba: Aba; sub: SubConfig } {
   const p = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('aba');
   if (p === 'servicos' || p === 'cadastro' || p === 'assinatura') return { aba: 'configuracao', sub: p };
-  const abas: Aba[] = ['agenda', 'funil', 'captacao', 'clientes', 'equipe', 'painel', 'vitrine', 'configuracao'];
+  const abas: Aba[] = ['agenda', 'funil', 'captacao', 'clientes', 'equipe', 'financeiro', 'painel', 'vitrine', 'configuracao'];
   return { aba: abas.find(a => a === p) ?? 'agenda', sub: 'servicos' };
 }
 
@@ -113,7 +114,7 @@ function Crm() {
 
   const lembretes = useMemo(() => juntarLembretes(clientes, negocios, resumos, parcelas, checklist, caches, formularios), [clientes, negocios, caches, resumos, parcelas, checklist, formularios]);
   const novos = negocios.filter(n => n.pedido_novo).length;
-  const abas: [Aba, string][] = [['agenda', 'Agenda'], ['funil', `Funil${novos ? ` (${novos} novo${novos > 1 ? 's' : ''})` : ''}`], ['captacao', 'Captação'], ['clientes', 'Clientes'], ['equipe', 'Equipe'], ['painel', 'Painel'], ['vitrine', 'Vitrine'], ['configuracao', 'Configuração']];
+  const abas: [Aba, string][] = [['agenda', 'Agenda'], ['funil', `Funil${novos ? ` (${novos} novo${novos > 1 ? 's' : ''})` : ''}`], ['captacao', 'Captação'], ['clientes', 'Clientes'], ['equipe', 'Equipe'], ['financeiro', 'Financeiro'], ['painel', 'Painel'], ['vitrine', 'Vitrine'], ['configuracao', 'Configuração']];
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -163,6 +164,7 @@ function Crm() {
             {aba === 'clientes' && <ClientesTab empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} eventos={eventos} filhos={filhos} resumos={resumos} recarregar={carregar} somenteLeitura={somenteLeitura} />}
             {aba === 'agenda' && <AgendaTab clientes={clientes} negocios={negocios} eventos={eventos} />}
             {aba === 'equipe' && <EquipeTab linhas={caches} somenteLeitura={somenteLeitura} recarregar={carregar} />}
+            {aba === 'financeiro' && <FinanceiroTab empresaId={user.id} negocios={negocios} clientes={clientes} caches={caches} somenteLeitura={somenteLeitura} />}
             {aba === 'vitrine' && <VitrineTab />}
           </>
         )}
