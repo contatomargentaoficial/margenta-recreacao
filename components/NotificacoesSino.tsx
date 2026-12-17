@@ -9,7 +9,7 @@ import { destinoDoLembrete, lembretesVisiveis, type Lidas } from '@/lib/lembrete
 
 const PONTO: Record<Lembrete['tipo'], string> = {
   pedido: 'bg-orange-500', orcamento: 'bg-cyan-500', parcela: 'bg-rose-500', festa: 'bg-teal-500', sinal: 'bg-amber-500', saldo: 'bg-rose-500',
-  followup: 'bg-rose-500', parado: 'bg-gray-400', recontratar: 'bg-emerald-500', cache: 'bg-indigo-500', escala: 'bg-amber-500',
+  followup: 'bg-rose-500', parado: 'bg-gray-400', recontratar: 'bg-emerald-500', cache: 'bg-indigo-500', escala: 'bg-amber-500', formulario: 'bg-pink-500',
 };
 
 /**

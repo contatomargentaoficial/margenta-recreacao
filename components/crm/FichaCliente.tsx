@@ -12,7 +12,7 @@ import { FAIXAS_ETARIAS, FASES, UFS, calcularFicha, cpfValido, formatarCep, form
 import type { ResumoOrcamento } from '@/lib/orcamento';
 import { Modal, campoClasse } from './Modal';
 
-interface FilhoForm { id?: string; nome: string; nascimento: string }
+interface FilhoForm { id?: string; nome: string; nascimento: string; gosta: string }
 
 const rotulo = 'block text-sm font-semibold text-gray-700 mb-1.5';
 
@@ -27,7 +27,7 @@ export function FichaCliente({ empresaId, cliente, filhos, negocios, resumos, so
     faixa_etaria: cliente.faixa_etaria ?? '', dor_desejo: cliente.dor_desejo ?? '', observacoes: cliente.observacoes ?? '',
     sem_filhos: cliente.sem_filhos, usa_cpf: !!cliente.cpf, cpf: formatarCpf(cliente.cpf), consentiu: !!cliente.cpf_consentimento_em,
   });
-  const [kids, setKids] = useState<FilhoForm[]>(filhos.map(k => ({ id: k.id, nome: k.nome, nascimento: k.nascimento ?? '' })));
+  const [kids, setKids] = useState<FilhoForm[]>(filhos.map(k => ({ id: k.id, nome: k.nome, nascimento: k.nascimento ?? '', gosta: k.gosta ?? '' })));
   const [salvando, setSalvando] = useState(false);
   const set = <K extends keyof typeof f>(k: K, v: (typeof f)[K]) => setF(x => ({ ...x, [k]: v }));
 
@@ -38,7 +38,7 @@ export function FichaCliente({ empresaId, cliente, filhos, negocios, resumos, so
       rua: f.rua.trim() || null, numero: f.numero.trim() || null, bairro: f.bairro.trim() || null, cidade: f.cidade.trim() || null,
       uf: f.uf || null, faixa_etaria: f.faixa_etaria || null, dor_desejo: f.dor_desejo.trim() || null, sem_filhos: f.sem_filhos,
     };
-    const lista = kids.filter(k => k.nome.trim()).map((k, i) => ({ id: k.id ?? `novo-${i}`, cliente_id: cliente.id, nome: k.nome, nascimento: k.nascimento || null }));
+    const lista = kids.filter(k => k.nome.trim()).map((k, i) => ({ id: k.id ?? `novo-${i}`, cliente_id: cliente.id, nome: k.nome, nascimento: k.nascimento || null, gosta: k.gosta || null }));
     return calcularFicha(ao_vivo, lista, negocios);
   }, [f, kids, cliente, negocios]);
 
@@ -76,7 +76,7 @@ export function FichaCliente({ empresaId, cliente, filhos, negocios, resumos, so
     if (apagar.length) erroFilhos = (await supabase.from('crm_filhos').delete().in('id', apagar)).error;
     for (const k of nomes) {
       if (erroFilhos) break;
-      const d = { nome: k.nome.trim(), nascimento: k.nascimento || null };
+      const d = { nome: k.nome.trim(), nascimento: k.nascimento || null, gosta: k.gosta.trim() || null };
       const r = k.id
         ? await supabase.from('crm_filhos').update(d).eq('id', k.id)
         : await supabase.from('crm_filhos').insert({ ...d, empresa_id: empresaId, cliente_id: cliente.id });
@@ -157,6 +157,9 @@ export function FichaCliente({ empresaId, cliente, filhos, negocios, resumos, so
                   <Input id={`fic-filho-nome-${i}`} label={`Filho ${i + 1}`} value={k.nome} onChange={e => setKids(l => l.map((x, j) => j === i ? { ...x, nome: e.target.value } : x))} maxLength={80} />
                   <Input id={`fic-filho-nasc-${i}`} label="Nascimento" type="date" value={k.nascimento} onChange={e => setKids(l => l.map((x, j) => j === i ? { ...x, nascimento: e.target.value } : x))} />
                   <button type="button" onClick={() => setKids(l => l.filter((_, j) => j !== i))} aria-label={`Remover filho ${i + 1}`} className="rounded-lg p-3 text-rose-600 hover:bg-rose-50"><Trash2 className="w-4 h-4" /></button>
+                  <div className="sm:col-span-3">
+                    <Input id={`fic-filho-gosta-${i}`} label="O que gosta (personagens, brincadeiras)" value={k.gosta} onChange={e => setKids(l => l.map((x, j) => j === i ? { ...x, gosta: e.target.value } : x))} maxLength={300} />
+                  </div>
                   {idade && (
                     <p className="sm:col-span-3 -mt-1 text-xs text-gray-500">
                       {idade}{prox && <> · faz {prox.anos} anos em {formatDateBR(prox.data)} ({prox.dias === 0 ? 'hoje' : `em ${prox.dias} dias`})</>}
@@ -166,7 +169,7 @@ export function FichaCliente({ empresaId, cliente, filhos, negocios, resumos, so
               );
             })}
             <div className="flex flex-wrap items-center gap-3">
-              <Button type="button" variant="outline" size="sm" onClick={() => { setKids(l => [...l, { nome: '', nascimento: '' }]); set('sem_filhos', false); }}><Plus className="w-4 h-4" /> Adicionar filho</Button>
+              <Button type="button" variant="outline" size="sm" onClick={() => { setKids(l => [...l, { nome: '', nascimento: '', gosta: '' }]); set('sem_filhos', false); }}><Plus className="w-4 h-4" /> Adicionar filho</Button>
               {kids.length === 0 && (
                 <label className="flex items-center gap-2 text-sm text-gray-700">
                   <input type="checkbox" checked={f.sem_filhos} onChange={e => set('sem_filhos', e.target.checked)} className="h-4 w-4" /> Sem filhos / não se aplica

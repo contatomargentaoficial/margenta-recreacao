@@ -6,13 +6,15 @@ import { CalendarDays, Clock, MapPin, MessageCircle, Plus, Users } from 'lucide-
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/Button';
 import { formatCurrencyBR, formatDateBR, hojeISO, linkWhatsApp, telefoneWhatsApp } from '@/lib/utils';
-import { ETAPAS, ORIGENS, rotuloFicha, STATUS, aReceber, abrirEscala, confirmado, diasNaEtapa, mensagemErroCrm, mensagemResposta, podeAbrirEscala, precisaFreelancer, type Cliente, type EventoEscala, type Negocio, type StatusNegocio } from '@/lib/crm';
+import { ETAPAS, ORIGENS, rotuloFicha, STATUS, aReceber, abrirEscala, confirmado, diasNaEtapa, mensagemErroCrm, mensagemResposta, podeAbrirEscala, precisaFreelancer, type Cliente, type EventoEscala, type Filho, type Negocio, type StatusNegocio } from '@/lib/crm';
 import { FormNegocio } from './FormNegocio';
 import { FormOrcamento } from './FormOrcamento';
 import type { ResumoOrcamento } from '@/lib/orcamento';
 import type { Parcela, PixEmpresa } from '@/lib/parcelas';
 import { FormParcelas } from './FormParcelas';
 import { FormChecklist } from './FormChecklist';
+import { FormFormularios } from './FormFormularios';
+import { TIPOS_FORM, resumoForms, type Formulario } from '@/lib/formularios';
 import type { Marca } from '@/lib/marca';
 import { textoFeitos, type ItemChecklist } from '@/lib/checklist';
 import { avisarRecreadores } from '@/lib/push';
@@ -24,8 +26,8 @@ const COR: Record<StatusNegocio, string> = {
 type Aberto = { negocio: Negocio | null; statusInicial?: StatusNegocio };
 
 /** Funil de negócios (kanban): do primeiro contato até a festa realizada e paga. */
-export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos, parcelas, pix, checklist, marca, recarregar, somenteLeitura, destacar }: {
-  empresaId: string; empresa: string; clientes: Cliente[]; negocios: Negocio[]; eventos: EventoEscala[]; resumos: ResumoOrcamento[]; parcelas: Parcela[]; pix: PixEmpresa | null; checklist: ItemChecklist[]; marca: Marca | null; recarregar: () => void; somenteLeitura: boolean;
+export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos, parcelas, pix, checklist, marca, formularios, filhos, recarregar, somenteLeitura, destacar }: {
+  empresaId: string; empresa: string; clientes: Cliente[]; negocios: Negocio[]; eventos: EventoEscala[]; resumos: ResumoOrcamento[]; parcelas: Parcela[]; pix: PixEmpresa | null; checklist: ItemChecklist[]; marca: Marca | null; formularios: Formulario[]; filhos: Filho[]; recarregar: () => void; somenteLeitura: boolean;
   /** Festa a levar para a tela e destacar (vem do sininho). */
   destacar?: string | null;
 }) {
@@ -36,6 +38,7 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos
   const [orcando, setOrcando] = useState<Negocio | null>(null);
   const [cobrando, setCobrando] = useState<string | null>(null);
   const [listando, setListando] = useState<string | null>(null);
+  const [formando, setFormando] = useState<string | null>(null);
   const [verPerdidos, setVerPerdidos] = useState(false);
   const [etapaCelular, setEtapaCelular] = useState<StatusNegocio>('contato');
   const cliente = useMemo(() => new Map(clientes.map(c => [c.id, c])), [clientes]);
@@ -129,6 +132,9 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos
     }
     if (confirmado(n) && n.valor === 0) selos.push({ texto: 'falta o valor', cor: 'bg-gray-100 text-gray-700' });
     if (confirmado(n) && falta > 0 && (n.status === 'realizado' || (n.data_evento && n.data_evento < hoje))) selos.push({ texto: `a receber ${formatCurrencyBR(falta)}`, cor: 'bg-rose-100 text-rose-800' });
+    const forms = formularios.filter(f => f.negocio_id === n.id);
+    const rf = resumoForms(forms);
+    if (rf.conflitos > 0) selos.push({ texto: 'revisar respostas do formulário', cor: 'bg-amber-500 text-white' });
     if (n.status === 'realizado' && falta === 0) selos.push({ texto: 'pago', cor: 'bg-emerald-100 text-emerald-800' });
     if ((n.status === 'contato' || n.status === 'orcamento' || n.status === 'negociando') && dias >= 3 && !passoVencido) selos.push({ texto: `parado há ${dias} dias`, cor: 'bg-gray-100 text-gray-700' });
     return (
@@ -164,6 +170,12 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos
           <button onClick={() => setListando(n.id)} data-testid="checklist-abrir"
             className="mt-2 w-full rounded-lg border border-indigo-600 bg-white px-2 py-1.5 text-xs font-semibold text-indigo-700 hover:bg-indigo-50">
             {(() => { const l = checklist.filter(i => i.negocio_id === n.id); return l.length ? `Checklist (${textoFeitos(l)})` : 'Checklist da festa'; })()}
+          </button>
+        )}
+        {c && confirmado(n) && (
+          <button onClick={() => setFormando(n.id)} data-testid="formularios-abrir"
+            className="mt-2 w-full rounded-lg border border-pink-600 bg-white px-2 py-1.5 text-xs font-semibold text-pink-700 hover:bg-pink-50">
+            {`Formulários (${rf.respondidos}/${TIPOS_FORM.length} respondidos)`}
           </button>
         )}
         {c && confirmado(n) && n.valor > 0 && (
@@ -244,6 +256,12 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos
         </div>
       )}
 
+      {formando && (() => {
+        const nf = negocios.find(x => x.id === formando);
+        const cf = nf && cliente.get(nf.cliente_id);
+        return nf && cf ? <FormFormularios negocio={nf} cliente={cf} empresa={empresa} formularios={formularios.filter(f => f.negocio_id === nf.id)} filhos={filhos.filter(k => k.cliente_id === cf.id)}
+          somenteLeitura={somenteLeitura} onClose={() => setFormando(null)} onSalvo={recarregar} /> : null;
+      })()}
       {listando && (() => {
         const nc = negocios.find(x => x.id === listando);
         const cc = nc && cliente.get(nc.cliente_id);
