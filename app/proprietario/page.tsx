@@ -28,6 +28,7 @@ import {
   RefreshCw, X, LogOut, ShieldCheck, MessageCircle, Copy, Star, History,
 } from 'lucide-react';
 import { Sobreposicao } from '@/components/ui/Sobreposicao';
+import { EquipeCadastro } from '@/components/EquipeCadastro';
 
 interface Evento {
   id: string;
@@ -719,7 +720,7 @@ function ModalEquipe({ empresaId, empresa, onClose }: { empresaId: string; empre
 
   return (
     <Sobreposicao onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm">
-      <Card className="w-full max-w-md shadow-2xl">
+      <Card className="w-full max-w-md shadow-2xl max-h-[90vh] overflow-y-auto">
         <CardHeader className="flex flex-row items-center justify-between">
           <h2 className="text-xl font-bold text-gray-900">Convidar minha equipe</h2>
           <button onClick={onClose} aria-label="Fechar" className="rounded-lg p-1 text-indigo-600 hover:bg-indigo-50"><X className="w-6 h-6" /></button>
@@ -742,6 +743,7 @@ function ModalEquipe({ empresaId, empresa, onClose }: { empresaId: string; empre
               <MessageCircle className="w-4 h-4" /> WhatsApp
             </a>
           </div>
+          <EquipeCadastro empresaId={empresaId} empresa={empresa} />
         </div>
       </Card>
     </Sobreposicao>

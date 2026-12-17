@@ -19,6 +19,8 @@ import { VERSAO_TERMOS } from '@/lib/lgpd';
 import { DadosEmpresaCampos } from '@/components/DadosEmpresaCampos';
 import { DADOS_EMPRESA_VAZIO, erroDadosEmpresa, type DadosEmpresa } from '@/lib/documentos';
 
+const CHAVE_CONVITE = 'margenta_convite_equipe';
+
 type Modo = 'entrar' | 'cadastrar' | 'novaSenha';
 
 const VISUAL = {
@@ -44,6 +46,8 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
   const router = useRouter();
   const params = useSearchParams();
   const empresaDoLink = tipo === 'recreador' ? params.get('empresa') ?? undefined : undefined;
+  // Link pessoal (cadastrado pela empresa): vem com &c=TOKEN. Guardado para sobreviver à confirmação de e-mail.
+  const tokenDoLink = tipo === 'recreador' ? params.get('c') ?? undefined : undefined;
   // undefined = conferindo; null = link inválido; texto = nome da empresa
   const [nomeEmpresaConvite, setNomeEmpresaConvite] = useState<string | null | undefined>(undefined);
   const empresaConvite = empresaDoLink && nomeEmpresaConvite !== null ? empresaDoLink : undefined;
@@ -72,6 +76,17 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
 
   // Mostra quem está convidando (dá confiança para se cadastrar)
   useEffect(() => {
+    if (!tokenDoLink) return;
+    try { localStorage.setItem(CHAVE_CONVITE, JSON.stringify({ token: tokenDoLink, em: Date.now() })); } catch { /* sem armazenamento: segue sem */ }
+    supabase.rpc('convite_equipe_info', { p_token: tokenDoLink }).then(({ data }) => {
+      const c = (data as { nome: string; telefone: string | null; usado: boolean }[] | null)?.[0];
+      if (!c || c.usado) return;
+      setNome(n => n || c.nome);
+      setTelefone(t => t || c.telefone || '');
+    });
+  }, [tokenDoLink, empresaDoLink]);
+
+  useEffect(() => {
     if (!empresaDoLink) return;
     supabase.rpc('nome_empresa_convite', { p_empresa: empresaDoLink })
       .then(({ data, error }) => setNomeEmpresaConvite(error ? undefined : typeof data === 'string' ? data : null));
@@ -83,13 +98,30 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
   // Entrar (submit) e o evento SIGNED_IN chegam juntos: só um dos dois pergunta e avisa
   const entrouNaEquipe = useRef(false);
   async function entrarNaEquipeDoLink(tipoPerfil: TipoUsuario) {
+    // Acabou de criar a conta por um link pessoal (e confirmou o e-mail depois): liga o cadastro sem perguntar de novo
+    if (!empresaConvite) { await vincularConviteGuardado(tipoPerfil); return; }
     if (!empresaConvite || tipoPerfil !== 'recreador' || entrouNaEquipe.current) return;
     entrouNaEquipe.current = true;
     // Entrar na equipe mostra seu WhatsApp para a empresa: pergunta antes
     if (!confirm(`Entrar na equipe ${nomeEmpresaConvite || 'desta empresa'}? Ela passa a ver seu WhatsApp e a te convidar para os eventos dela.`)) return;
-    const { data, error } = await supabase.rpc('entrar_na_equipe', { p_empresa: empresaConvite });
+    // Link pessoal: entra na equipe e marca o cadastro da empresa como "entrou"; sem token, o link geral da equipe
+    const { data, error } = tokenDoLink
+      ? await supabase.rpc('vincular_convite_equipe', { p_token: tokenDoLink })
+      : await supabase.rpc('entrar_na_equipe', { p_empresa: empresaConvite });
+    if (!error) { try { localStorage.removeItem(CHAVE_CONVITE); } catch { /* ok */ } }
     if (error) toast.error('Não foi possível entrar na equipe por este link. Peça um link novo à empresa.');
     else toast.success(`Pronto! Agora você faz parte da equipe ${data}.`);
+  }
+
+  /** Conta criada por link pessoal: o token fica guardado até o primeiro login (a confirmação de e-mail interrompe o fluxo). */
+  async function vincularConviteGuardado(tipoPerfil: TipoUsuario) {
+    if (tipoPerfil !== 'recreador') return;
+    let guardado: { token?: string; cadastrou?: boolean; em?: number } | null = null;
+    try { guardado = JSON.parse(localStorage.getItem(CHAVE_CONVITE) ?? 'null'); } catch { /* sem armazenamento */ }
+    if (!guardado?.token || !guardado.cadastrou || Date.now() - (guardado.em ?? 0) > 3 * 24 * 3600 * 1000) return;
+    const { error } = await supabase.rpc('vincular_convite_equipe', { p_token: guardado.token });
+    if (!error) toast.success('Pronto! Você faz parte da equipe que te convidou.');
+    try { localStorage.removeItem(CHAVE_CONVITE); } catch { /* ok */ }
   }
 
   // Já logado (ou voltando do link de confirmação de e-mail): vai direto para o painel certo
@@ -166,6 +198,10 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
         return;
       }
 
+      // Marca que quem se cadastra neste navegador veio do link pessoal (vale por 3 dias)
+      if (tipo === 'recreador' && tokenDoLink) {
+        try { localStorage.setItem(CHAVE_CONVITE, JSON.stringify({ token: tokenDoLink, cadastrou: true, em: Date.now() })); } catch { /* ok */ }
+      }
       const resultado = await cadastrar(
         tipo === 'proprietario'
           ? { tipo, email, senha, nome, empresa_nome: empresaNome, aceite_versao: VERSAO_TERMOS, ...dadosEmpresa, uf: dadosEmpresa.uf.toUpperCase() }
@@ -179,6 +215,7 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
         setModo('entrar');
         setSenha('');
       } else {
+        await vincularConviteGuardado(tipo);
         router.replace(rotaDoTipo(tipo));
       }
     } catch (err) {

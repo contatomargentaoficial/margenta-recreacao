@@ -87,6 +87,9 @@ const ERROS: Record<string, string> = {
   NAO_PODE_AVALIAR: 'Você só pode avaliar quem trabalhou em um evento seu que já aconteceu.',
   NOTA_INVALIDA: 'Escolha de 1 a 5 estrelas.',
   COMENTARIO_GRANDE: 'O comentário passou de 500 caracteres.',
+  LINK_EQUIPE_INVALIDO: 'Este convite não é válido. Peça um link novo à empresa.',
+  LINK_EQUIPE_USADO: 'Este convite já foi usado por outra pessoa. Peça um link novo à empresa.',
+  EQUIPE_CONVITES_LIMITE: 'Limite de 300 integrantes cadastrados.',
   EMPRESA_NAO_ENCONTRADA: 'Link de equipe inválido. Peça um link novo à empresa.',
 };
 
