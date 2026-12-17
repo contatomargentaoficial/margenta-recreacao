@@ -62,6 +62,8 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
   // Sem link de equipe, já vem marcado: o recreador novo vê na hora os eventos abertos (dá para desmarcar).
   // Com link de equipe, continua privado por padrão (só a empresa que convidou).
   const [disponivelRede, setDisponivelRede] = useState(!empresaConvite);
+  // Equipe fechada: o recreador não escolhe aparecer para outras empresas (ele fica só com quem o convidou)
+  const [equipeFechada, setEquipeFechada] = useState(false);
 
   const [enviando, setEnviando] = useState(false);
   const [aceito, setAceito] = useState(false);
@@ -73,6 +75,8 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
     if (!empresaDoLink) return;
     supabase.rpc('nome_empresa_convite', { p_empresa: empresaDoLink })
       .then(({ data, error }) => setNomeEmpresaConvite(error ? undefined : typeof data === 'string' ? data : null));
+    supabase.rpc('equipe_fechada_convite', { p_empresa: empresaDoLink })
+      .then(({ data }) => { if (data === true) { setEquipeFechada(true); setDisponivelRede(false); } });
   }, [empresaDoLink]);
 
   /** Recreador que já tem conta e abriu o link de uma empresa: entra na equipe dela. */
@@ -289,7 +293,13 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
                     </span>
                   </label>
                 )}
-                {empresaConvite && <fieldset>
+                {empresaConvite && equipeFechada && (
+                  <div className="rounded-xl border-2 border-indigo-200 bg-indigo-50 p-3 text-sm text-gray-700" data-testid="equipe-fechada-aviso">
+                    <span className="flex items-center gap-1.5 font-semibold text-gray-900"><Lock className="w-4 h-4" /> Equipe fechada</span>
+                    <span className="block text-xs text-gray-600 mt-0.5">Você recebe convites só da {nomeEmpresaConvite || 'empresa que te convidou'}. Seu perfil não aparece para outras empresas da rede.</span>
+                  </div>
+                )}
+                {empresaConvite && !equipeFechada && <fieldset>
                   <legend className="block text-sm font-semibold text-gray-700 mb-2">Quem pode ver seu perfil?</legend>
                   <div className="space-y-2">
                     {[
