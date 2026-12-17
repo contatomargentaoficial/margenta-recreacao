@@ -76,9 +76,9 @@ test.describe('Ficha completa do cliente', () => {
     const ficha = page.getByTestId('ficha-cliente');
 
     // CPF não é pedido por padrão
-    await expect(ficha.getByLabel('CPF')).toHaveCount(0);
+    await expect(ficha.locator('#fic-cpf')).toHaveCount(0);
     await ficha.getByTestId('ficha-usa-cpf').check();
-    await ficha.getByLabel('CPF').fill(gerarCPF());
+    await ficha.locator('#fic-cpf').fill(gerarCPF());
     await ficha.getByRole('button', { name: 'Salvar ficha' }).click();
     await expect(page.getByText(/precisa do consentimento|é preciso o consentimento/)).toBeVisible();
     expect((await admin().from('crm_clientes').select('cpf').eq('id', cid).single()).data?.cpf).toBeNull();
