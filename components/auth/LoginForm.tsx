@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Briefcase, Smile, Lock, Globe, MailCheck, ArrowRight } from 'lucide-react';
+import { Briefcase, Smile, ClipboardList, Lock, Globe, MailCheck, ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -40,6 +40,14 @@ const VISUAL = {
     titulos: { entrar: 'Entrar como recreador', cadastrar: 'Criar conta de recreador', novaSenha: 'Criar nova senha' },
     outro: { texto: 'Tem uma empresa de recreação?', link: 'Entre na área da empresa' },
   },
+  monitor: {
+    fundo: 'from-indigo-500 via-indigo-700 to-indigo-900',
+    selo: 'Monitor de evento',
+    icone: ClipboardList,
+    subtitulo: 'Escale a equipe das festas da empresa.',
+    titulos: { entrar: 'Entrar como monitor', cadastrar: 'Criar acesso de monitor', novaSenha: 'Criar nova senha' },
+    outro: { texto: 'É recreador?', link: 'Entre na área do recreador' },
+  },
 } as const;
 
 export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
@@ -52,8 +60,11 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
   const [nomeEmpresaConvite, setNomeEmpresaConvite] = useState<string | null | undefined>(undefined);
   const empresaConvite = empresaDoLink && nomeEmpresaConvite !== null ? empresaDoLink : undefined;
   const visual = VISUAL[tipo];
-  const outroTipo: TipoUsuario = tipo === 'proprietario' ? 'recreador' : 'proprietario';
-  const [modo, setModo] = useState<Modo>(params.get('modo') === 'cadastrar' || empresaConvite ? 'cadastrar' : 'entrar');
+  const outroTipo: TipoUsuario = tipo === 'proprietario' || tipo === 'monitor' ? 'recreador' : 'proprietario';
+  // Monitor só cria conta pelo link pessoal que a empresa mandou (?c=TOKEN)
+  const tokenMonitor = tipo === 'monitor' ? params.get('c') ?? undefined : undefined;
+  const [nomeEmpresaMonitor, setNomeEmpresaMonitor] = useState<string | null | undefined>(undefined);
+  const [modo, setModo] = useState<Modo>(params.get('modo') === 'cadastrar' || empresaConvite || tokenMonitor ? 'cadastrar' : 'entrar');
 
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
@@ -75,6 +86,16 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
   const [aviso, setAviso] = useState('');
 
   // Mostra quem está convidando (dá confiança para se cadastrar)
+  useEffect(() => {
+    if (!tokenMonitor) return;
+    supabase.rpc('convite_monitor_info', { p_token: tokenMonitor }).then(({ data }) => {
+      const c = (data as { empresa_nome: string; nome: string; usado: boolean }[] | null)?.[0];
+      if (!c || c.usado) { setNomeEmpresaMonitor(null); return; }
+      setNomeEmpresaMonitor(c.empresa_nome);
+      setNome(n => n || c.nome);
+    });
+  }, [tokenMonitor]);
+
   useEffect(() => {
     if (!tokenDoLink) return;
     try { localStorage.setItem(CHAVE_CONVITE, JSON.stringify({ token: tokenDoLink, em: Date.now() })); } catch { /* sem armazenamento: segue sem */ }
@@ -189,8 +210,10 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
           await sair();
           throw new Error(
             perfil.tipo === 'recreador'
-              ? 'Esta conta é de recreador. Use a área do recreador (link abaixo).'
-              : 'Esta conta é de empresa. Use a área da empresa (link abaixo).'
+              ? 'Esta conta é de recreador. Use a área do recreador.'
+              : perfil.tipo === 'monitor'
+                ? 'Esta conta é de monitor. Entre pelo link de monitor que a empresa te mandou.'
+                : 'Esta conta é de empresa. Use a área da empresa.'
           );
         }
         await entrarNaEquipeDoLink(perfil.tipo);
@@ -202,11 +225,17 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
       if (tipo === 'recreador' && tokenDoLink) {
         try { localStorage.setItem(CHAVE_CONVITE, JSON.stringify({ token: tokenDoLink, cadastrou: true, em: Date.now() })); } catch { /* ok */ }
       }
+      if (tipo === 'monitor' && (!tokenMonitor || nomeEmpresaMonitor === null)) {
+        setErro('Este link de monitor não é válido ou já foi usado. Peça um link novo à empresa.');
+        return;
+      }
       const resultado = await cadastrar(
-        tipo === 'proprietario'
+        tipo === 'monitor' && tokenMonitor
+          ? { tipo, email, senha, nome, monitor_token: tokenMonitor, aceite_versao: VERSAO_TERMOS }
+          : tipo === 'proprietario'
           ? { tipo, email, senha, nome, empresa_nome: empresaNome, aceite_versao: VERSAO_TERMOS, ...dadosEmpresa, uf: dadosEmpresa.uf.toUpperCase() }
           : {
-              tipo, email, senha, nome, telefone, pix_chave: pix, especialidades,
+              tipo: 'recreador' as const, email, senha, nome, telefone, pix_chave: pix, especialidades,
               disponivel_rede: disponivelRede, empresa_id: empresaConvite, aceite_versao: VERSAO_TERMOS,
             }
       );
@@ -264,6 +293,16 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
           {erro && (
             <div className="mb-4 rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm font-medium text-rose-700" role="alert">
               {erro}
+            </div>
+          )}
+          {tipo === 'monitor' && modo === 'cadastrar' && nomeEmpresaMonitor === null && (
+            <div className="mb-4 rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800" role="alert">
+              Este link de monitor não é válido ou já foi usado. Peça um link novo à empresa.
+            </div>
+          )}
+          {tipo === 'monitor' && modo === 'cadastrar' && nomeEmpresaMonitor && (
+            <div className="mb-4 rounded-xl bg-indigo-50 border border-indigo-200 p-3 text-sm text-indigo-800">
+              Você foi convidado como monitor pela empresa <strong>{nomeEmpresaMonitor}</strong>.
             </div>
           )}
           {empresaDoLink && nomeEmpresaConvite === null && (
@@ -388,7 +427,7 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
             </button>
           )}
 
-          {modo !== 'novaSenha' && (
+          {modo !== 'novaSenha' && !(tipo === 'monitor' && !tokenMonitor) && (
           <p className="mt-6 pt-6 border-t border-gray-100 text-center text-sm text-gray-600">
             {modo === 'entrar' ? 'Ainda não tem conta?' : 'Já tem conta?'}{' '}
             <button
