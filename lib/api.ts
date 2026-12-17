@@ -63,6 +63,9 @@ export async function dispararConvitesParaEvento(eventoId: string, favoritosHora
 
 /** Erros do banco traduzidos para a tela. */
 const ERROS: Record<string, string> = {
+  EQUIPE_FECHADA_OUTRA: 'Você faz parte de uma equipe fechada e não pode entrar em outra. Fale com a empresa da sua equipe.',
+  JA_EM_OUTRA_EQUIPE: 'Esta equipe é fechada e só aceita quem não está em outras equipes. Saia das outras equipes primeiro.',
+  MEMBROS_EM_OUTRAS_EQUIPES: 'Alguns recreadores da sua equipe também estão em equipes de outras empresas. Para fechar a equipe, eles precisam sair das outras primeiro.',
   VAGAS_ESGOTADAS: 'As vagas para o seu talento neste evento já foram preenchidas.',
   USE_VAGAS_POR_TALENTO: 'O app foi atualizado. Recarregue a página e tente de novo.',
   CHOQUE_HORARIO: 'Você já confirmou outro evento nesse horário.',

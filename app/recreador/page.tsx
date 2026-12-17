@@ -57,6 +57,7 @@ interface Cadastro {
   status: string;
   disponivel_rede: boolean;
   tem_empresa: boolean;
+  equipe_fechada?: boolean;
 }
 
 async function buscarDados() {
@@ -378,7 +379,8 @@ function Perfil({ cadastro, nome, email, userId, aoSalvar }: { cadastro: Cadastr
   const [talentos, setTalentos] = useState(cadastro.especialidades ?? []);
   const [telefone, setTelefone] = useState(cadastro.telefone ?? '');
   const [pix, setPix] = useState(cadastro.pix_chave ?? '');
-  const [rede, setRede] = useState(cadastro.disponivel_rede);
+  const fechada = !!cadastro.equipe_fechada;
+  const [rede, setRede] = useState(fechada ? false : cadastro.disponivel_rede);
   const [pausado, setPausado] = useState(cadastro.status === 'indisponivel');
   const [apresentacao, setApresentacao] = useState('');
   const [aval, setAval] = useState<{ liberado: boolean; eventos: number; minimo: number; total: number | null; media: number | null } | null>(null);
@@ -402,7 +404,7 @@ function Perfil({ cadastro, nome, email, userId, aoSalvar }: { cadastro: Cadastr
       telefone,
       pix_chave: pix || null,
       apresentacao: apresentacao.trim() || null,
-      disponivel_rede: rede,
+      ...(fechada ? {} : { disponivel_rede: rede }),
       status: pausado ? 'indisponivel' : 'ativo',
     }).eq('user_id', userId);
     setSalvando(false);
@@ -429,10 +431,16 @@ function Perfil({ cadastro, nome, email, userId, aoSalvar }: { cadastro: Cadastr
       </div>
       <TalentoPicker label="Meus talentos" ajuda="Toque para marcar ou desmarcar." value={talentos} onChange={setTalentos} />
 
-      <label className="flex items-start gap-3 text-sm text-gray-700">
-        <input type="checkbox" className="mt-1" checked={rede} onChange={e => setRede(e.target.checked)} />
-        <span>Aparecer para todas as empresas da rede Margenta (mais convites)</span>
-      </label>
+      {fechada ? (
+        <p className="rounded-lg bg-indigo-50 p-3 text-sm text-indigo-800" data-testid="perfil-equipe-fechada">
+          Você faz parte de uma equipe fechada. Seu perfil aparece só para a empresa da sua equipe, e não para outras empresas da rede.
+        </p>
+      ) : (
+        <label className="flex items-start gap-3 text-sm text-gray-700">
+          <input type="checkbox" className="mt-1" checked={rede} onChange={e => setRede(e.target.checked)} />
+          <span>Aparecer para todas as empresas da rede Margenta (mais convites)</span>
+        </label>
+      )}
       {!rede && !cadastro.tem_empresa && (
         <p className="rounded-lg bg-amber-50 p-3 text-xs text-amber-800">
           Hoje nenhuma empresa consegue te convidar. Marque a opção acima ou peça o link da equipe a uma empresa.
@@ -471,7 +479,7 @@ function Perfil({ cadastro, nome, email, userId, aoSalvar }: { cadastro: Cadastr
 
 /** Empresas de que o recreador faz parte, com a opção de sair. */
 function MinhasEquipes() {
-  const [equipes, setEquipes] = useState<{ empresa_id: string; empresa_nome: string }[] | null>(null);
+  const [equipes, setEquipes] = useState<{ empresa_id: string; empresa_nome: string; fechada?: boolean }[] | null>(null);
 
   const buscar = () => supabase.rpc('minhas_equipes');
   useEffect(() => {
@@ -496,7 +504,7 @@ function MinhasEquipes() {
       <ul className="space-y-2">
         {equipes.map(e => (
           <li key={e.empresa_id} className="flex items-center justify-between rounded-lg border border-gray-100 p-2 text-sm">
-            <span className="font-medium text-gray-900">{e.empresa_nome}</span>
+            <span className="font-medium text-gray-900">{e.empresa_nome}{e.fechada && <span className="ml-2 text-xs font-normal text-indigo-600">· equipe fechada</span>}</span>
             <button onClick={() => sairDa(e)} className="text-xs font-semibold text-rose-600">Sair</button>
           </li>
         ))}

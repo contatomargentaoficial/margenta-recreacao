@@ -689,6 +689,23 @@ function ModalEquipe({ empresaId, empresa, onClose }: { empresaId: string; empre
     try { await navigator.clipboard.writeText(link); setCopiado(true); } catch { setCopiado(false); }
   };
 
+  // Equipe fechada: quem está nela não aparece para outras empresas
+  const [fechada, setFechada] = useState<boolean | null>(null);
+  const [salvandoFechada, setSalvandoFechada] = useState(false);
+  useEffect(() => {
+    let vivo = true;
+    supabase.rpc('minha_equipe_fechada').then(({ data }) => { if (vivo) setFechada(data === true); });
+    return () => { vivo = false; };
+  }, []);
+  const mudarFechada = async (valor: boolean) => {
+    setSalvandoFechada(true);
+    const { error } = await supabase.rpc('definir_equipe_fechada', { p_fechada: valor });
+    setSalvandoFechada(false);
+    if (error) { toast.error(traduzirErro(error, 'Não foi possível mudar. Tente de novo.')); return; }
+    setFechada(valor);
+    toast.success(valor ? 'Equipe fechada: ninguém da sua equipe aparece para outras empresas.' : 'Equipe aberta: cada recreador volta a escolher se aparece para a rede.');
+  };
+
   return (
     <Sobreposicao onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm">
       <Card className="w-full max-w-md shadow-2xl">
@@ -697,7 +714,15 @@ function ModalEquipe({ empresaId, empresa, onClose }: { empresaId: string; empre
           <button onClick={onClose} aria-label="Fechar" className="rounded-lg p-1 text-indigo-600 hover:bg-indigo-50"><X className="w-6 h-6" /></button>
         </CardHeader>
         <div className="p-6 space-y-4">
-          <p className="text-sm text-gray-600">Mande este link para seus recreadores. Quem se cadastrar por ele fica na sua equipe: só a sua empresa vê, a não ser que a pessoa escolha também entrar na rede.</p>
+          <p className="text-sm text-gray-600">Mande este link para seus recreadores. Quem se cadastrar por ele fica na sua equipe: só a sua empresa vê, a não ser que a pessoa escolha também entrar na rede (com a equipe fechada, ela não tem essa escolha).</p>
+          <label className="flex items-start gap-3 rounded-xl border-2 border-gray-200 p-3 text-sm text-gray-700">
+            <input type="checkbox" className="mt-1 accent-indigo-600" data-testid="equipe-fechada" checked={fechada === true}
+              disabled={fechada === null || salvandoFechada} onChange={e => mudarFechada(e.target.checked)} />
+            <span>
+              <span className="block font-semibold text-gray-900">Equipe fechada (só da minha empresa)</span>
+              <span className="block text-xs text-gray-600 mt-0.5">Quem está na sua equipe não aparece para outras empresas e não vê a pergunta sobre a rede. Só vale para quem não está em equipes de outras empresas.</span>
+            </span>
+          </label>
           <p className="break-all rounded-lg bg-gray-50 p-3 text-xs text-gray-700">{link}</p>
           <div className="flex gap-2">
             <Button variant="secondary" className="flex-1" onClick={copiar}><Copy className="w-4 h-4" /> {copiado ? 'Copiado!' : 'Copiar link'}</Button>
