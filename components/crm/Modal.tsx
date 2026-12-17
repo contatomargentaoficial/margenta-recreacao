@@ -5,11 +5,11 @@ import { Card, CardHeader } from '@/components/ui/Card';
 import { Sobreposicao } from '@/components/ui/Sobreposicao';
 import { useLockScroll } from '@/lib/useLockScroll';
 
-export function Modal({ titulo, onClose, children }: { titulo: string; onClose: () => void; children: React.ReactNode }) {
+export function Modal({ titulo, onClose, children, largo = false }: { titulo: string; onClose: () => void; children: React.ReactNode; /** Janela larga, para telas com muitos campos (ficha do cliente). */ largo?: boolean }) {
   useLockScroll(true);
   return (
     <Sobreposicao onClose={onClose} className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-gray-900/60 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label={titulo}>
-      <Card className="w-full max-w-lg shadow-2xl max-h-[90vh] overflow-y-auto">
+      <Card className={`w-full ${largo ? 'max-w-3xl' : 'max-w-lg'} shadow-2xl max-h-[90vh] overflow-y-auto`}>
         <CardHeader className="flex flex-row items-center justify-between">
           <h2 className="text-xl font-bold text-gray-900">{titulo}</h2>
           <button onClick={onClose} aria-label="Fechar" className="rounded-lg p-1 text-indigo-600 hover:bg-indigo-50"><X className="w-6 h-6" /></button>

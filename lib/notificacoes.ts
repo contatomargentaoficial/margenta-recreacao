@@ -1,5 +1,5 @@
 import { supabase } from '@/lib/supabase';
-import { calcularLembretes, NEGOCIO_COLUNAS, type Cliente, type Lembrete, type Negocio } from '@/lib/crm';
+import { calcularLembretes, CLIENTE_COLUNAS, NEGOCIO_COLUNAS, type Cliente, type Lembrete, type Negocio } from '@/lib/crm';
 import { lembretesOrcamento, RESUMO_COLUNAS, type ResumoOrcamento } from '@/lib/orcamento';
 import { PARCELA_COLUNAS, lembretesParcelas, type Parcela } from '@/lib/parcelas';
 import { CHECKLIST_COLUNAS, lembretesChecklist, type ItemChecklist } from '@/lib/checklist';
@@ -20,7 +20,7 @@ export function juntarLembretes(clientes: Cliente[], negocios: Negocio[], resumo
 /** Carrega do banco o que é preciso e devolve os lembretes (para telas que não carregam o CRM inteiro). */
 export async function carregarLembretes(): Promise<Lembrete[]> {
   const [c, n, o, p, ch, eq] = await Promise.all([
-    supabase.from('crm_clientes').select('id, nome, telefone, observacoes, origem').limit(5000),
+    supabase.from('crm_clientes').select(CLIENTE_COLUNAS).limit(5000),
     supabase.from('crm_negocios').select(NEGOCIO_COLUNAS).limit(10000),
     supabase.from('crm_orcamentos').select(RESUMO_COLUNAS).limit(10000),
     supabase.from('crm_parcelas').select(PARCELA_COLUNAS).limit(20000),
