@@ -97,8 +97,8 @@ test.describe('Monitor de evento', () => {
     const ids = (festas.data as { id: string }[]).map(f => f.id);
     expect(ids).toContain(evMeu.id);
     expect(ids).not.toContain(evOutra.id);
-    // festas passadas da empresa também aparecem (o monitor vê todos os eventos)
-    const antigo = await criarEvento(empresa.id, talento, { data_evento: daquiADias(-20) });
+    // festas de datas bem distantes também aparecem (o monitor vê todos os eventos; o banco não cria festa no passado)
+    const antigo = await criarEvento(empresa.id, talento, { data_evento: daquiADias(250) });
     expect(((await db.rpc('monitor_festas')).data as { id: string }[]).map(f => f.id)).toContain(antigo.id);
     for (const f of festas.data as Record<string, unknown>[]) {
       for (const proibido of ['valor_cache', 'cliente', 'pagamento_info', 'proprietario_id']) expect(f).not.toHaveProperty(proibido);
