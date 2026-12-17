@@ -571,6 +571,15 @@ function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void 
   const [linhas, setLinhas] = useState<LinhaEscala[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
+  const [dispDia, setDispDia] = useState<Record<string, string>>({});
+
+  useEffect(() => {
+    let vivo = true;
+    supabase.rpc('disponibilidade_do_dia', { p_dia: evento.data_evento }).then(({ data }) => {
+      if (vivo && data) setDispDia(Object.fromEntries((data as { profissional_id: string; status: string }[]).map(d => [d.profissional_id, d.status])));
+    });
+    return () => { vivo = false; };
+  }, [evento.data_evento]);
 
   const aplicar = useCallback(({ data, error }: { data: unknown; error: unknown }) => {
     if (error) setErro(traduzirErro(error)); else { setErro(''); setLinhas((data as LinhaEscala[]) ?? []); }
@@ -649,6 +658,8 @@ function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void 
                   <p className="truncate"><NomeRecreador id={l.profissional_id} nome={l.nome} /> {l.da_minha_equipe && <span className="text-xs font-normal text-indigo-600">· sua equipe</span>}</p>
                   <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold ${ROTULO[l.status]?.c ?? ''}`}>{ROTULO[l.status]?.t ?? l.status}</span>
                   {l.aviso && l.status === 'pendente' && <p className="text-xs text-amber-700 mt-1">Aguardando novo aceite (evento mudou)</p>}
+                  {l.status !== 'confirmado' && dispDia[l.profissional_id] === 'indisponivel' && <p className="text-xs text-rose-700 mt-1" data-testid="disp-indisponivel">Marcou indisponível neste dia</p>}
+                  {l.status !== 'confirmado' && dispDia[l.profissional_id] === 'disponivel' && <p className="text-xs text-sky-700 mt-1" data-testid="disp-disponivel">Marcou disponível neste dia</p>}
                 </div>
                 <div className="flex gap-1 shrink-0">
                   {telefoneWhatsApp(l.telefone) && (
