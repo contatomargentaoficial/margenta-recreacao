@@ -49,7 +49,7 @@ export async function POST(request: Request) {
     .select('id, titulo, data_evento, hora_inicio, valor_cache, proprietario_id, status')
     .eq('id', eventoId)
     .maybeSingle();
-  if (!evento || evento.proprietario_id !== quem.user.id) {
+  if (!evento || !(await podeAvisar(admin, quem.user.id, evento.proprietario_id))) {
     return Response.json({ erro: 'evento_nao_encontrado' }, { status: 404 });
   }
   // O aviso precisa bater com o estado real do evento
@@ -76,7 +76,9 @@ export async function POST(request: Request) {
     .in('user_id', userIds);
 
   const { data: perfil } = await admin.from('perfis').select('empresa_nome, nome').eq('id', quem.user.id).maybeSingle();
-  const empresa = perfil?.empresa_nome || perfil?.nome || 'Uma empresa';
+  // O nome que aparece no aviso é sempre o da empresa (também quando quem escalou foi um monitor dela)
+  const { data: dona } = await admin.from('perfis').select('empresa_nome, nome').eq('id', evento.proprietario_id).maybeSingle();
+  const empresa = dona?.empresa_nome || dona?.nome || perfil?.empresa_nome || perfil?.nome || 'Uma empresa';
   const quando = `${formatDiaSemanaBR(evento.data_evento)}, ${formatTimeBR(evento.hora_inicio)}`;
   const mensagem = {
     convite: { title: `Vaga nova: ${evento.titulo}`, body: `${empresa} · ${quando}${Number(evento.valor_cache) > 0 ? ` · ${formatCurrencyBR(Number(evento.valor_cache))}` : ' · cachê a combinar'}. Toque para responder.` },
@@ -105,10 +107,17 @@ export async function POST(request: Request) {
 
 type Admin = SupabaseClient;
 
+/** Quem pode pedir aviso de um evento: a empresa dona ou um monitor ativo dela. */
+async function podeAvisar(admin: Admin, userId: string, empresaId: string): Promise<boolean> {
+  if (empresaId === userId) return true;
+  const { data } = await admin.from('empresa_monitores').select('monitor_id').eq('monitor_id', userId).eq('empresa_id', empresaId).eq('ativo', true).maybeSingle();
+  return !!data;
+}
+
 async function entregarAvisos(admin: Admin, userId: string, eventoId: string, vapidPub: string, vapidPriv: string) {
   const { data: ev } = await admin.from('eventos').select('proprietario_id').eq('id', eventoId).maybeSingle();
   if (!ev) return Response.json({ erro: 'evento_nao_encontrado' }, { status: 404 });
-  let pode = ev.proprietario_id === userId;
+  let pode = await podeAvisar(admin, userId, ev.proprietario_id);
   if (!pode) {
     const { data: convite } = await admin
       .from('convites_escala')

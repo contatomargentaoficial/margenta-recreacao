@@ -29,6 +29,7 @@ import {
 } from 'lucide-react';
 import { Sobreposicao } from '@/components/ui/Sobreposicao';
 import { EquipeCadastro } from '@/components/EquipeCadastro';
+import { MonitoresCadastro } from '@/components/MonitoresCadastro';
 
 interface Evento {
   id: string;
@@ -573,6 +574,20 @@ function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void 
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [dispDia, setDispDia] = useState<Record<string, string>>({});
+  // Quem escalou/tirou cada pessoa (ações do monitor ficam registradas)
+  const [autores, setAutores] = useState<Record<string, { acao: string; por_nome: string; externo: boolean }>>({});
+
+  useEffect(() => {
+    let vivo = true;
+    supabase.from('escala_historico').select('profissional_id,acao,por_nome,externo,em').eq('evento_id', evento.id).order('em', { ascending: true })
+      .then(({ data }) => {
+        if (!vivo || !data) return;
+        const m: Record<string, { acao: string; por_nome: string; externo: boolean }> = {};
+        for (const h of data as { profissional_id: string; acao: string; por_nome: string; externo: boolean }[]) m[h.profissional_id] = { acao: h.acao, por_nome: h.por_nome, externo: h.externo };
+        setAutores(m);
+      });
+    return () => { vivo = false; };
+  }, [evento.id]);
 
   useEffect(() => {
     let vivo = true;
@@ -659,6 +674,7 @@ function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void 
                   <p className="truncate"><NomeRecreador id={l.profissional_id} nome={l.nome} /> {l.da_minha_equipe && <span className="text-xs font-normal text-indigo-600">· sua equipe</span>}</p>
                   <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold ${ROTULO[l.status]?.c ?? ''}`}>{ROTULO[l.status]?.t ?? l.status}</span>
                   {l.aviso && l.status === 'pendente' && <p className="text-xs text-amber-700 mt-1">Aguardando novo aceite (evento mudou)</p>}
+                  {autores[l.profissional_id] && <p className="text-xs text-gray-500 mt-1" data-testid="escala-autor">{autores[l.profissional_id].acao === 'removeu' ? 'Tirado da escala' : 'Escalado'} pelo monitor {autores[l.profissional_id].por_nome}{autores[l.profissional_id].externo && ' · de fora da equipe'}</p>}
                   {l.status !== 'confirmado' && dispDia[l.profissional_id] === 'indisponivel' && <p className="text-xs text-rose-700 mt-1" data-testid="disp-indisponivel">Marcou indisponível neste dia</p>}
                   {l.status !== 'confirmado' && dispDia[l.profissional_id] === 'disponivel' && <p className="text-xs text-sky-700 mt-1" data-testid="disp-disponivel">Marcou disponível neste dia</p>}
                 </div>
@@ -744,6 +760,7 @@ function ModalEquipe({ empresaId, empresa, onClose }: { empresaId: string; empre
             </a>
           </div>
           <EquipeCadastro empresaId={empresaId} empresa={empresa} />
+          <MonitoresCadastro empresaId={empresaId} empresa={empresa} />
         </div>
       </Card>
     </Sobreposicao>

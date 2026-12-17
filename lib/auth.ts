@@ -2,7 +2,7 @@ import type { User } from '@supabase/supabase-js';
 import { desligarAvisosDesteAparelho } from './push';
 import { supabase } from './supabase';
 
-export type TipoUsuario = 'proprietario' | 'recreador';
+export type TipoUsuario = 'proprietario' | 'recreador' | 'monitor';
 
 export interface Perfil {
   id: string;
@@ -11,8 +11,8 @@ export interface Perfil {
   empresa_nome: string | null;
 }
 
-export const rotaDoTipo = (tipo: TipoUsuario) => (tipo === 'proprietario' ? '/proprietario/crm' : '/recreador');
-export const rotaLogin = (tipo: TipoUsuario) => (tipo === 'proprietario' ? '/login/empresa' : '/login/recreador');
+export const rotaDoTipo = (tipo: TipoUsuario) => (tipo === 'proprietario' ? '/proprietario/crm' : tipo === 'monitor' ? '/monitor' : '/recreador');
+export const rotaLogin = (tipo: TipoUsuario) => (tipo === 'proprietario' ? '/login/empresa' : tipo === 'monitor' ? '/login/monitor' : '/login/recreador');
 
 interface CadastroBase {
   email: string;
@@ -46,7 +46,14 @@ export interface CadastroRecreador extends CadastroBase {
   aceite_versao: string;
 }
 
-export type DadosCadastro = CadastroProprietario | CadastroRecreador;
+/** Monitor de evento: só se cadastra com o link pessoal que a empresa mandou (monitor_token). */
+export interface CadastroMonitor extends CadastroBase {
+  tipo: 'monitor';
+  monitor_token: string;
+  aceite_versao: string;
+}
+
+export type DadosCadastro = CadastroProprietario | CadastroRecreador | CadastroMonitor;
 
 /** Cria a conta. O perfil (e a ficha do recreador) é gerado no banco pelo trigger handle_new_user. */
 export async function cadastrar(dados: DadosCadastro) {
@@ -88,7 +95,7 @@ export async function buscarPerfil(user: User): Promise<Perfil | null> {
   if (data) return data as Perfil;
   // Fallback: metadados do cadastro (ex.: migração ainda não aplicada)
   const meta = user.user_metadata ?? {};
-  if (meta.tipo === 'proprietario' || meta.tipo === 'recreador') {
+  if (meta.tipo === 'proprietario' || meta.tipo === 'recreador' || meta.tipo === 'monitor') {
     return { id: user.id, tipo: meta.tipo, nome: meta.nome ?? user.email ?? '', empresa_nome: meta.empresa_nome ?? null };
   }
   return null;

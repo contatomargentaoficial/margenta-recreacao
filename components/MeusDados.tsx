@@ -8,7 +8,7 @@ import { baixarMeusDados, excluirMinhaConta } from '@/lib/lgpd';
 import { Button } from '@/components/ui/Button';
 
 /** Direitos do titular (LGPD): ver/baixar os próprios dados e excluir a conta. */
-export function MeusDados({ tipo }: { tipo: 'recreador' | 'proprietario' }) {
+export function MeusDados({ tipo }: { tipo: 'recreador' | 'proprietario' | 'monitor' }) {
   const router = useRouter();
   const [confirmando, setConfirmando] = useState(false);
   const [texto, setTexto] = useState('');
@@ -34,10 +34,12 @@ export function MeusDados({ tipo }: { tipo: 'recreador' | 'proprietario' }) {
       <p className="text-xs text-gray-600">
         {tipo === 'recreador'
           ? 'Guardamos seu nome, e-mail, WhatsApp, PIX (se informou), talentos, foto, documentos e as respostas aos convites. '
+          : tipo === 'monitor'
+          ? 'Guardamos seu nome, seu e-mail e o registro das escalas que você fez para a empresa. '
           : 'Guardamos seu nome, o da empresa, e-mail, eventos, equipe, pagamentos registrados e a situação da assinatura. '}
         Veja os detalhes na <a href="/privacidade" target="_blank" className="underline">Política de Privacidade</a>.
       </p>
-      <Button variant="secondary" className="w-full" onClick={baixar}><Download className="mr-2 h-4 w-4" /> Baixar meus dados</Button>
+      {tipo !== 'monitor' && <Button variant="secondary" className="w-full" onClick={baixar}><Download className="mr-2 h-4 w-4" /> Baixar meus dados</Button>}
       {!confirmando ? (
         <button type="button" onClick={() => setConfirmando(true)} data-testid="excluir-conta"
           className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50">
@@ -49,6 +51,8 @@ export function MeusDados({ tipo }: { tipo: 'recreador' | 'proprietario' }) {
           <p className="text-xs">
             {tipo === 'recreador'
               ? 'Seu perfil, foto, documentos, avaliações e convites serão apagados. Você sai das equipes.'
+              : tipo === 'monitor'
+              ? 'Seu acesso de monitor e sua conta serão apagados. A empresa mantém o registro das escalas, sem a ligação com a sua conta.'
               : 'Sua empresa, os eventos, as escalas, os pagamentos registrados e a assinatura serão apagados. Os recreadores continuam com a conta deles.'}
           </p>
           <label className="block text-xs">Digite EXCLUIR para confirmar
