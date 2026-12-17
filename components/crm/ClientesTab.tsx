@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { ClipboardList, Copy, MessageCircle, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -12,6 +12,8 @@ import { calcularFicha } from '@/lib/ficha';
 import type { ResumoOrcamento } from '@/lib/orcamento';
 import { FormCliente } from './FormCliente';
 import { FichaCliente } from './FichaCliente';
+import { FiltrosClientes } from './FiltrosClientes';
+import { FILTROS_VAZIOS, filtrarClientes, valoresUsados, type Filtros } from '@/lib/busca';
 import { FormNegocio } from './FormNegocio';
 import { ImportarCsv } from './ImportarCsv';
 import { ImportarFestas } from './ImportarFestas';
@@ -21,7 +23,7 @@ export function ClientesTab({ empresaId, empresa, clientes, negocios, eventos, f
   /** Mensalidade atrasada: mostra tudo, mas sem criar, editar, importar ou apagar. */
   somenteLeitura?: boolean;
 }) {
-  const [busca, setBusca] = useState('');
+  const [filtros, setFiltros] = useState<Filtros>(FILTROS_VAZIOS);
   const [aberto, setAberto] = useState<string | null>(null);
   const [formCliente, setFormCliente] = useState<{ cliente: Cliente | null } | null>(null);
   const [ficha, setFicha] = useState<string | null>(null);
@@ -29,8 +31,8 @@ export function ClientesTab({ empresaId, empresa, clientes, negocios, eventos, f
   const [importar, setImportar] = useState(false);
   const [importarFestas, setImportarFestas] = useState(false);
 
-  const q = busca.trim().toLowerCase();
-  const lista = clientes.filter(c => !q || c.nome.toLowerCase().includes(q) || (c.telefone ?? '').includes(q));
+  const lista = useMemo(() => filtrarClientes(clientes, negocios, filhos, filtros), [clientes, negocios, filhos, filtros]);
+  const usados = useMemo(() => valoresUsados(clientes, negocios), [clientes, negocios]);
 
   const apagarCliente = async (c: Cliente) => {
     if (!confirm(`Apagar ${c.nome} e todos os eventos dele? Isso não pode ser desfeito.`)) return;
@@ -52,7 +54,7 @@ export function ClientesTab({ empresaId, empresa, clientes, negocios, eventos, f
       <div className="flex flex-wrap gap-2">
         <div className="relative flex-1 min-w-48">
           <Search className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" aria-hidden />
-          <input value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar cliente" aria-label="Buscar cliente"
+          <input value={filtros.texto} onChange={e => setFiltros({ ...filtros, texto: e.target.value })} placeholder="Buscar por nome, telefone ou e-mail" aria-label="Buscar cliente"
             className="w-full pl-9 pr-3 py-2.5 rounded-xl border border-gray-200 bg-white text-gray-900" />
         </div>
         {!somenteLeitura && <>
@@ -61,6 +63,13 @@ export function ClientesTab({ empresaId, empresa, clientes, negocios, eventos, f
           <Button size="sm" onClick={() => setFormCliente({ cliente: null })}><Plus className="w-4 h-4" /> Novo cliente</Button>
         </>}
       </div>
+
+      {clientes.length > 0 && (
+        <FiltrosClientes empresaId={empresaId} filtros={filtros} setFiltros={setFiltros} cidades={usados.cidades} faixas={usados.faixas} pagamentos={usados.pagamentos} total={lista.length} somenteLeitura={somenteLeitura} />
+      )}
+      {clientes.length > 0 && lista.length === 0 && (
+        <Card className="p-6 text-center text-gray-600" data-testid="filtros-vazio"><p className="font-semibold text-gray-900">Nenhum cliente com esses filtros</p></Card>
+      )}
 
       {clientes.length === 0 && (
         <Card className="p-6 text-center text-gray-600">
