@@ -9,14 +9,14 @@ import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { formatCurrencyBR, formatDateBR, hojeISO } from '@/lib/utils';
 import { mensagemErroCrm } from '@/lib/crm';
-import { mesDoPagamento, porRecreador, resumoEquipe, semValor, situacao, totalLinha, type LinhaCache } from '@/lib/equipe';
+import { mesDoPagamento, porRecreador, resumoEquipe, semValor, situacao, totalLinha, type LinhaAguardando, type LinhaCache } from '@/lib/equipe';
 import { Modal } from './Modal';
 
 type Filtro = 'a_pagar' | 'previsto' | 'pago';
 const ROTULO: Record<Filtro, string> = { a_pagar: 'A pagar', previsto: 'Previstos', pago: 'Pagos' };
 
 /** Equipe e folha: o que a empresa deve a cada recreador confirmado. O pagamento é no fim da festa. */
-export function EquipeTab({ linhas, somenteLeitura, recarregar }: { linhas: LinhaCache[]; somenteLeitura: boolean; recarregar: () => void }) {
+export function EquipeTab({ linhas, aguardando = [], somenteLeitura, recarregar }: { linhas: LinhaCache[]; aguardando?: LinhaAguardando[]; somenteLeitura: boolean; recarregar: () => void }) {
   const hoje = hojeISO();
   const [filtro, setFiltro] = useState<Filtro>('a_pagar');
   const [mes, setMes] = useState(hoje.slice(0, 7));
@@ -68,6 +68,16 @@ export function EquipeTab({ linhas, somenteLeitura, recarregar }: { linhas: Linh
         {numero('previsto', 'Previsto', resumo.previsto, 'festas que ainda vão acontecer')}
         {numero('pago-mes', 'Pago neste mês', resumo.pagoMes, 'cachês já pagos')}
       </div>
+
+      {aguardando.length > 0 && (
+        <Card className="border-amber-300 bg-amber-50 p-4 space-y-2" data-testid="equipe-aguardando">
+          <p className="font-semibold text-amber-900">Aguardando reconfirmação ({aguardando.length})</p>
+          <p className="text-sm text-amber-900">Estes recreadores estão em festas que já aconteceram, mas não estão confirmados (por exemplo, a data da festa mudou e eles ainda não confirmaram de novo). Por isso o cachê deles não aparece em &ldquo;A pagar&rdquo;. Peça para abrirem o app e confirmarem a festa.</p>
+          <ul className="text-sm text-amber-900 list-disc pl-5">
+            {aguardando.map(a => <li key={`${a.evento_id}-${a.profissional_id}`} data-testid="equipe-aguardando-linha"><strong>{a.nome}</strong> · {a.titulo} ({formatDateBR(a.data_evento)}{a.talento ? ` · ${a.talento}` : ''})</li>)}
+          </ul>
+        </Card>
+      )}
 
       <div className="flex flex-wrap items-center gap-2">
         {(Object.keys(ROTULO) as Filtro[]).map(f => (

@@ -13,6 +13,9 @@ export interface LinhaCache {
   a_combinar?: boolean;
 }
 
+/** Recreador convidado/pendente em festa que já aconteceu: não confirmou (ou precisa reconfirmar), então não entra em "a pagar". */
+export interface LinhaAguardando { evento_id: string; titulo: string; data_evento: string; profissional_id: string; nome: string; talento: string | null; aviso: string | null }
+
 /** Cachê "a combinar" que a empresa ainda não definiu: não entra nas somas e não pode ser marcado como pago. */
 export const semValor = (l: LinhaCache) => l.cache === null;
 /** Quanto pagar (cachê + ajuste), ou null enquanto o valor não foi definido. */
