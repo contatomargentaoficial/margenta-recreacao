@@ -90,6 +90,7 @@ const ERROS: Record<string, string> = {
   LINK_EQUIPE_INVALIDO: 'Este convite não é válido. Peça um link novo à empresa.',
   LINK_EQUIPE_USADO: 'Este convite já foi usado por outra pessoa. Peça um link novo à empresa.',
   EQUIPE_CONVITES_LIMITE: 'Limite de 300 integrantes cadastrados.',
+  SO_PROPRIETARIO: 'Só a empresa pode ver este acompanhamento.',
   SO_MONITOR: 'Seu acesso de monitor não está ativo. Fale com a empresa.',
   MONITOR_RECREADOR_INDISPONIVEL: 'Este recreador não está disponível para convite.',
   TALENTO_NAO_COMBINA: 'O talento desta pessoa não combina com as vagas da festa.',
