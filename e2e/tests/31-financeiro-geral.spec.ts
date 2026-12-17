@@ -20,7 +20,7 @@ test.describe('Financeiro geral', () => {
     await expect(page.getByTestId('resumo-receita--1')).toContainText('1.000,00');
     // depreciação ainda não informada: não vira zero
     await expect(page.getByTestId('resumo-depreciacao--1')).toContainText('não informado');
-    await expect(page.getByTestId('resumo-avisos')).toContainText('depreciação não informada');
+    await expect(page.getByTestId('resumo-avisos')).toContainText('depreciação (%) não informada');
 
     // receitas vêm dos pagamentos da festa
     await page.getByTestId('fin-receitas').click();
@@ -39,7 +39,7 @@ test.describe('Financeiro geral', () => {
     await expect(page.getByTestId('despesa-geral').first()).toContainText('todo mês');
 
     await page.getByTestId('fin-resumo').click();
-    await page.getByLabel('Depreciação por mês (R$)').fill('50');
+    await page.getByLabel('Depreciação (% por festa)').fill('5');
     await page.getByLabel('Imposto da nota fiscal (%)').fill('8');
     await page.getByRole('button', { name: 'Salvar ajustes' }).click();
     await expect(page.getByTestId('resumo-depreciacao--1')).not.toContainText('não informado');

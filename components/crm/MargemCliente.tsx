@@ -26,6 +26,8 @@ export function MargemCliente({ empresaId, cliente, negocios, somenteLeitura, on
   const [equipe, setEquipe] = useState<CustoEquipe[]>([]);
   const [percent, setPercent] = useState<number | null>(null);
   const [percentTxt, setPercentTxt] = useState('');
+  const [deprPercent, setDeprPercent] = useState<number | null>(null);
+  const [deprTxt, setDeprTxt] = useState('');
   const [nfLocal, setNfLocal] = useState<Record<string, boolean>>({});
 
   const buscar = useCallback(async () => {
@@ -33,7 +35,7 @@ export function MargemCliente({ empresaId, cliente, negocios, somenteLeitura, on
     const eventos = festas.map(n => n.evento_id).filter(Boolean) as string[];
     const [d, c, e] = await Promise.all([
       ids.length ? supabase.from('crm_despesas_festa').select(DESPESA_COLUNAS).in('negocio_id', ids) : Promise.resolve({ data: [], error: null }),
-      supabase.from('crm_financeiro_config').select('imposto_nf_percent').maybeSingle(),
+      supabase.from('crm_financeiro_config').select('imposto_nf_percent, depreciacao_percent').maybeSingle(),
       eventos.length ? supabase.rpc('equipe_custo_eventos', { p_eventos: eventos }) : Promise.resolve({ data: [], error: null }),
     ]);
     return { d, c, e };
@@ -44,6 +46,9 @@ export function MargemCliente({ empresaId, cliente, negocios, somenteLeitura, on
     setErro(false);
     setDespesas(((d.data as DespesaFesta[]) ?? []).map(x => ({ ...x, valor: Number(x.valor) })));
     setEquipe(normalizarCustoEquipe(e.data));
+    const dp = (c.data as { depreciacao_percent: number | null } | null)?.depreciacao_percent;
+    setDeprPercent(dp == null ? null : Number(dp));
+    setDeprTxt(dp == null ? '' : String(dp).replace('.', ','));
     const p = (c.data as { imposto_nf_percent: number | null } | null)?.imposto_nf_percent;
     setPercent(p == null ? null : Number(p));
     setPercentTxt(p == null ? '' : String(p).replace('.', ','));
@@ -58,8 +63,8 @@ export function MargemCliente({ empresaId, cliente, negocios, somenteLeitura, on
 
   const linhas: MargemFesta[] = useMemo(() => festas.map(n => {
     const neg = n.id in nfLocal ? { ...n, nf_emitida: nfLocal[n.id] } : n;
-    return margemDaFesta(neg, despesas, neg.evento_id ? equipe.find(x => x.evento_id === neg.evento_id) : undefined, percent);
-  }), [festas, despesas, equipe, percent, nfLocal]);
+    return margemDaFesta(neg, despesas, neg.evento_id ? equipe.find(x => x.evento_id === neg.evento_id) : undefined, percent, deprPercent);
+  }), [festas, despesas, equipe, percent, deprPercent, nfLocal]);
   const total = useMemo(() => totalDoCliente(linhas), [linhas]);
 
   const salvarPercent = async () => {
@@ -70,6 +75,16 @@ export function MargemCliente({ empresaId, cliente, negocios, somenteLeitura, on
     if (error) { toast.error(mensagemErroCrm(error, 'Não foi possível salvar o imposto.')); return; }
     setPercent(v);
     toast.success('Imposto salvo.');
+  };
+
+  const salvarDepr = async () => {
+    const t = deprTxt.trim();
+    const v = t === '' ? null : num(t);
+    if (v !== null && (!Number.isFinite(v) || v < 0 || v > 100)) { toast.error('A depreciação é uma porcentagem de 0 a 100.'); return; }
+    const { error } = await supabase.from('crm_financeiro_config').upsert({ empresa_id: empresaId, depreciacao_percent: v, atualizado_em: new Date().toISOString() });
+    if (error) { toast.error(mensagemErroCrm(error, 'Não foi possível salvar a depreciação.')); return; }
+    setDeprPercent(v);
+    toast.success('Depreciação salva.');
   };
 
   const marcarNf = async (n: Negocio, v: boolean) => {
@@ -90,8 +105,14 @@ export function MargemCliente({ empresaId, cliente, negocios, somenteLeitura, on
           <div className="flex flex-wrap items-end gap-2 text-sm">
             <label className="font-semibold text-gray-700" htmlFor="mg-imposto">Imposto da nota fiscal (%)</label>
             <input id="mg-imposto" inputMode="decimal" value={percentTxt} onChange={e => setPercentTxt(e.target.value)} disabled={somenteLeitura} placeholder="ex.: 8" className={`${campoClasse} !w-24 !py-1.5`} />
-            {!somenteLeitura && <Button type="button" size="sm" variant="secondary" onClick={salvarPercent}>Salvar</Button>}
+            {!somenteLeitura && <Button type="button" size="sm" variant="secondary" onClick={salvarPercent} aria-label="Salvar imposto">Salvar</Button>}
             <span className="text-xs text-gray-500">Aplicado ao valor das festas marcadas com nota fiscal.</span>
+          </div>
+          <div className="flex flex-wrap items-end gap-2 text-sm">
+            <label className="font-semibold text-gray-700" htmlFor="mg-depr">Depreciação (% por festa)</label>
+            <input id="mg-depr" inputMode="decimal" value={deprTxt} onChange={e => setDeprTxt(e.target.value)} disabled={somenteLeitura} placeholder="ex.: 5" className={`${campoClasse} !w-24 !py-1.5`} />
+            {!somenteLeitura && <Button type="button" size="sm" variant="secondary" onClick={salvarDepr} aria-label="Salvar depreciação">Salvar</Button>}
+            <span className="text-xs text-gray-500">Aplicada ao valor de cada festa.</span>
           </div>
           {linhas.length === 0 && <p className="text-sm text-gray-500" data-testid="margem-vazio">Este cliente ainda não tem festa fechada ou realizada.</p>}
           {linhas.map(m => (
@@ -191,6 +212,7 @@ function FestaMargem({ m, empresaId, somenteLeitura, onMarcarNf, onMudou }: {
             <input type="checkbox" checked={n.nf_emitida} disabled={somenteLeitura} onChange={e => onMarcarNf(n, e.target.checked)} className="h-4 w-4" aria-label={`Nota fiscal emitida em ${n.titulo}`} /> Nota fiscal emitida
           </label>
           {m.imposto !== null && linha('Imposto da nota', formatCurrencyBR(m.imposto), undefined, 'custo-imposto')}
+          {m.depreciacao !== null && linha('Depreciação', formatCurrencyBR(m.depreciacao), undefined, 'custo-depreciacao')}
           {!somenteLeitura && !novo && <Button type="button" size="sm" variant="outline" onClick={() => setNovo(true)}><Plus className="h-4 w-4" /> Despesa</Button>}
         </div>
       </div>

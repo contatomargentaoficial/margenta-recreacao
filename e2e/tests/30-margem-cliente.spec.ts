@@ -31,7 +31,9 @@ test.describe('Histórico e margem por cliente', () => {
 
     // despesa direta + imposto da nota
     await modal.getByLabel('Imposto da nota fiscal (%)').fill('8');
-    await modal.getByRole('button', { name: 'Salvar', exact: true }).click();
+    await modal.getByRole('button', { name: 'Salvar imposto' }).click();
+    await modal.getByLabel('Depreciação (% por festa)').fill('5');
+    await modal.getByRole('button', { name: 'Salvar depreciação' }).click();
     await sem.getByLabel('Nota fiscal emitida em Festa sem custo').check();
     await sem.getByRole('button', { name: 'Despesa' }).click();
     await sem.getByLabel('Descrição da despesa').fill('Comissão da indicação');
@@ -41,10 +43,11 @@ test.describe('Histórico e margem por cliente', () => {
 
     await expect(sem.getByTestId('despesa')).toHaveCount(1);
     await expect(sem.getByTestId('custo-imposto')).toContainText('80,00');
-    await expect(sem.getByTestId('custo-total')).toContainText('200,00');
-    await expect(sem.getByTestId('resultado')).toContainText('800,00');
-    await expect(sem.getByTestId('margem')).toContainText('80,0%');
-    await expect(modal.getByTestId('total-lucro')).toContainText('800,00');
+    await expect(sem.getByTestId('custo-depreciacao')).toContainText('50,00');
+    await expect(sem.getByTestId('custo-total')).toContainText('250,00');
+    await expect(sem.getByTestId('resultado')).toContainText('750,00');
+    await expect(sem.getByTestId('margem')).toContainText('75,0%');
+    await expect(modal.getByTestId('total-lucro')).toContainText('750,00');
 
     const { data: d } = await admin().from('crm_despesas_festa').select('valor, categoria').eq('empresa_id', emp.id);
     expect(d).toEqual([{ valor: 120, categoria: 'comissao' }]);
