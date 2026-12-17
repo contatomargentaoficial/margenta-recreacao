@@ -4,7 +4,7 @@ import { FotoEDocumentos } from '@/components/DocumentosRecreador';
 import { Estrelas } from '@/components/PerfilRecreador';
 import { useState, useEffect, useCallback } from 'react';
 import {
-  formatTimeBR, formatCurrencyBR, formatDiaSemanaBR, linkMapa, linkWhatsApp, telefoneWhatsApp, eventoAindaVale,
+  formatTimeBR, formatCurrencyBR, formatDiaSemanaBR, hojeISO, linkMapa, linkWhatsApp, telefoneWhatsApp, eventoAindaVale,
 } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -22,6 +22,7 @@ import { MeusDados } from '@/components/MeusDados';
 import { CaixaAvisos } from '@/components/CaixaAvisos';
 import { EmpresasOndeTrabalhei } from '@/components/EmpresasOndeTrabalhei';
 import { AReceber } from '@/components/AReceber';
+import { MinhaDisponibilidade, type DiasMarcados } from '@/components/MinhaDisponibilidade';
 import {
   Calendar, Clock, MapPin, Wallet, Building2, Info, Phone, AlertTriangle, RefreshCw,
 } from 'lucide-react';
@@ -51,6 +52,7 @@ interface Convite {
 }
 
 interface Cadastro {
+  id?: string;
   telefone: string;
   pix_chave: string | null;
   especialidades: string[];
@@ -86,6 +88,7 @@ function AppRecreador() {
   const [cadastro, setCadastro] = useState<Cadastro | null>(null);
   const [loading, setLoading] = useState(true);
   const [erroCarga, setErroCarga] = useState('');
+  const [dias, setDias] = useState<DiasMarcados>({});
 
   const aplicar = useCallback((r: Awaited<ReturnType<typeof buscarDados>>) => {
     if (r.conv.error || r.cad.error) {
@@ -105,6 +108,9 @@ function AppRecreador() {
 
   useEffect(() => {
     let vivo = true;
+    supabase.from('disponibilidade_recreador').select('dia,status').gte('dia', hojeISO()).then(({ data }) => {
+      if (vivo && data) setDias(Object.fromEntries((data as { dia: string; status: 'disponivel' | 'indisponivel' }[]).map(d => [d.dia, d.status])));
+    });
     buscarDados().then(r => { if (vivo) aplicar(r); });
     // Ao voltar para o app (ex.: depois de abrir o WhatsApp), busca convites novos
     const aoVoltar = () => {
@@ -166,7 +172,7 @@ function AppRecreador() {
                     <p>{c.aviso}</p>
                   </div>
                 ))}
-                {pendentes.map(c => <CartaoConvite key={c.convite_id} c={c} meusTalentos={cadastro?.especialidades ?? []} aoMudar={() => carregar(true)} />)}
+                {pendentes.map(c => <CartaoConvite key={c.convite_id} c={c} indisponivel={dias[c.data_evento] === 'indisponivel'} meusTalentos={cadastro?.especialidades ?? []} aoMudar={() => carregar(true)} />)}
                 {pendentes.length === 0 && cadastro && (
                   <SemConvites cadastro={cadastro} userId={user.id} irPerfil={() => setActiveTab('perfil')} aoMudar={() => carregar(true)} />
                 )}
@@ -175,7 +181,7 @@ function AppRecreador() {
                   <details className="rounded-xl bg-white border border-gray-200 p-3">
                     <summary className="text-sm font-semibold text-gray-700 cursor-pointer">Recusados ou desistidos ({recusados.length})</summary>
                     <div className="mt-3 space-y-3">
-                      {recusados.map(c => <CartaoConvite key={c.convite_id} c={c} meusTalentos={cadastro?.especialidades ?? []} aoMudar={() => carregar(true)} />)}
+                      {recusados.map(c => <CartaoConvite key={c.convite_id} c={c} indisponivel={dias[c.data_evento] === 'indisponivel'} meusTalentos={cadastro?.especialidades ?? []} aoMudar={() => carregar(true)} />)}
                     </div>
                   </details>
                 )}
@@ -184,10 +190,14 @@ function AppRecreador() {
 
             {activeTab === 'agenda' && (
               <div className="space-y-3">
+                {cadastro?.id && (
+                  <MinhaDisponibilidade dias={dias} aoMudar={setDias} profissionalId={cadastro.id}
+                    festas={confirmados.map(c => ({ evento_id: c.evento_id, titulo: c.titulo, data_evento: c.data_evento }))} />
+                )}
                 {confirmados.length > 0 && (
                   <p className="text-sm text-gray-600">A receber nos próximos eventos: <strong className="text-gray-900">{formatCurrencyBR(ganhosConfirmados)}</strong>{confirmadosACombinar > 0 && <span> + {confirmadosACombinar} a combinar com a empresa</span>}</p>
                 )}
-                {confirmados.map(c => <CartaoConvite key={c.convite_id} c={c} meusTalentos={cadastro?.especialidades ?? []} aoMudar={() => carregar(true)} />)}
+                {confirmados.map(c => <CartaoConvite key={c.convite_id} c={c} indisponivel={dias[c.data_evento] === 'indisponivel'} meusTalentos={cadastro?.especialidades ?? []} aoMudar={() => carregar(true)} />)}
                 {confirmados.length === 0 && <p className="text-center text-sm text-gray-500 py-10">Nenhum evento confirmado ainda.</p>}
               </div>
             )}
@@ -248,7 +258,7 @@ function semLugarNoConvite(c: Convite): boolean {
 }
 
 /** Cartão do convite: mostra tudo que pesa na decisão e as ações possíveis em cada situação. */
-function CartaoConvite({ c, meusTalentos, aoMudar }: { c: Convite; meusTalentos: string[]; aoMudar: () => void }) {
+function CartaoConvite({ c, meusTalentos, aoMudar, indisponivel = false }: { c: Convite; meusTalentos: string[]; aoMudar: () => void; indisponivel?: boolean }) {
   const [enviando, setEnviando] = useState<RespostaConvite | null>(null);
   const [confirmar, setConfirmar] = useState<'recusado' | 'desistiu' | null>(null);
   const [erro, setErro] = useState('');
@@ -286,6 +296,9 @@ function CartaoConvite({ c, meusTalentos, aoMudar }: { c: Convite; meusTalentos:
 
   return (
     <Card className={`p-4 space-y-3 ${c.status === 'pendente' ? 'border-amber-200' : c.status === 'confirmado' ? 'border-emerald-200' : ''}`}>
+      {indisponivel && c.status !== 'confirmado' && (
+        <p className="flex gap-2 rounded-lg bg-rose-50 p-2 text-xs font-medium text-rose-800"><AlertTriangle className="w-4 h-4 shrink-0" /> Você marcou este dia como indisponível.</p>
+      )}
       {c.aviso && c.status === 'pendente' && (
         <p className="flex gap-2 rounded-lg bg-amber-50 p-2 text-xs font-medium text-amber-800"><AlertTriangle className="w-4 h-4 shrink-0" /> {c.aviso}</p>
       )}
