@@ -14,10 +14,10 @@ test.describe('Equipe cadastrada pela empresa', () => {
     await page.locator('#eq-nome').fill('Beto Monitor');
     await page.locator('#eq-tel').fill('(11) 97777-1111');
     await page.locator('#eq-funcao').fill('monitor');
-    await page.getByRole('button', { name: 'Cadastrar', exact: true }).click();
+    await page.getByTestId('equipe-cadastro').getByRole('button', { name: 'Cadastrar', exact: true }).click();
     await expect(page.getByText('Marque que a pessoa autorizou')).toBeVisible();
     await page.getByTestId('eq-autorizado').check();
-    await page.getByRole('button', { name: 'Cadastrar', exact: true }).click();
+    await page.getByTestId('equipe-cadastro').getByRole('button', { name: 'Cadastrar', exact: true }).click();
     await expect(page.getByTestId('eq-linha')).toContainText('Beto Monitor');
     await expect(page.getByTestId('eq-linha')).toContainText('Aguardando criar a conta');
 
