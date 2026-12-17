@@ -70,12 +70,14 @@ export interface Negocio {
   nota_festa: number | null;
   feedback_equipe: string | null;
   feedback_contratante: string | null;
+  /** A festa teve nota fiscal (o imposto % da empresa entra no custo). */
+  nf_emitida: boolean;
 }
 
 /** Freelancers que a festa precisa: quantos de cada talento e quanto paga cada um. */
 export interface VagaFreelancer { talento: string; vagas: number; cache: number }
 
-export const NEGOCIO_COLUNAS = 'id, cliente_id, titulo, descricao, data_evento, valor, sinal_valor, sinal_pago, status, evento_id, horario, local, criancas, idade, saldo_pago, proximo_passo, proximo_passo_em, motivo_perda, etapa_desde, horario_fim, precisa_freelancer, freelancers, segmento, servicos, condicao_pagto, tema, homenageado, homenageado_nasc, pedido_novo, parcelas_pagas, nota_festa, feedback_equipe, feedback_contratante';
+export const NEGOCIO_COLUNAS = 'id, cliente_id, titulo, descricao, data_evento, valor, sinal_valor, sinal_pago, status, evento_id, horario, local, criancas, idade, saldo_pago, proximo_passo, proximo_passo_em, motivo_perda, etapa_desde, horario_fim, precisa_freelancer, freelancers, segmento, servicos, condicao_pagto, tema, homenageado, homenageado_nasc, pedido_novo, parcelas_pagas, nota_festa, feedback_equipe, feedback_contratante, nf_emitida';
 
 export const SEGMENTOS = ['Aniversário', 'Casamento', 'Chá de Bebê', 'Churrasco', 'Confraternização', 'Evento Corporativo', 'Buffet Infantil', 'Dia das Crianças', 'Festa Junina', 'Halloween', 'Páscoa', 'Colônia de Férias', 'Escola', 'Voluntariado', 'Outro'];
 export const SERVICOS = ['Recreação Infantil', 'Recreação Adultos', 'Escultura de Balões', 'Pintura Artística', 'Colônia de Férias', 'Oficina', 'Recreação Online', 'Interação Temática', 'Espaço Criativo', 'Inflável', 'Dinâmicas', 'PlayBox', 'Balada', 'Saída Pedagógica', 'Apresentação', 'Vídeo'];
