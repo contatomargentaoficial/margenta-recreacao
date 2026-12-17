@@ -6,6 +6,7 @@ import { toast } from 'sonner';
 import { AuthGuard, useSessao } from '@/components/auth/AuthGuard';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { AcompanhamentoEscala } from '@/components/AcompanhamentoEscala';
 import { MeusDados } from '@/components/MeusDados';
 import { supabase } from '@/lib/supabase';
 import { sair } from '@/lib/auth';
@@ -37,6 +38,7 @@ function AppMonitor() {
   const [erro, setErro] = useState('');
   const [aberta, setAberta] = useState<Festa | null>(null);
   const [perfilAberto, setPerfilAberto] = useState(false);
+  const [visao, setVisao] = useState<'festas' | 'acompanhamento'>('festas');
 
   const carregar = useCallback(async () => {
     const [m, f] = await Promise.all([supabase.rpc('monitor_meu'), supabase.rpc('monitor_festas')]);
@@ -67,14 +69,22 @@ function AppMonitor() {
           <button onClick={() => setPerfilAberto(v => !v)} className="p-2 rounded-lg hover:bg-white/10 text-xs font-semibold">{perfilAberto ? 'Festas' : 'Minha conta'}</button>
         </div>
       </header>
-      <main className="p-4 space-y-3 max-w-2xl mx-auto">
+      <main className={`p-4 space-y-3 mx-auto ${visao === 'acompanhamento' && !perfilAberto ? 'max-w-6xl' : 'max-w-2xl'}`}>
+        {!perfilAberto && (
+          <div className="inline-flex rounded-full bg-white border border-gray-200 p-0.5 text-xs font-semibold" role="group" aria-label="Visão">
+            {([['festas', 'Festas'], ['acompanhamento', 'Acompanhamento']] as const).map(([id, r]) => (
+              <button key={id} onClick={() => setVisao(id)} aria-pressed={visao === id} className={`rounded-full px-3 py-1.5 ${visao === id ? 'bg-indigo-600 text-white' : 'text-gray-600'}`}>{r}</button>
+            ))}
+          </div>
+        )}
         {erro && <p className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-700" role="alert">{erro}</p>}
         {perfilAberto ? (
           <div className="space-y-3">
             <MeusDados tipo="monitor" />
             <Button variant="secondary" className="w-full" onClick={sair}><LogOut className="w-4 h-4" /> Sair da conta</Button>
           </div>
-        ) : festas === null ? <p className="text-sm text-gray-500">Carregando…</p>
+        ) : visao === 'acompanhamento' ? <AcompanhamentoEscala fonte="monitor" />
+          : festas === null ? <p className="text-sm text-gray-500">Carregando…</p>
           : festas.length === 0 ? <p className="text-center text-sm text-gray-500 py-10" data-testid="monitor-sem-festas">Nenhuma festa marcada pela empresa por enquanto.</p>
           : festas.map(f => (
             <Card key={f.id} className="p-4 space-y-2" data-testid="monitor-festa">
