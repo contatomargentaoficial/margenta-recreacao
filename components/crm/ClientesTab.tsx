@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { ClipboardList, Copy, MessageCircle, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
+import { ClipboardList, Copy, TrendingUp, MessageCircle, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -12,6 +12,7 @@ import { calcularFicha } from '@/lib/ficha';
 import type { ResumoOrcamento } from '@/lib/orcamento';
 import { FormCliente } from './FormCliente';
 import { FichaCliente } from './FichaCliente';
+import { MargemCliente } from './MargemCliente';
 import { FiltrosClientes } from './FiltrosClientes';
 import { FILTROS_VAZIOS, filtrarClientes, valoresUsados, type Filtros } from '@/lib/busca';
 import { FormNegocio } from './FormNegocio';
@@ -27,6 +28,7 @@ export function ClientesTab({ empresaId, empresa, clientes, negocios, eventos, f
   const [aberto, setAberto] = useState<string | null>(null);
   const [formCliente, setFormCliente] = useState<{ cliente: Cliente | null } | null>(null);
   const [ficha, setFicha] = useState<string | null>(null);
+  const [margem, setMargem] = useState<string | null>(null);
   const [formNegocio, setFormNegocio] = useState<{ cliente: Cliente; negocio: Negocio | null } | null>(null);
   const [importar, setImportar] = useState(false);
   const [importarFestas, setImportarFestas] = useState(false);
@@ -95,6 +97,7 @@ export function ClientesTab({ empresaId, empresa, clientes, negocios, eventos, f
               </button>
               <div className="flex gap-1">
                 {wa && <a href={linkWhatsApp('', c.telefone)} target="_blank" rel="noopener noreferrer" aria-label={`WhatsApp de ${c.nome}`} className="rounded-lg p-2 text-emerald-600 hover:bg-emerald-50"><MessageCircle className="w-4 h-4" /></a>}
+                <button onClick={() => setMargem(c.id)} aria-label={`Histórico e margem de ${c.nome}`} title="Histórico de festas e margem (só você vê)" className="rounded-lg p-2 text-indigo-600 hover:bg-indigo-50"><TrendingUp className="w-4 h-4" /></button>
                 <button onClick={() => setFicha(c.id)} aria-label={`Ficha de ${c.nome}`} title="Abrir a ficha completa" className="rounded-lg p-2 text-indigo-600 hover:bg-indigo-50"><ClipboardList className="w-4 h-4" /></button>
                 {!somenteLeitura && <>
                   <button onClick={() => setFormCliente({ cliente: c })} aria-label={`Editar ${c.nome}`} className="rounded-lg p-2 text-indigo-600 hover:bg-indigo-50"><Pencil className="w-4 h-4" /></button>
@@ -137,6 +140,10 @@ export function ClientesTab({ empresaId, empresa, clientes, negocios, eventos, f
         const c = clientes.find(x => x.id === ficha);
         return c ? <FichaCliente key={`${c.id}-${filhos.filter(k => k.cliente_id === c.id).map(k => k.id).join(",")}`} empresaId={empresaId} cliente={c} filhos={filhos.filter(k => k.cliente_id === c.id)} negocios={negocios} resumos={resumos}
           somenteLeitura={somenteLeitura} onClose={() => setFicha(null)} onSalvo={recarregar} /> : null;
+      })()}
+      {margem && (() => {
+        const c = clientes.find(x => x.id === margem);
+        return c ? <MargemCliente empresaId={empresaId} cliente={c} negocios={negocios} somenteLeitura={somenteLeitura} onClose={() => setMargem(null)} onSalvo={recarregar} /> : null;
       })()}
       {formCliente && <FormCliente empresaId={empresaId} cliente={formCliente.cliente} onClose={() => setFormCliente(null)} onSalvo={() => { setFormCliente(null); recarregar(); }} />}
       {formNegocio && (
