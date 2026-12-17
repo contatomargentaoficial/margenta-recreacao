@@ -6,7 +6,7 @@ import { CalendarDays, Download, Lock, LogOut } from 'lucide-react';
 import { sair } from '@/lib/auth';
 import { AuthGuard, useSessao } from '@/components/auth/AuthGuard';
 import { supabase } from '@/lib/supabase';
-import { NEGOCIO_COLUNAS, type Cliente, type EventoEscala, type Negocio } from '@/lib/crm';
+import { CLIENTE_COLUNAS, FILHO_COLUNAS, NEGOCIO_COLUNAS, type Cliente, type EventoEscala, type Filho, type Negocio } from '@/lib/crm';
 import { ClientesTab } from '@/components/crm/ClientesTab';
 import { AgendaTab } from '@/components/crm/AgendaTab';
 import { NotificacoesSino } from '@/components/NotificacoesSino';
@@ -53,6 +53,7 @@ function Crm() {
   const abrirAssinatura = () => { setSub('assinatura'); setAba('configuracao'); };
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [negocios, setNegocios] = useState<Negocio[]>([]);
+  const [filhos, setFilhos] = useState<Filho[]>([]);
   const [eventos, setEventos] = useState<EventoEscala[]>([]);
   const [caches, setCaches] = useState<LinhaCache[]>([]);
   const [resumos, setResumos] = useState<ResumoOrcamento[]>([]);
@@ -69,8 +70,8 @@ function Crm() {
   const somenteLeitura = !!assinatura && ['atrasada', 'cancelada'].includes(statusEfetivo(assinatura));
 
   const buscar = useCallback(async () => {
-    const [c, n, e, q, r, pa, px, ck, mk] = await Promise.all([
-      supabase.from('crm_clientes').select('id, nome, telefone, observacoes, origem').order('nome').limit(5000),
+    const [c, n, e, q, r, pa, px, ck, mk, fi] = await Promise.all([
+      supabase.from('crm_clientes').select(CLIENTE_COLUNAS).order('nome').limit(5000),
       supabase.from('crm_negocios').select(NEGOCIO_COLUNAS).limit(10000),
       supabase.from('eventos').select('id, titulo, data_evento, vagas_totais, vagas_confirmadas, status, evento_vagas(talento, vagas, cache)').eq('proprietario_id', user.id).order('data_evento'),
       supabase.rpc('equipe_a_pagar'),
@@ -79,6 +80,7 @@ function Crm() {
       supabase.from('crm_pix').select('chave, nome, cidade').maybeSingle(),
       supabase.from('crm_checklist').select(CHECKLIST_COLUNAS).limit(20000),
       supabase.from('crm_marca').select(MARCA_COLUNAS).maybeSingle(),
+      supabase.from('crm_filhos').select(FILHO_COLUNAS).limit(20000),
     ]);
     return {
       clientes: (c.data as Cliente[]) ?? [],
@@ -90,11 +92,12 @@ function Crm() {
       pix: (px.data as PixEmpresa | null) ?? null,
       checklist: (ck.data as ItemChecklist[]) ?? [],
       marca: (mk.data as Marca | null) ?? null,
+      filhos: (fi.data as Filho[]) ?? [],
     };
   }, [user.id]);
 
   const aplicar = useCallback((d: Awaited<ReturnType<typeof buscar>>) => {
-    setClientes(d.clientes); setNegocios(d.negocios); setEventos(d.eventos); setCaches(d.caches); setResumos(d.resumos); setParcelas(d.parcelas); setPix(d.pix); setChecklist(d.checklist); setMarca(d.marca); setCarregando(false);
+    setClientes(d.clientes); setNegocios(d.negocios); setEventos(d.eventos); setCaches(d.caches); setResumos(d.resumos); setParcelas(d.parcelas); setPix(d.pix); setChecklist(d.checklist); setMarca(d.marca); setFilhos(d.filhos); setCarregando(false);
   }, []);
   const carregar = useCallback(async () => aplicar(await buscar()), [aplicar, buscar]);
 
@@ -153,7 +156,7 @@ function Crm() {
               cadastro={<MarcaCard key={marca?.logo_path ?? marca?.cor ?? 'sem'} empresaId={user.id} empresa={empresa} marca={marca} somenteLeitura={somenteLeitura} onSalvo={carregar} />}
               assinatura={<AssinaturaTab empresaId={user.id} />} />}
             {aba === 'painel' && <Painel clientes={clientes} negocios={negocios} caches={caches} />}
-            {aba === 'clientes' && <ClientesTab empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} eventos={eventos} recarregar={carregar} somenteLeitura={somenteLeitura} />}
+            {aba === 'clientes' && <ClientesTab empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} eventos={eventos} filhos={filhos} resumos={resumos} recarregar={carregar} somenteLeitura={somenteLeitura} />}
             {aba === 'agenda' && <AgendaTab clientes={clientes} negocios={negocios} eventos={eventos} />}
             {aba === 'equipe' && <EquipeTab linhas={caches} somenteLeitura={somenteLeitura} recarregar={carregar} />}
             {aba === 'vitrine' && <VitrineTab />}

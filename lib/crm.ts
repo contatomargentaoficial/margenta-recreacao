@@ -11,7 +11,27 @@ export interface Cliente {
   telefone: string | null;
   observacoes: string | null;
   origem: Origem;
+  email: string | null;
+  cep: string | null;
+  rua: string | null;
+  numero: string | null;
+  complemento: string | null;
+  bairro: string | null;
+  cidade: string | null;
+  uf: string | null;
+  faixa_etaria: string | null;
+  dor_desejo: string | null;
+  /** Marcado quando o cliente não tem filhos (ou não se aplica): a ficha não cobra os filhos. */
+  sem_filhos: boolean;
+  /** CPF só existe com consentimento (cpf_consentimento_em preenchido). */
+  cpf: string | null;
+  cpf_consentimento_em: string | null;
 }
+
+export const CLIENTE_COLUNAS = 'id, nome, telefone, observacoes, origem, email, cep, rua, numero, complemento, bairro, cidade, uf, faixa_etaria, dor_desejo, sem_filhos, cpf, cpf_consentimento_em';
+
+export interface Filho { id: string; cliente_id: string; nome: string; nascimento: string | null }
+export const FILHO_COLUNAS = 'id, cliente_id, nome, nascimento';
 
 export interface Negocio {
   id: string;
@@ -46,12 +66,16 @@ export interface Negocio {
   pedido_novo: boolean;
   /** Soma das parcelas do saldo já pagas (mantida pelo banco). */
   parcelas_pagas: number;
+  /** Pós-festa: nota de 1 a 5 e o que a equipe e o contratante disseram. */
+  nota_festa: number | null;
+  feedback_equipe: string | null;
+  feedback_contratante: string | null;
 }
 
 /** Freelancers que a festa precisa: quantos de cada talento e quanto paga cada um. */
 export interface VagaFreelancer { talento: string; vagas: number; cache: number }
 
-export const NEGOCIO_COLUNAS = 'id, cliente_id, titulo, descricao, data_evento, valor, sinal_valor, sinal_pago, status, evento_id, horario, local, criancas, idade, saldo_pago, proximo_passo, proximo_passo_em, motivo_perda, etapa_desde, horario_fim, precisa_freelancer, freelancers, segmento, servicos, condicao_pagto, tema, homenageado, homenageado_nasc, pedido_novo, parcelas_pagas';
+export const NEGOCIO_COLUNAS = 'id, cliente_id, titulo, descricao, data_evento, valor, sinal_valor, sinal_pago, status, evento_id, horario, local, criancas, idade, saldo_pago, proximo_passo, proximo_passo_em, motivo_perda, etapa_desde, horario_fim, precisa_freelancer, freelancers, segmento, servicos, condicao_pagto, tema, homenageado, homenageado_nasc, pedido_novo, parcelas_pagas, nota_festa, feedback_equipe, feedback_contratante';
 
 export const SEGMENTOS = ['Aniversário', 'Casamento', 'Chá de Bebê', 'Churrasco', 'Confraternização', 'Evento Corporativo', 'Buffet Infantil', 'Dia das Crianças', 'Festa Junina', 'Halloween', 'Páscoa', 'Colônia de Férias', 'Escola', 'Voluntariado', 'Outro'];
 export const SERVICOS = ['Recreação Infantil', 'Recreação Adultos', 'Escultura de Balões', 'Pintura Artística', 'Colônia de Férias', 'Oficina', 'Recreação Online', 'Interação Temática', 'Espaço Criativo', 'Inflável', 'Dinâmicas', 'PlayBox', 'Balada', 'Saída Pedagógica', 'Apresentação', 'Vídeo'];
