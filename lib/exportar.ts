@@ -1,6 +1,6 @@
 import { ORIGENS, STATUS, aReceber, type Cliente, type Negocio } from './crm';
 import { situacao, totalLinha, type LinhaCache } from './equipe';
-import { MESES_LONGOS, type FolhaRecreador, type LinhaMes } from './financeiro';
+import { MESES_LONGOS, type DivisaoSocios, type FolhaRecreador, type LinhaMes } from './financeiro';
 import { hojeISO } from './utils';
 
 type Celula = string | number | boolean | null | undefined;
@@ -83,7 +83,13 @@ export function csvResumo(meses: LinhaMes[], total: LinhaMes): string {
   return montarCSV(cab, [
     linha('Festas', l => l.festas), linha('Receita', l => l.receita), linha('Despesa de festa', l => l.despesaFesta),
     linha('Folha (cachê da equipe)', l => l.folha), linha('Comissão', l => l.comissao), linha('Despesas gerais', l => l.gerais),
-    linha('Nota fiscal (imposto)', l => l.nf), linha('Caixa / margem', l => l.caixa), linha('Depreciação', l => l.depreciacao),
+    linha('Nota fiscal (imposto)', l => l.nf), linha('Caixa / margem', l => l.caixa), linha('Depreciação', l => l.depreciacao), linha('Pró-labore', l => l.proLabore),
     linha('Saldo', l => l.saldo), ['Avisos', ...todas.map(l => l.avisos.join(' | '))],
   ]);
+}
+
+/** Pró-labore e comissão do ano por sócio. */
+export function csvSocios(d: DivisaoSocios): string {
+  return montarCSV(['Sócio', '% do pró-labore', '% da comissão', 'Pró-labore', 'Comissão', 'Total'],
+    d.partes.map(p => [p.socio.nome, p.socio.pro_labore_percent, p.socio.comissao_percent, p.proLabore, p.comissao, p.total]));
 }

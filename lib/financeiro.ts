@@ -46,7 +46,15 @@ export interface ConfigFinanceiro {
   imposto: number | null;
   /** Depreciação por mês; null = não informada. */
   depreciacao: number | null;
+  /** % do resultado de cada festa que vira pró-labore dos sócios; null = não informado. */
+  proLaborePercent: number | null;
 }
+
+/** Sócio: quanto do pró-labore e da comissão é dele (percentuais configuráveis; nomes só no banco, nunca no código). */
+export interface Socio { id: string; nome: string; pro_labore_percent: number; comissao_percent: number }
+export const SOCIO_COLUNAS = 'id, nome, pro_labore_percent, comissao_percent';
+export const normalizarSocios = (d: unknown): Socio[] =>
+  ((d as Socio[] | null) ?? []).map(x => ({ ...x, pro_labore_percent: Number(x.pro_labore_percent), comissao_percent: Number(x.comissao_percent) }));
 
 export interface LinhaMes {
   /** 0 a 11; -1 na linha de total. */
@@ -62,6 +70,9 @@ export interface LinhaMes {
   /** Receita menos todos os custos acima (parcial quando há aviso). */
   caixa: number;
   depreciacao: number | null;
+  /** Pró-labore dos sócios (% do resultado das festas do mês); null = % não informado. */
+  proLabore: number | null;
+  /** Saldo: caixa menos depreciação e pró-labore (o que foi informado). */
   saldo: number;
   /** Motivos de o mês estar incompleto, em português. */
   avisos: string[];
@@ -110,14 +121,29 @@ export function resumoAnual(e: EntradaResumo): { meses: LinhaMes[]; total: Linha
     const caixa = centavos(receita - despesaFesta - folha - comissao - gerais - (nf ?? 0));
     if (e.config.depreciacao === null) avisos.push('depreciação não informada');
     const depreciacao = e.config.depreciacao;
-    meses.push({ mes: m, festas: doMes.length, receita, despesaFesta, folha, comissao, gerais, nf, caixa, depreciacao, saldo: centavos(caixa - (depreciacao ?? 0)), avisos });
+    // Pró-labore: parte do resultado de cada festa (receita - equipe - despesas da festa sem comissão - nota); festa no prejuízo não gera pró-labore.
+    let proLabore: number | null = null;
+    if (doMes.length > 0 || e.config.proLaborePercent === null) {
+      if (e.config.proLaborePercent === null) avisos.push('pró-labore: porcentagem não informada');
+      else {
+        const base = doMes.reduce((s, n) => {
+          const equipe = e.caches.filter(l => n.evento_id && l.evento_id === n.evento_id && (e.incluirFuturas || l.data_evento <= e.hoje)).reduce((t, l) => t + (totalLinha(l) ?? 0), 0);
+          const desp = e.despesasFesta.filter(d => d.negocio_id === n.id && d.categoria !== 'comissao').reduce((t, d) => t + d.valor, 0);
+          const imp = n.nf_emitida && e.config.imposto !== null ? n.valor * e.config.imposto / 100 : 0;
+          return s + Math.max(0, n.valor - equipe - desp - imp);
+        }, 0);
+        proLabore = centavos(base * e.config.proLaborePercent / 100);
+      }
+    } else proLabore = 0;
+    meses.push({ mes: m, festas: doMes.length, receita, despesaFesta, folha, comissao, gerais, nf, caixa, depreciacao, proLabore, saldo: centavos(caixa - (depreciacao ?? 0) - (proLabore ?? 0)), avisos });
   }
   const soma = (f: (l: LinhaMes) => number) => centavos(meses.reduce((s, l) => s + f(l), 0));
   const nfs = meses.filter(l => l.nf !== null);
   const total: LinhaMes = {
     mes: -1, festas: soma(l => l.festas), receita: soma(l => l.receita), despesaFesta: soma(l => l.despesaFesta), folha: soma(l => l.folha),
     comissao: soma(l => l.comissao), gerais: soma(l => l.gerais), nf: nfs.length ? centavos(nfs.reduce((s, l) => s + l.nf!, 0)) : null,
-    caixa: soma(l => l.caixa), depreciacao: e.config.depreciacao === null ? null : soma(l => l.depreciacao ?? 0), saldo: soma(l => l.saldo),
+    caixa: soma(l => l.caixa), depreciacao: e.config.depreciacao === null ? null : soma(l => l.depreciacao ?? 0),
+    proLabore: e.config.proLaborePercent === null ? null : soma(l => l.proLabore ?? 0), saldo: soma(l => l.saldo),
     avisos: [...new Set(meses.flatMap(l => l.avisos))],
   };
   return { meses, total };
@@ -144,4 +170,25 @@ export function folhaDoMes(caches: LinhaCache[], ano: number, mes: number): Folh
     const pagos = g.linhas.filter(l => l.pago_em).length;
     return { ...g, festas: g.linhas.length, situacaoPagto: pagos === g.linhas.length ? 'pago' : pagos === 0 ? 'pendente' : 'parcial' };
   });
+}
+
+export interface PartePro { socio: Socio; proLabore: number; comissao: number; total: number }
+export interface DivisaoSocios { partes: PartePro[]; somaPro: number; somaComissao: number; avisos: string[] }
+
+/** Divide o pró-labore e a comissão do período entre os sócios pelos percentuais cadastrados. */
+export function dividirEntreSocios(socios: Socio[], proLabore: number, comissao: number): DivisaoSocios {
+  const partes = socios.map(s => {
+    const pro = centavos(proLabore * s.pro_labore_percent / 100);
+    const com = centavos(comissao * s.comissao_percent / 100);
+    return { socio: s, proLabore: pro, comissao: com, total: centavos(pro + com) };
+  });
+  const somaPro = centavos(socios.reduce((a, s) => a + s.pro_labore_percent, 0));
+  const somaComissao = centavos(socios.reduce((a, s) => a + s.comissao_percent, 0));
+  const avisos: string[] = [];
+  if (socios.length === 0) avisos.push('nenhum sócio cadastrado');
+  else {
+    if (somaPro !== 100) avisos.push(`os percentuais do pró-labore somam ${somaPro}%, não 100%`);
+    if (comissao > 0 && somaComissao !== 100) avisos.push(`os percentuais da comissão somam ${somaComissao}%, não 100%`);
+  }
+  return { partes, somaPro, somaComissao, avisos };
 }
