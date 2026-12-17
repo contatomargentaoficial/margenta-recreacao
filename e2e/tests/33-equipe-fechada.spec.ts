@@ -18,6 +18,7 @@ test.describe('Equipe fechada', () => {
 
     // A empresa de fora cria um evento: o convite automático não chega no recreador fechado
     const ev = await criarEvento(outra.id, talento);
+    expect((await cOutra.rpc('convidar_evento', { p_evento: ev.id })).data).toBe(0);
     const { data: convites } = await admin().from('convites_escala').select('id').eq('evento_id', ev.id).eq('profissional_id', rec.profissional_id);
     expect(convites).toHaveLength(0);
 
@@ -26,6 +27,7 @@ test.describe('Equipe fechada', () => {
     const dono = await cDona.rpc('posso_convidar', { p_prof: rec.profissional_id });
     expect(dono.data).toBe(true);
     const evDona = await criarEvento(dona.id, talento);
+    expect((await cDona.rpc('convidar_evento', { p_evento: evDona.id })).data).toBe(1);
     const { data: convDona } = await admin().from('convites_escala').select('id').eq('evento_id', evDona.id).eq('profissional_id', rec.profissional_id);
     expect(convDona).toHaveLength(1);
   });
