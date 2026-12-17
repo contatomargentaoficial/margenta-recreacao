@@ -10,15 +10,16 @@ import { mensagemErroCrm, type Cliente, type Negocio } from '@/lib/crm';
 import { DESPESA_COLUNAS, type DespesaFesta } from '@/lib/margem';
 import type { LinhaCache } from '@/lib/equipe';
 import {
-  DESPESA_GERAL_COLUNAS, MESES, MESES_LONGOS, folhaDoMes, normalizarGerais, percentualDaReceita, receitasDoMes, resumoAnual,
-  type ConfigFinanceiro, type DespesaGeral, type LinhaMes,
+  DESPESA_GERAL_COLUNAS, MESES, SOCIO_COLUNAS, normalizarSocios, MESES_LONGOS, folhaDoMes, normalizarGerais, percentualDaReceita, receitasDoMes, resumoAnual,
+  type ConfigFinanceiro, type DespesaGeral, type Socio, type LinhaMes,
 } from '@/lib/financeiro';
 import { baixarArquivo, csvFolha, csvResumo } from '@/lib/exportar';
 import { campoClasse } from './Modal';
 import { FinDespesas } from './FinDespesas';
+import { FinProLabore } from './FinProLabore';
 
-type Sub = 'resumo' | 'receitas' | 'despesas' | 'folha';
-const SUBS: [Sub, string][] = [['resumo', 'Resumo do ano'], ['receitas', 'Receitas'], ['despesas', 'Despesas'], ['folha', 'Folha']];
+type Sub = 'resumo' | 'receitas' | 'despesas' | 'folha' | 'prolabore';
+const SUBS: [Sub, string][] = [['resumo', 'Resumo do ano'], ['receitas', 'Receitas'], ['despesas', 'Despesas'], ['folha', 'Folha'], ['prolabore', 'Pró-labore']];
 const num = (s: string) => Number(s.replace(/\./g, '').replace(',', '.'));
 const paraTexto = (v: number | null) => (v === null ? '' : String(v).replace('.', ','));
 
@@ -36,29 +37,34 @@ export function FinanceiroTab({ empresaId, negocios, clientes, caches, somenteLe
   const [erro, setErro] = useState(false);
   const [despesasFesta, setDespesasFesta] = useState<DespesaFesta[]>([]);
   const [gerais, setGerais] = useState<DespesaGeral[]>([]);
-  const [config, setConfig] = useState<ConfigFinanceiro>({ imposto: null, depreciacao: null });
+  const [config, setConfig] = useState<ConfigFinanceiro>({ imposto: null, depreciacao: null, proLaborePercent: null });
+  const [socios, setSocios] = useState<Socio[]>([]);
+  const [proTxt, setProTxt] = useState('');
   const [impostoTxt, setImpostoTxt] = useState('');
   const [deprTxt, setDeprTxt] = useState('');
 
   const buscar = useCallback(async () => {
-    const [f, g, c] = await Promise.all([
+    const [f, g, c, so] = await Promise.all([
       supabase.from('crm_despesas_festa').select(DESPESA_COLUNAS).limit(20000),
       supabase.from('crm_despesas_gerais').select(DESPESA_GERAL_COLUNAS).limit(2000),
-      supabase.from('crm_financeiro_config').select('imposto_nf_percent, depreciacao_mensal').maybeSingle(),
+      supabase.from('crm_financeiro_config').select('imposto_nf_percent, depreciacao_mensal, pro_labore_percent').maybeSingle(),
+      supabase.from('crm_socios').select(SOCIO_COLUNAS).order('criado_em').limit(20),
     ]);
-    return { f, g, c };
+    return { f, g, c, so };
   }, []);
   const aplicar = useCallback((r: Awaited<ReturnType<typeof buscar>>) => {
-    const { f, g, c } = r;
-    if (f.error || g.error || c.error) { setErro(true); setCarregando(false); return; }
+    const { f, g, c, so } = r;
+    if (f.error || g.error || c.error || so.error) { setErro(true); setCarregando(false); return; }
     setErro(false);
     setDespesasFesta(((f.data as DespesaFesta[]) ?? []).map(x => ({ ...x, valor: Number(x.valor) })));
     setGerais(normalizarGerais(g.data));
-    const cfg = c.data as { imposto_nf_percent: number | null; depreciacao_mensal: number | null } | null;
+    setSocios(normalizarSocios(so.data));
+    const cfg = c.data as { imposto_nf_percent: number | null; depreciacao_mensal: number | null; pro_labore_percent: number | null } | null;
+    const proLaborePercent = cfg?.pro_labore_percent == null ? null : Number(cfg.pro_labore_percent);
     const imposto = cfg?.imposto_nf_percent == null ? null : Number(cfg.imposto_nf_percent);
     const depreciacao = cfg?.depreciacao_mensal == null ? null : Number(cfg.depreciacao_mensal);
-    setConfig({ imposto, depreciacao });
-    setImpostoTxt(paraTexto(imposto)); setDeprTxt(paraTexto(depreciacao));
+    setConfig({ imposto, depreciacao, proLaborePercent });
+    setImpostoTxt(paraTexto(imposto)); setDeprTxt(paraTexto(depreciacao)); setProTxt(paraTexto(proLaborePercent));
     setCarregando(false);
   }, []);
   const recarregar = useCallback(async () => aplicar(await buscar()), [aplicar, buscar]);
@@ -83,8 +89,18 @@ export function FinanceiroTab({ empresaId, negocios, clientes, caches, somenteLe
     if (imposto === undefined || depreciacao === undefined) return;
     const { error } = await supabase.from('crm_financeiro_config').upsert({ empresa_id: empresaId, imposto_nf_percent: imposto, depreciacao_mensal: depreciacao, atualizado_em: new Date().toISOString() });
     if (error) { toast.error(mensagemErroCrm(error, 'Não foi possível salvar.')); return; }
-    setConfig({ imposto, depreciacao });
+    setConfig(c => ({ ...c, imposto, depreciacao }));
     toast.success('Ajustes salvos.');
+  };
+
+  const salvarProPercent = async () => {
+    const t = proTxt.trim();
+    const v = t === '' ? null : num(t);
+    if (v !== null && (!Number.isFinite(v) || v < 0 || v > 100)) { toast.error('O pró-labore é uma porcentagem de 0 a 100.'); return; }
+    const { error } = await supabase.from('crm_financeiro_config').upsert({ empresa_id: empresaId, pro_labore_percent: v, atualizado_em: new Date().toISOString() });
+    if (error) { toast.error(mensagemErroCrm(error, 'Não foi possível salvar.')); return; }
+    setConfig(c => ({ ...c, proLaborePercent: v }));
+    toast.success('Pró-labore salvo.');
   };
 
   const anos = [anoAtual - 1, anoAtual, anoAtual + 1];
@@ -106,7 +122,7 @@ export function FinanceiroTab({ empresaId, negocios, clientes, caches, somenteLe
       {carregando && <p className="text-sm text-gray-500">Carregando…</p>}
       {erro && <p className="text-sm text-rose-700" data-testid="fin-erro">Não foi possível carregar o financeiro. Tente de novo em instantes.</p>}
       {!carregando && !erro && <>
-        {(sub === 'resumo' || sub === 'receitas' || sub === 'folha') && (
+        {(sub === 'resumo' || sub === 'receitas' || sub === 'folha' || sub === 'prolabore') && (
           <label className="flex items-center gap-2 text-sm text-gray-700">
             <input type="checkbox" checked={incluirFuturas} onChange={e => setIncluirFuturas(e.target.checked)} className="h-4 w-4" data-testid="fin-futuras" /> Incluir festas fechadas que ainda vão acontecer (previsão)
           </label>
@@ -114,6 +130,8 @@ export function FinanceiroTab({ empresaId, negocios, clientes, caches, somenteLe
         {sub === 'resumo' && <Resumo r={resumo} ano={ano} impostoTxt={impostoTxt} setImpostoTxt={setImpostoTxt} deprTxt={deprTxt} setDeprTxt={setDeprTxt} salvarConfig={salvarConfig} somenteLeitura={somenteLeitura} />}
         {sub === 'receitas' && <Receitas negocios={negocios} clientes={clientes} ano={ano} mes={mes} incluirFuturas={incluirFuturas} />}
         {sub === 'despesas' && <FinDespesas empresaId={empresaId} ano={ano} mes={mes} gerais={gerais} despesasFesta={despesasFesta} negocios={negocios} somenteLeitura={somenteLeitura} onMudou={recarregar} />}
+        {sub === 'prolabore' && <FinProLabore empresaId={empresaId} ano={ano} socios={socios} proLaborePercent={config.proLaborePercent} proLabore={resumo.total.proLabore} comissao={resumo.total.comissao}
+          proTxt={proTxt} setProTxt={setProTxt} salvarPercent={salvarProPercent} somenteLeitura={somenteLeitura} onMudou={recarregar} />}
         {sub === 'folha' && <Folha caches={caches} ano={ano} mes={mes} incluirFuturas={incluirFuturas} hoje={hoje} />}
       </>}
     </div>
@@ -136,6 +154,7 @@ function Resumo({ r, ano, impostoTxt, setImpostoTxt, deprTxt, setDeprTxt, salvar
     { id: 'nf', rotulo: 'NF a pagar (imposto da nota)', v: l => l.nf, naoInformado: l => l.avisos.some(a => a.includes('nota fiscal')) },
     { id: 'caixa', rotulo: 'Caixa / margem', v: l => l.caixa, forte: true },
     { id: 'depreciacao', rotulo: 'Depreciação', v: l => l.depreciacao, naoInformado: l => l.depreciacao === null },
+    { id: 'prolabore', rotulo: 'Pró-labore', v: l => l.proLabore, naoInformado: l => l.proLabore === null },
     { id: 'saldo', rotulo: 'Saldo', v: l => l.saldo, forte: true },
   ];
   const parcial = (l: LinhaMes) => l.avisos.length > 0;
