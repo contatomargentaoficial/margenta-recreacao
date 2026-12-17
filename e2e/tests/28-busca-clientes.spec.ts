@@ -49,7 +49,7 @@ test.describe('Busca e filtros de clientes', () => {
     await expect(page.getByTestId('filtro-salvo')).toContainText('Jundiaí nota 5');
     await page.getByRole('button', { name: 'Limpar' }).click();
     await expect(page.getByTestId('cliente')).toHaveCount(3);
-    await page.getByTestId('filtro-salvo').getByRole('button', { name: 'Jundiaí nota 5' }).click();
+    await page.getByTestId('filtro-salvo').getByRole('button', { name: 'Jundiaí nota 5', exact: true }).click();
     await expect(page.getByTestId('cliente')).toHaveCount(2);
     expect((await admin().from('crm_filtros').select('nome').eq('empresa_id', emp.id)).data).toEqual([{ nome: 'Jundiaí nota 5' }]);
   });
