@@ -44,7 +44,7 @@ export function ocorrenciasNoAno(d: DespesaGeral, ano: number): { mes: number; d
 export interface ConfigFinanceiro {
   /** % da nota fiscal sobre o valor da festa; null = não informado. */
   imposto: number | null;
-  /** Depreciação por mês; null = não informada. */
+  /** % do valor de cada festa descontado como depreciação; null = não informado. */
   depreciacao: number | null;
   /** % do resultado de cada festa que vira pró-labore dos sócios; null = não informado. */
   proLaborePercent: number | null;
@@ -69,6 +69,7 @@ export interface LinhaMes {
   nf: number | null;
   /** Receita menos todos os custos acima (parcial quando há aviso). */
   caixa: number;
+  /** Depreciação das festas do mês (% sobre o valor de cada festa); null = % não informado. */
   depreciacao: number | null;
   /** Pró-labore dos sócios (% do resultado das festas do mês); null = % não informado. */
   proLabore: number | null;
@@ -119,8 +120,8 @@ export function resumoAnual(e: EntradaResumo): { meses: LinhaMes[]; total: Linha
       else nf = centavos(comNf.reduce((s, n) => s + n.valor * e.config.imposto! / 100, 0));
     }
     const caixa = centavos(receita - despesaFesta - folha - comissao - gerais - (nf ?? 0));
-    if (e.config.depreciacao === null) avisos.push('depreciação não informada');
-    const depreciacao = e.config.depreciacao;
+    if (e.config.depreciacao === null) avisos.push('depreciação (%) não informada');
+    const depreciacao = e.config.depreciacao === null ? null : centavos(doMes.reduce((s, n) => s + n.valor * e.config.depreciacao! / 100, 0));
     // Pró-labore: parte do resultado de cada festa (receita - equipe - despesas da festa sem comissão - nota); festa no prejuízo não gera pró-labore.
     let proLabore: number | null = null;
     if (doMes.length > 0 || e.config.proLaborePercent === null) {

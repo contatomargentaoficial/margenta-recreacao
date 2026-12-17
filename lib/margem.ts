@@ -40,6 +40,8 @@ export interface MargemFesta {
   /** Imposto da nota: null se a festa não tem nota, ou se a nota existe mas o percentual não foi configurado. */
   imposto: number | null;
   impostoSemPercentual: boolean;
+  /** Depreciação da festa (% sobre o valor); null se o percentual não foi informado. */
+  depreciacao: number | null;
   custo: number;
   situacao: SituacaoCusto;
   /** Só existem quando o custo está completo (situacao === 'ok'). */
@@ -49,22 +51,24 @@ export interface MargemFesta {
   avisos: string[];
 }
 
-export function margemDaFesta(n: Negocio, despesas: DespesaFesta[], equipe: CustoEquipe | undefined, impostoPercent: number | null): MargemFesta {
+export function margemDaFesta(n: Negocio, despesas: DespesaFesta[], equipe: CustoEquipe | undefined, impostoPercent: number | null, depreciacaoPercent: number | null = null): MargemFesta {
   const minhas = despesas.filter(d => d.negocio_id === n.id);
   const despesasTotal = centavos(minhas.reduce((s, d) => s + d.valor, 0));
   const eq = { total: equipe?.total ?? 0, qtd: equipe?.qtd ?? 0, aDefinir: equipe?.qtd_a_definir ?? 0 };
   const impostoSemPercentual = n.nf_emitida && impostoPercent === null;
   const imposto = n.nf_emitida && impostoPercent !== null ? centavos(n.valor * impostoPercent / 100) : null;
-  const custo = centavos(eq.total + despesasTotal + (imposto ?? 0));
+  const depreciacao = depreciacaoPercent !== null ? centavos(n.valor * depreciacaoPercent / 100) : null;
+  const custo = centavos(eq.total + despesasTotal + (imposto ?? 0) + (depreciacao ?? 0));
   const avisos: string[] = [];
   if (eq.aDefinir > 0) avisos.push(`${eq.aDefinir} cachê${eq.aDefinir > 1 ? 's' : ''} a combinar sem valor definido`);
   if (impostoSemPercentual) avisos.push('nota fiscal marcada, mas o imposto (%) não foi informado');
+  if (depreciacaoPercent === null) avisos.push('depreciação (%) não informada');
   const temCusto = eq.qtd > 0 || minhas.length > 0;
   const situacao: SituacaoCusto = !temCusto ? 'nao_informado' : avisos.length > 0 ? 'incompleto' : 'ok';
   const resultado = situacao === 'ok' ? centavos(n.valor - custo) : null;
   const margem = resultado !== null && n.valor > 0 ? Math.round((resultado / n.valor) * 1000) / 10 : null;
   const rec = recebido(n);
-  return { negocio: n, receita: n.valor, recebido: rec, aReceber: centavos(Math.max(n.valor - rec, 0)), equipe: eq, despesas: minhas, despesasTotal, imposto, impostoSemPercentual, custo, situacao, resultado, margem, avisos };
+  return { negocio: n, receita: n.valor, recebido: rec, aReceber: centavos(Math.max(n.valor - rec, 0)), equipe: eq, despesas: minhas, despesasTotal, imposto, impostoSemPercentual, depreciacao, custo, situacao, resultado, margem, avisos };
 }
 
 export interface TotalCliente {

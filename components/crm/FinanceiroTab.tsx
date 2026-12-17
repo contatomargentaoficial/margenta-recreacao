@@ -47,7 +47,7 @@ export function FinanceiroTab({ empresaId, negocios, clientes, caches, somenteLe
     const [f, g, c, so] = await Promise.all([
       supabase.from('crm_despesas_festa').select(DESPESA_COLUNAS).limit(20000),
       supabase.from('crm_despesas_gerais').select(DESPESA_GERAL_COLUNAS).limit(2000),
-      supabase.from('crm_financeiro_config').select('imposto_nf_percent, depreciacao_mensal, pro_labore_percent').maybeSingle(),
+      supabase.from('crm_financeiro_config').select('imposto_nf_percent, depreciacao_percent, pro_labore_percent').maybeSingle(),
       supabase.from('crm_socios').select(SOCIO_COLUNAS).order('criado_em').limit(20),
     ]);
     return { f, g, c, so };
@@ -59,10 +59,10 @@ export function FinanceiroTab({ empresaId, negocios, clientes, caches, somenteLe
     setDespesasFesta(((f.data as DespesaFesta[]) ?? []).map(x => ({ ...x, valor: Number(x.valor) })));
     setGerais(normalizarGerais(g.data));
     setSocios(normalizarSocios(so.data));
-    const cfg = c.data as { imposto_nf_percent: number | null; depreciacao_mensal: number | null; pro_labore_percent: number | null } | null;
+    const cfg = c.data as { imposto_nf_percent: number | null; depreciacao_percent: number | null; pro_labore_percent: number | null } | null;
     const proLaborePercent = cfg?.pro_labore_percent == null ? null : Number(cfg.pro_labore_percent);
     const imposto = cfg?.imposto_nf_percent == null ? null : Number(cfg.imposto_nf_percent);
-    const depreciacao = cfg?.depreciacao_mensal == null ? null : Number(cfg.depreciacao_mensal);
+    const depreciacao = cfg?.depreciacao_percent == null ? null : Number(cfg.depreciacao_percent);
     setConfig({ imposto, depreciacao, proLaborePercent });
     setImpostoTxt(paraTexto(imposto)); setDeprTxt(paraTexto(depreciacao)); setProTxt(paraTexto(proLaborePercent));
     setCarregando(false);
@@ -85,9 +85,9 @@ export function FinanceiroTab({ empresaId, negocios, clientes, caches, somenteLe
       return v;
     };
     const imposto = lerNum(impostoTxt, 100, 'Imposto da nota');
-    const depreciacao = lerNum(deprTxt, 1000000, 'Depreciação');
+    const depreciacao = lerNum(deprTxt, 100, 'Depreciação');
     if (imposto === undefined || depreciacao === undefined) return;
-    const { error } = await supabase.from('crm_financeiro_config').upsert({ empresa_id: empresaId, imposto_nf_percent: imposto, depreciacao_mensal: depreciacao, atualizado_em: new Date().toISOString() });
+    const { error } = await supabase.from('crm_financeiro_config').upsert({ empresa_id: empresaId, imposto_nf_percent: imposto, depreciacao_percent: depreciacao, atualizado_em: new Date().toISOString() });
     if (error) { toast.error(mensagemErroCrm(error, 'Não foi possível salvar.')); return; }
     setConfig(c => ({ ...c, imposto, depreciacao }));
     toast.success('Ajustes salvos.');
@@ -192,13 +192,13 @@ function Resumo({ r, ano, impostoTxt, setImpostoTxt, deprTxt, setDeprTxt, salvar
           <ul className="list-disc pl-5">{r.total.avisos.map(a => <li key={a}>{a}</li>)}</ul>
         </div>
       )}
-      <p className="text-xs text-gray-500">A porcentagem abaixo de cada valor é a parte da receita do mês. “NF a pagar” é o imposto das festas do mês marcadas com nota fiscal (a marcação fica na margem do cliente).</p>
+      <p className="text-xs text-gray-500">A porcentagem abaixo de cada valor é a parte da receita do mês. “NF a pagar” é o imposto das festas do mês marcadas com nota fiscal (a marcação fica na margem do cliente). “Depreciação” é a porcentagem informada abaixo aplicada ao valor de cada festa do mês.</p>
       <div className="flex flex-wrap items-end gap-3 rounded-xl border border-gray-200 bg-white p-3 text-sm" data-testid="fin-ajustes">
         <label className="font-semibold text-gray-700">Imposto da nota fiscal (%)
           <input inputMode="decimal" value={impostoTxt} onChange={e => setImpostoTxt(e.target.value)} disabled={somenteLeitura} placeholder="ex.: 8" aria-label="Imposto da nota fiscal (%)" className={`${campoClasse} mt-1 !w-28 !py-1.5`} />
         </label>
-        <label className="font-semibold text-gray-700">Depreciação por mês (R$)
-          <input inputMode="decimal" value={deprTxt} onChange={e => setDeprTxt(e.target.value)} disabled={somenteLeitura} placeholder="não informada" aria-label="Depreciação por mês (R$)" className={`${campoClasse} mt-1 !w-36 !py-1.5`} />
+        <label className="font-semibold text-gray-700">Depreciação (% por festa)
+          <input inputMode="decimal" value={deprTxt} onChange={e => setDeprTxt(e.target.value)} disabled={somenteLeitura} placeholder="ex.: 5" aria-label="Depreciação (% por festa)" className={`${campoClasse} mt-1 !w-28 !py-1.5`} />
         </label>
         {!somenteLeitura && <Button size="sm" variant="secondary" onClick={salvarConfig}>Salvar ajustes</Button>}
         <Button size="sm" variant="secondary" onClick={() => baixarArquivo(`resumo-financeiro-${ano}.csv`, csvResumo(r.meses, r.total))} data-testid="fin-exportar-resumo"><Download className="h-4 w-4" /> Exportar o resumo</Button>
