@@ -9,7 +9,7 @@ test.describe('Menu do CRM', () => {
     await page.goto('/proprietario/crm');
 
     const nomes = await page.getByRole('navigation', { name: 'Seções do CRM' }).getByRole('button').allTextContents();
-    expect(nomes.slice(0, 9)).toEqual(['Agenda', 'Funil', 'Captação', 'Clientes', 'Equipe', 'Financeiro', 'Painel', 'Vitrine', 'Configuração']);
+    expect(nomes.slice(0, 10)).toEqual(['Agenda', 'Funil', 'Captação', 'Clientes', 'Equipe', 'Escalas', 'Financeiro', 'Painel', 'Vitrine', 'Configuração']);
     await expect(page.getByRole('button', { name: 'Agenda', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
     await page.getByRole('button', { name: 'Configuração', exact: true }).click();
