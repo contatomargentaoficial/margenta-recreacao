@@ -42,11 +42,11 @@ test.describe('Monitor de evento', () => {
     await pm.getByRole('button', { name: 'Criar conta grátis' }).click();
     await expect(pm).toHaveURL(/\/monitor$/);
 
-    // vê a festa, sem valores
+    // vê a festa; o único valor é o cachê do recreador (R$ 120), nada do cliente nem do pagamento
     await expect(pm.getByTestId('monitor-festa')).toContainText(ev.titulo);
-    await expect(pm.locator('body')).not.toContainText('R$');
     await expect(pm.locator('body')).not.toContainText('Cliente Teste');
     await pm.getByRole('button', { name: 'Escalar equipe' }).click();
+    await expect(pm.getByTestId('monitor-vaga')).toContainText(/Cachê do recreador: R\$\s*120,00/);
 
     // equipe interna
     await pm.getByRole('button', { name: `Escalar ${interna.nome}` }).click();
@@ -97,9 +97,20 @@ test.describe('Monitor de evento', () => {
     const ids = (festas.data as { id: string }[]).map(f => f.id);
     expect(ids).toContain(evMeu.id);
     expect(ids).not.toContain(evOutra.id);
+    // festas passadas da empresa também aparecem (o monitor vê todos os eventos)
+    const antigo = await criarEvento(empresa.id, talento, { data_evento: daquiADias(-20) });
+    expect(((await db.rpc('monitor_festas')).data as { id: string }[]).map(f => f.id)).toContain(antigo.id);
     for (const f of festas.data as Record<string, unknown>[]) {
       for (const proibido of ['valor_cache', 'cliente', 'pagamento_info', 'proprietario_id']) expect(f).not.toHaveProperty(proibido);
     }
+    // o único valor que ele lê é o cachê da vaga; nada de pagamento, ajuste ou "a pagar"
+    const vagas = await db.rpc('monitor_vagas', { p_evento: evMeu.id });
+    expect(vagas.error).toBeNull();
+    for (const v of vagas.data as Record<string, unknown>[]) {
+      expect(Object.keys(v).sort()).toEqual(['a_combinar', 'cache', 'confirmados', 'pendentes', 'talento', 'vagas']);
+      expect(Number(v.cache)).toBe(150);
+    }
+    expect((await db.rpc('equipe_a_pagar')).data ?? []).toHaveLength(0);
     expect((await db.rpc('monitor_escala', { p_evento: evOutra.id })).error?.message).toContain('EVENTO_NAO_ENCONTRADO');
     expect((await db.rpc('monitor_candidatos', { p_evento: evOutra.id })).error?.message).toContain('EVENTO_NAO_ENCONTRADO');
     expect((await db.rpc('monitor_escalar', { p_evento: evOutra.id, p_prof: rec.profissional_id })).error?.message).toContain('EVENTO_NAO_ENCONTRADO');

@@ -1,8 +1,9 @@
 -- ========================================================
 -- MARGENTA RECREAÇÃO - MONITOR DE EVENTO (equipe própria, fatia 3)
 -- Novo perfil de acesso "monitor": funcionário da empresa (pode haver vários) que escala os recreadores
--- das festas da empresa, da equipe interna ou de fora (rede). NÃO vê valores, cachês, custos, clientes nem
--- financeiro. Toda ação de escala fica registrada com quem fez (escala_historico).
+-- das festas da empresa, da equipe interna ou de fora (rede). Vê TODAS as festas da empresa e só UM valor: o
+-- cachê da vaga do recreador (o mesmo que o recreador vê no convite). NÃO vê cliente, pagamento, ajustes,
+-- valores a pagar, custos nem financeiro. Toda ação de escala fica registrada com quem fez (escala_historico).
 --
 -- SEGURANÇA: o monitor é um usuário próprio (auth.uid() diferente da empresa), então NÃO herda nenhuma política
 -- das tabelas da empresa (eventos, convites_escala, crm_*...: tudo é "dono = auth.uid()"). Ele só enxerga o que
@@ -176,7 +177,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
       FROM empresa_monitores m WHERE m.monitor_id = auth.uid() AND m.ativo
 $$;
 
--- Festas da empresa (de ontem em diante). SEM cachê, cliente, pagamento nem financeiro.
+-- Todas as festas da empresa (de 60 dias atrás em diante). SEM cachê, cliente, pagamento nem financeiro.
 CREATE OR REPLACE FUNCTION public.monitor_festas()
 RETURNS TABLE(id UUID, titulo TEXT, data_evento DATE, hora_inicio TIME, hora_fim TIME, localizacao TEXT,
               status TEXT, vagas_totais INT, vagas_confirmadas INT, observacoes TEXT, contato_local TEXT)
@@ -188,13 +189,13 @@ BEGIN
     SELECT e.id, e.titulo::text, e.data_evento, e.hora_inicio, e.hora_fim, e.localizacao, e.status::text,
            e.vagas_totais, e.vagas_confirmadas, e.observacoes, e.contato_local
       FROM eventos e
-     WHERE e.proprietario_id = v_emp AND e.data_evento >= public.hoje_br() - 1
+     WHERE e.proprietario_id = v_emp AND e.data_evento >= public.hoje_br() - 60
      ORDER BY e.data_evento, e.hora_inicio;
 END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.monitor_vagas(p_evento UUID)
-RETURNS TABLE(talento TEXT, vagas INT, confirmados INT, pendentes INT)
+RETURNS TABLE(talento TEXT, vagas INT, confirmados INT, pendentes INT, cache NUMERIC, a_combinar BOOLEAN)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
 DECLARE v_emp UUID := public.empresa_do_monitor();
 BEGIN
@@ -205,7 +206,10 @@ BEGIN
     RETURN QUERY
     SELECT v.talento, v.vagas,
            (SELECT COUNT(*)::int FROM convites_escala c WHERE c.evento_id = v.evento_id AND c.talento = v.talento AND c.status = 'confirmado'),
-           (SELECT COUNT(*)::int FROM convites_escala c WHERE c.evento_id = v.evento_id AND c.talento = v.talento AND c.status = 'pendente')
+           (SELECT COUNT(*)::int FROM convites_escala c WHERE c.evento_id = v.evento_id AND c.talento = v.talento AND c.status = 'pendente'),
+           -- cachê do recreador nesta vaga (mesma regra do cachê a pagar); "a combinar" não mostra valor nenhum
+           CASE WHEN v.a_combinar THEN NULL ELSE COALESCE(v.cache, (SELECT ev.valor_cache FROM eventos ev WHERE ev.id = v.evento_id)) END::numeric,
+           COALESCE(v.a_combinar, FALSE)
       FROM evento_vagas v WHERE v.evento_id = p_evento ORDER BY v.ordem;
 END;
 $$;

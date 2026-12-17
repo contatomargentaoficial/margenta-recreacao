@@ -11,10 +11,10 @@ import { supabase } from '@/lib/supabase';
 import { sair } from '@/lib/auth';
 import { traduzirErro } from '@/lib/api';
 import { avisarRecreadores } from '@/lib/push';
-import { formatDiaSemanaBR, formatTimeBR, linkWhatsApp, telefoneWhatsApp } from '@/lib/utils';
+import { formatCurrencyBR, formatDiaSemanaBR, formatTimeBR, linkWhatsApp, telefoneWhatsApp } from '@/lib/utils';
 
 interface Festa { id: string; titulo: string; data_evento: string; hora_inicio: string; hora_fim: string; localizacao: string; status: string; vagas_totais: number; vagas_confirmadas: number; observacoes: string | null; contato_local: string | null }
-interface Vaga { talento: string; vagas: number; confirmados: number; pendentes: number }
+interface Vaga { talento: string; vagas: number; confirmados: number; pendentes: number; cache: number | null; a_combinar: boolean }
 interface Linha { convite_id: string; profissional_id: string; nome: string; talento: string | null; status: string; interna: boolean; telefone: string | null; aviso: string | null; escalado_por: string | null }
 interface Candidato { profissional_id: string; nome: string; especialidades: string[]; interna: boolean; disponibilidade: string | null; convite_status: string | null }
 
@@ -156,8 +156,11 @@ function ModalEscalar({ festa, onClose }: { festa: Festa; onClose: () => void })
         <div className="p-4 space-y-4">
           <section aria-label="Vagas" className="space-y-1">
             {vagas.map(v => (
-              <p key={v.talento} className="flex justify-between text-sm"><span className="font-semibold text-gray-800">{v.talento}</span>
-                <span className={v.confirmados >= v.vagas ? 'text-emerald-700' : 'text-amber-700'}>{v.confirmados}/{v.vagas} confirmados{v.pendentes > 0 && ` · ${v.pendentes} aguardando`}</span></p>
+              <div key={v.talento} className="text-sm" data-testid="monitor-vaga">
+                <p className="flex justify-between"><span className="font-semibold text-gray-800">{v.talento}</span>
+                  <span className={v.confirmados >= v.vagas ? 'text-emerald-700' : 'text-amber-700'}>{v.confirmados}/{v.vagas} confirmados{v.pendentes > 0 && ` · ${v.pendentes} aguardando`}</span></p>
+                <p className="text-xs text-gray-500">Cachê do recreador: {v.cache === null || v.a_combinar ? 'a combinar com a empresa' : formatCurrencyBR(Number(v.cache))}</p>
+              </div>
             ))}
           </section>
 
