@@ -26,7 +26,7 @@ import { VitrineTab } from '@/components/crm/VitrineTab';
 import { ExportarDados } from '@/components/crm/ExportarDados';
 import { FORM_COLUNAS, type Formulario } from '@/lib/formularios';
 import { juntarLembretes } from '@/lib/notificacoes';
-import { normalizarLinhas, type LinhaCache } from '@/lib/equipe';
+import { normalizarLinhas, type LinhaAguardando, type LinhaCache } from '@/lib/equipe';
 import { statusEfetivo, useAssinatura } from '@/components/PlanoBanner';
 import { AssinaturaTab } from '@/components/AssinaturaTab';
 import { ConfiguracaoTab, type SubConfig } from '@/components/crm/ConfiguracaoTab';
@@ -58,6 +58,7 @@ function Crm() {
   const [filhos, setFilhos] = useState<Filho[]>([]);
   const [eventos, setEventos] = useState<EventoEscala[]>([]);
   const [caches, setCaches] = useState<LinhaCache[]>([]);
+  const [aguardando, setAguardando] = useState<LinhaAguardando[]>([]);
   const [resumos, setResumos] = useState<ResumoOrcamento[]>([]);
   const [parcelas, setParcelas] = useState<Parcela[]>([]);
   const [pix, setPix] = useState<PixEmpresa | null>(null);
@@ -73,7 +74,7 @@ function Crm() {
   const somenteLeitura = !!assinatura && ['atrasada', 'cancelada'].includes(statusEfetivo(assinatura));
 
   const buscar = useCallback(async () => {
-    const [c, n, e, q, r, pa, px, ck, mk, fi, fm] = await Promise.all([
+    const [c, n, e, q, r, pa, px, ck, mk, fi, fm, ag] = await Promise.all([
       supabase.from('crm_clientes').select(CLIENTE_COLUNAS).order('nome').limit(5000),
       supabase.from('crm_negocios').select(NEGOCIO_COLUNAS).limit(10000),
       supabase.from('eventos').select('id, titulo, data_evento, vagas_totais, vagas_confirmadas, status, evento_vagas(talento, vagas, cache)').eq('proprietario_id', user.id).order('data_evento'),
@@ -85,12 +86,14 @@ function Crm() {
       supabase.from('crm_marca').select(MARCA_COLUNAS).maybeSingle(),
       supabase.from('crm_filhos').select(FILHO_COLUNAS).limit(20000),
       supabase.from('crm_formularios').select(FORM_COLUNAS).limit(20000),
+      supabase.rpc('equipe_aguardando'),
     ]);
     return {
       clientes: (c.data as Cliente[]) ?? [],
       negocios: ((n.data as Negocio[]) ?? []).map(x => ({ ...x, valor: Number(x.valor), sinal_valor: Number(x.sinal_valor) })),
       eventos: (e.data as EventoEscala[]) ?? [],
       caches: normalizarLinhas(q.data),
+      aguardando: (ag.data as LinhaAguardando[] | null) ?? [],
       resumos: (r.data as ResumoOrcamento[]) ?? [],
       parcelas: ((pa.data as Parcela[]) ?? []).map(x => ({ ...x, valor: Number(x.valor) })),
       pix: (px.data as PixEmpresa | null) ?? null,
@@ -102,7 +105,7 @@ function Crm() {
   }, [user.id]);
 
   const aplicar = useCallback((d: Awaited<ReturnType<typeof buscar>>) => {
-    setClientes(d.clientes); setNegocios(d.negocios); setEventos(d.eventos); setCaches(d.caches); setResumos(d.resumos); setParcelas(d.parcelas); setPix(d.pix); setChecklist(d.checklist); setMarca(d.marca); setFilhos(d.filhos); setFormularios(d.formularios); setCarregando(false);
+    setClientes(d.clientes); setNegocios(d.negocios); setEventos(d.eventos); setCaches(d.caches); setAguardando(d.aguardando); setResumos(d.resumos); setParcelas(d.parcelas); setPix(d.pix); setChecklist(d.checklist); setMarca(d.marca); setFilhos(d.filhos); setFormularios(d.formularios); setCarregando(false);
   }, []);
   const carregar = useCallback(async () => aplicar(await buscar()), [aplicar, buscar]);
 
@@ -163,7 +166,7 @@ function Crm() {
             {aba === 'painel' && <Painel clientes={clientes} negocios={negocios} caches={caches} />}
             {aba === 'clientes' && <ClientesTab empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} eventos={eventos} filhos={filhos} resumos={resumos} recarregar={carregar} somenteLeitura={somenteLeitura} />}
             {aba === 'agenda' && <AgendaTab clientes={clientes} negocios={negocios} eventos={eventos} />}
-            {aba === 'equipe' && <EquipeTab linhas={caches} somenteLeitura={somenteLeitura} recarregar={carregar} />}
+            {aba === 'equipe' && <EquipeTab linhas={caches} aguardando={aguardando} somenteLeitura={somenteLeitura} recarregar={carregar} />}
             {aba === 'financeiro' && <FinanceiroTab empresaId={user.id} negocios={negocios} clientes={clientes} caches={caches} somenteLeitura={somenteLeitura} />}
             {aba === 'vitrine' && <VitrineTab />}
           </>
