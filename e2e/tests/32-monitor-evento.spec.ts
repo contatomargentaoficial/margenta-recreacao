@@ -78,6 +78,9 @@ test.describe('Monitor de evento', () => {
     const empresa = await criarEmpresa();
     const outra = await criarEmpresa();
     const rec = await criarRecreador({ talentos: [talento], disponivel_rede: true });
+    // o teste grátis permite 1 evento; este teste cria vários
+    const plano = await admin().from('assinaturas').upsert({ empresa_id: empresa.id, status: 'ativa', proximo_vencimento: daquiADias(30) }, { onConflict: 'empresa_id' });
+    if (plano.error) throw plano.error;
     const evMeu = await criarEvento(empresa.id, talento);
     const evOutra = await criarEvento(outra.id, talento);
     const m = await criarMonitor(empresa.id);
