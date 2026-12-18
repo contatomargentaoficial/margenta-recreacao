@@ -140,6 +140,11 @@ test.describe('CRM da empresa', () => {
     // aparece na agenda
     await page.getByRole('button', { name: 'Agenda' }).click();
     await expect(page.getByTestId(`dia-${data}`)).toContainText(cliente);
+    // clicar no evento da agenda leva ao cartão da festa no funil
+    await page.getByTestId(`dia-${data}`).getByTestId('agenda-evento').first().click();
+    await expect(page.getByRole('button', { name: 'Funil' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('[data-negocio]').first()).toBeVisible();
+    await page.goto('/proprietario/crm');
 
     // painel: a receber e origem
     await page.getByRole('button', { name: 'Financeiro', exact: true }).click();

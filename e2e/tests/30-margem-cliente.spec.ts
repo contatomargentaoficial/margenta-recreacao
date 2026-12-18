@@ -49,6 +49,14 @@ test.describe('Histórico e margem por cliente', () => {
     await expect(sem.getByTestId('margem')).toContainText('75,0%');
     await expect(modal.getByTestId('total-lucro')).toContainText('750,00');
 
+    // clicar no custo mostra o que foi lançado e a soma bate
+    await modal.getByTestId('total-custo').click();
+    const det = modal.getByTestId('custo-detalhe');
+    await expect(det).toContainText('Comissão da indicação');
+    await expect(det).toContainText('Imposto da nota');
+    await expect(det).toContainText('Depreciação');
+    await expect(det.getByTestId('custo-detalhe-total')).toContainText('250,00');
+
     const { data: d } = await admin().from('crm_despesas_festa').select('valor, categoria').eq('empresa_id', emp.id);
     expect(d).toEqual([{ valor: 120, categoria: 'comissao' }]);
   });

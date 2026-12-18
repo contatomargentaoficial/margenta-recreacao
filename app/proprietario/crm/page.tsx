@@ -202,7 +202,7 @@ function Crm() {
               cadastro={<div className="space-y-4"><MarcaCard key={`${marca?.logo_path ?? marca?.cor ?? 'sem'}-${pix?.chave ?? 'sem'}`} empresaId={user.id} empresa={empresa} marca={marca} pix={pix} somenteLeitura={somenteLeitura} onSalvo={carregar} /><div className="max-w-md"><MeusDados tipo="proprietario" /></div></div>}
               assinatura={<AssinaturaTab empresaId={user.id} />} />}
             {aba === 'clientes' && <ClientesTab empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} eventos={eventos} filhos={filhos} resumos={resumos} recarregar={carregar} somenteLeitura={somenteLeitura} />}
-            {aba === 'agenda' && <AgendaTab clientes={clientes} negocios={negocios} eventos={eventos} />}
+            {aba === 'agenda' && <AgendaTab clientes={clientes} negocios={negocios} eventos={eventos} abrir={d => { setAba(d.aba); setDestacar(d.negocioId ?? null); }} />}
             {aba === 'equipe' && <EquipeTab linhas={caches} aguardando={aguardando} somenteLeitura={somenteLeitura} recarregar={carregar} />}
             {aba === 'escalas' && <AcompanhamentoEscala fonte="empresa" />}
             {aba === 'financeiro' && <FinanceiroTab subInicial={inicio.fin} empresaId={user.id} negocios={negocios} clientes={clientes} caches={caches} somenteLeitura={somenteLeitura} />}

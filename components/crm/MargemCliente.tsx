@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Button';
 import { formatCurrencyBR, formatDateBR } from '@/lib/utils';
 import { STATUS, mensagemErroCrm, type Cliente, type Negocio } from '@/lib/crm';
 import {
-  CATEGORIAS_DESPESA, DESPESA_COLUNAS, formatarMargem, festasDoCliente, margemDaFesta, normalizarCustoEquipe, totalDoCliente,
+  CATEGORIAS_DESPESA, DESPESA_COLUNAS, detalheCusto, formatarMargem, festasDoCliente, margemDaFesta, normalizarCustoEquipe, totalDoCliente,
   type CategoriaDespesa, type CustoEquipe, type DespesaFesta, type MargemFesta,
 } from '@/lib/margem';
 import { Modal, campoClasse } from './Modal';
@@ -66,6 +66,7 @@ export function MargemCliente({ empresaId, cliente, negocios, somenteLeitura, on
     return margemDaFesta(neg, despesas, neg.evento_id ? equipe.find(x => x.evento_id === neg.evento_id) : undefined, percent, deprPercent);
   }), [festas, despesas, equipe, percent, deprPercent, nfLocal]);
   const total = useMemo(() => totalDoCliente(linhas), [linhas]);
+  const detalhe = useMemo(() => detalheCusto(linhas), [linhas]);
 
   const salvarPercent = async () => {
     const t = percentTxt.trim();
@@ -101,7 +102,7 @@ export function MargemCliente({ empresaId, cliente, negocios, somenteLeitura, on
         {carregando && <p className="text-sm text-gray-500">Carregando…</p>}
         {erro && <p className="text-sm text-rose-700" data-testid="margem-erro">Não foi possível carregar os custos. Tente de novo em instantes.</p>}
         {!carregando && !erro && <>
-          <Totais total={total} />
+          <Totais total={total} detalhe={detalhe} />
           <div className="flex flex-wrap items-end gap-2 text-sm">
             <label className="font-semibold text-gray-700" htmlFor="mg-imposto">Imposto da nota fiscal (%)</label>
             <input id="mg-imposto" inputMode="decimal" value={percentTxt} onChange={e => setPercentTxt(e.target.value)} disabled={somenteLeitura} placeholder="ex.: 8" className={`${campoClasse} !w-24 !py-1.5`} />
@@ -125,11 +126,14 @@ export function MargemCliente({ empresaId, cliente, negocios, somenteLeitura, on
   );
 }
 
-function Totais({ total }: { total: ReturnType<typeof totalDoCliente> }) {
-  const card = (rotulo: string, valor: string, teste: string, dica?: string) => (
+function Totais({ total, detalhe }: { total: ReturnType<typeof totalDoCliente>; detalhe: ReturnType<typeof detalheCusto> }) {
+  const [verCusto, setVerCusto] = useState(false);
+  const card = (rotulo: string, valor: string, teste: string, dica?: string, aoClicar?: () => void) => (
     <div className="rounded-xl border border-gray-100 bg-gray-50 p-3">
       <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">{rotulo}</p>
-      <p className="mt-0.5 text-lg font-bold text-gray-900" data-testid={teste}>{valor}</p>
+      {aoClicar
+        ? <button type="button" onClick={aoClicar} aria-expanded={verCusto} data-testid={teste} title="Ver o que foi lançado como custo" className="mt-0.5 text-left text-lg font-bold text-indigo-700 underline decoration-dotted underline-offset-4 hover:text-indigo-900">{valor}</button>
+        : <p className="mt-0.5 text-lg font-bold text-gray-900" data-testid={teste}>{valor}</p>}
       {dica && <p className="text-xs text-gray-500">{dica}</p>}
     </div>
   );
@@ -139,9 +143,24 @@ function Totais({ total }: { total: ReturnType<typeof totalDoCliente> }) {
       <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
         {card('Receita', formatCurrencyBR(total.receita), 'total-receita', `${total.festas} ${total.festas === 1 ? 'festa' : 'festas'}`)}
         {card('Ticket médio', total.ticketMedio === null ? '—' : formatCurrencyBR(total.ticketMedio), 'total-ticket')}
-        {card('Custo', total.comCusto > 0 ? formatCurrencyBR(total.custo) : 'não informado', 'total-custo', total.comCusto > 0 ? `${total.comCusto} de ${total.festas} com custo completo` : undefined)}
+        {card('Custo', total.comCusto > 0 ? formatCurrencyBR(total.custo) : 'não informado', 'total-custo', total.comCusto > 0 ? `${total.comCusto} de ${total.festas} com custo completo` : undefined, detalhe.festas.length > 0 ? () => setVerCusto(v => !v) : undefined)}
         {card('Lucro', total.lucro === null ? 'não informado' : `${formatCurrencyBR(total.lucro)} (${formatarMargem(total.margem)})`, 'total-lucro', total.comCusto > 0 && total.comCusto < total.festas ? 'só das festas com custo completo' : undefined)}
       </div>
+      {verCusto && (
+        <div className="rounded-xl border border-indigo-100 bg-indigo-50/50 p-3 text-sm space-y-3" data-testid="custo-detalhe">
+          <p className="font-semibold text-gray-900">O que foi lançado como custo</p>
+          {detalhe.festas.map(f => (
+            <div key={f.negocio.id} className="space-y-1" data-testid="custo-detalhe-festa">
+              <p className="font-medium text-gray-800">{f.negocio.titulo}{f.negocio.data_evento ? ` · ${formatDateBR(f.negocio.data_evento)}` : ''}{!f.entra && <span className="text-xs font-normal text-amber-800"> · custo incompleto, fora do total</span>}</p>
+              {f.itens.map((i, k) => (
+                <div key={k} className="flex items-baseline justify-between gap-3 pl-3"><span className="text-gray-700">{i.rotulo}</span><span className="text-gray-900">{formatCurrencyBR(i.valor)}</span></div>
+              ))}
+              <div className="flex items-baseline justify-between gap-3 border-t border-indigo-100 pl-3 pt-1 font-semibold"><span>Custo da festa</span><span>{formatCurrencyBR(f.total)}</span></div>
+            </div>
+          ))}
+          <div className="flex items-baseline justify-between gap-3 border-t border-indigo-200 pt-2 font-bold text-gray-900"><span>Total do custo</span><span data-testid="custo-detalhe-total">{formatCurrencyBR(detalhe.total)}</span></div>
+        </div>
+      )}
       {total.futuras > 0 && <p className="text-xs text-gray-600" data-testid="total-futuras">Festas futuras fechadas: {total.futuras} · {formatCurrencyBR(total.receitaFutura)} (previsão, fora do total).</p>}
     </section>
   );
