@@ -90,6 +90,7 @@ test.describe('Painel /admin (liberação da mensalidade)', () => {
     const pE = await ctxE.newPage();
     await entrarComoEmpresa(pE, empresa.email);
     await pE.getByRole('button', { name: 'Novo', exact: true }).click();
+    await pE.getByTestId('venda-assinar').click(); // popup de venda do plano grátis, depois o pagamento
     await pE.getByRole('button', { name: 'Já paguei' }).click();
     await expect.poll(async () => (await assinatura(empresa.id)).pagamento_informado_em).not.toBeNull();
 
