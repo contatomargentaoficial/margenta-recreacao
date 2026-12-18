@@ -76,3 +76,12 @@ export async function avisarRecreadores(eventoId: string, tipo: 'convite' | 'mud
     // aviso é extra: a escala funciona sem ele
   }
 }
+
+/** O cliente respondeu o orçamento: pede o aviso no celular da empresa (sem login; o código do link é a prova). */
+export async function avisarRespostaOrcamento(token: string): Promise<void> {
+  try {
+    await fetch('/api/push/orcamento', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token }) });
+  } catch {
+    // aviso é extra: a resposta já foi gravada e o sino do CRM mostra
+  }
+}

@@ -25,6 +25,13 @@ export function lembretesOrcamento(clientes: Pick<Cliente, 'id' | 'nome'>[], neg
   for (const r of resumos) {
     const n = neg.get(r.negocio_id);
     if (!n || !r.resposta || !nome.has(n.cliente_id) || n.status === 'fechado' || n.status === 'realizado' || n.status === 'perdido') continue;
+    // Aceitou e há sinal combinado ainda não pago: já é hora de cobrar, sem esperar a festa ser Fechada.
+    // Usa a mesma chave do lembrete "cobrar sinal" das festas fechadas, para o "lido" valer nos dois momentos.
+    if (r.resposta === 'aceito' && n.sinal_valor > 0 && !n.sinal_pago) {
+      out.push({ chave: `sinal-${n.id}`, tipo: 'sinal', clienteId: n.cliente_id, negocioId: n.id, urgencia: -1900,
+        texto: `${nome.get(n.cliente_id)} aceitou o orçamento de ${n.titulo}. Cobrar o sinal de ${formatCurrencyBR(n.sinal_valor)} para reservar a data e fechar a festa.` });
+      continue;
+    }
     out.push(r.resposta === 'aceito'
       ? { chave: `orc-aceito-${n.id}`, tipo: 'orcamento', clienteId: n.cliente_id, negocioId: n.id, urgencia: -1900,
           texto: `${nome.get(n.cliente_id)} aceitou o orçamento de ${n.titulo}. Combine o sinal e feche a festa.` }
@@ -33,6 +40,19 @@ export function lembretesOrcamento(clientes: Pick<Cliente, 'id' | 'nome'>[], neg
   }
   return out;
 }
+
+/** Texto do aviso no celular da empresa quando o cliente responde o orçamento. */
+export function textoAvisoResposta(resposta: 'aceito' | 'ajuste', cliente: string, titulo: string): { title: string; body: string } {
+  return resposta === 'aceito'
+    ? { title: `${cliente} aceitou o orçamento`, body: `${titulo}. Cobre o sinal para reservar a data.` }
+    : { title: `${cliente} pediu ajuste no orçamento`, body: `${titulo}. Toque para ver o recado.` };
+}
+
+/** Mostrado ao cliente que aceitou quando a empresa ainda não cadastrou o Pix. */
+export const TEXTO_SEM_PIX = 'A empresa vai enviar os dados de pagamento do sinal.';
+
+/** A empresa vai mandar o link sem Pix cadastrado: o cliente aceita e não vê como pagar. */
+export const AVISO_SEM_PIX = 'Você ainda não cadastrou seu Pix. Sem ele, o cliente aceita o orçamento mas não vê como pagar o sinal (ele só verá que você vai enviar os dados). Cadastre em "Cadastro da empresa".';
 
 export function mensagemErroResposta(msg: string | undefined): string {
   const m = msg ?? '';

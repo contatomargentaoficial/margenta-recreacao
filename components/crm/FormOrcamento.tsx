@@ -8,7 +8,7 @@ import { Link2, MessageCircle, Printer, Trash2 } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { formatCurrencyBR, formatDateBR, hojeISO, linkWhatsApp, telefoneWhatsApp } from '@/lib/utils';
 import { mensagemErroCrm, type Cliente, type Negocio } from '@/lib/crm';
-import { UNIDADES, linkOrcamento, mensagemErroOrcamento, numeroBR, qtdTexto, subtotalItens, textoOrcamentoItens, totalOrcamento, validadePadrao, type ItemOrcamento, type Orcamento, type Servico } from '@/lib/orcamento';
+import { AVISO_SEM_PIX, UNIDADES, linkOrcamento, mensagemErroOrcamento, numeroBR, qtdTexto, subtotalItens, textoOrcamentoItens, totalOrcamento, validadePadrao, type ItemOrcamento, type Orcamento, type Servico } from '@/lib/orcamento';
 import { Modal, campoClasse } from './Modal';
 import { FolhaOrcamento } from '@/components/orcamento/FolhaOrcamento';
 import type { Marca } from '@/lib/marca';
@@ -34,14 +34,17 @@ export function FormOrcamento({ negocio, cliente, empresa, marca, onClose, onSal
   const [obs, setObs] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [info, setInfo] = useState<Info | null>(null);
+  const [semPix, setSemPix] = useState(false);
 
   useEffect(() => {
     let vivo = true;
     Promise.all([
       supabase.from('crm_servicos').select('id, nome, preco, unidade').order('nome'),
       supabase.from('crm_orcamentos').select(`itens, desconto, total, validade, observacoes, enviado_em, ${INFO_COLUNAS}`).eq('negocio_id', negocio.id).maybeSingle(),
-    ]).then(([s, o]) => {
+      supabase.from('crm_pix').select('empresa_id').maybeSingle(),
+    ]).then(([s, o, px]) => {
       if (!vivo) return;
+      if (!px.error) setSemPix(!px.data);
       const cat = ((s.data as Servico[]) ?? []).map(x => ({ ...x, preco: Number(x.preco) }));
       setCatalogo(cat);
       const orc = o.data as (Orcamento & Info) | null;
@@ -109,7 +112,8 @@ export function FormOrcamento({ negocio, cliente, empresa, marca, onClose, onSal
     if (!(await gravar())) return;
     const l = await linkAtual();
     if (!l) { toast.error('O link está desligado. Religue para copiar.'); return; }
-    try { await navigator.clipboard.writeText(l); toast.success('Link copiado. Cole no WhatsApp, e-mail ou onde quiser.'); }
+    try { await navigator.clipboard.writeText(l); toast.success('Link copiado. Cole no WhatsApp, e-mail ou onde quiser.');
+      if (semPix) toast.warning(AVISO_SEM_PIX); }
     catch { toast.error('Não consegui copiar. Selecione o link e copie.'); }
     onSalvo();
   };
@@ -199,6 +203,7 @@ export function FormOrcamento({ negocio, cliente, empresa, marca, onClose, onSal
             <Button variant="secondary" onClick={copiarLink} disabled={salvando} data-testid="orc-copiar-link"><Link2 className="w-4 h-4" /> Copiar link para o cliente</Button>
             <Button variant="secondary" onClick={imprimir} disabled={salvando} data-testid="orc-imprimir"><Printer className="w-4 h-4" /> Imprimir ou salvar em PDF</Button>
           </div>
+          {semPix && <p className="rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900" data-testid="orc-aviso-sem-pix">{AVISO_SEM_PIX}</p>}
           {info && (
             <div className="rounded-xl border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700" data-testid="orc-link-status">
               {info.resposta === 'aceito' && <p className="font-semibold text-emerald-700">O cliente aceitou este orçamento.</p>}

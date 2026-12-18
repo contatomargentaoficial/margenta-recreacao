@@ -6,7 +6,8 @@ import { pixCopiaECola } from '@/lib/pix';
 import { contatosDa, corDoTexto, corValida, urlLogo, type Marca } from '@/lib/marca';
 import { supabase } from '@/lib/supabase';
 import { formatCurrencyBR, formatDateBR } from '@/lib/utils';
-import { mensagemErroResposta, qtdTexto, type ItemOrcamento } from '@/lib/orcamento';
+import { avisarRespostaOrcamento } from '@/lib/push';
+import { TEXTO_SEM_PIX, mensagemErroResposta, qtdTexto, type ItemOrcamento } from '@/lib/orcamento';
 
 interface Publico {
   empresa: string; titulo: string; data_evento: string | null; horario: string | null; local: string | null;
@@ -49,6 +50,7 @@ export function VerOrcamento({ token }: { token: string }) {
     setResposta(r); setAjustando(false);
     const novo = (data as { pix?: PixSinal | null } | null)?.pix;
     if (novo) setPix(novo);
+    void avisarRespostaOrcamento(token);
   };
 
   const cor = corValida(o?.marca?.cor);
@@ -107,7 +109,9 @@ export function VerOrcamento({ token }: { token: string }) {
                 <CheckCircle2 className="mx-auto h-10 w-10 text-emerald-600" aria-hidden />
                 <h2 className="mt-2 text-xl font-black">Você aceitou este orçamento</h2>
                 <p className="mt-1 text-zinc-600">A {nome} foi avisada e vai falar com você para combinar o sinal e reservar a data.</p>
-                {pix && <BlocoPix pix={pix} />}
+                {pix ? <BlocoPix pix={pix} /> : o.sinal > 0 && (
+                  <p className="mt-4 rounded-2xl bg-zinc-50 p-4 text-sm font-semibold text-zinc-800" data-testid="orcamento-sem-pix">{TEXTO_SEM_PIX} Sinal combinado: {formatCurrencyBR(o.sinal)}.</p>
+                )}
               </div>
             )}
             {resposta === 'ajuste' && !ajustando && (
