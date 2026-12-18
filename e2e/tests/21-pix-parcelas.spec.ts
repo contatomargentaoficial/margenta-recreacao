@@ -70,6 +70,7 @@ test.describe('Pix da empresa e parcelas', () => {
     await page.getByTestId('orcamento-aceitar').click();
     await expect(page.getByTestId('orcamento-aceito')).toBeVisible();
     await expect(page.getByTestId('orcamento-pix')).toHaveCount(0); // empresa ainda sem Pix
+    await expect(page.getByTestId('orcamento-sem-pix')).toContainText('vai enviar os dados de pagamento do sinal');
 
     await admin().from('crm_pix').insert({ empresa_id: emp.id, chave: 'pix@empresa.com', nome: 'Empresa Teste', cidade: 'Sao Paulo' });
     await admin().from('crm_orcamentos').update({ resposta: null }).eq('negocio_id', negId);

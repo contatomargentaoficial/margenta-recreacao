@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation';
 import { Bell, Check } from 'lucide-react';
 import type { Lembrete } from '@/lib/crm';
 import { carregarLembretes, lerLidas, marcarLidas, podarLidas } from '@/lib/notificacoes';
+import { ativarAvisos, estadoAvisos, type EstadoAvisos } from '@/lib/push';
 import { destinoDoLembrete, lembretesVisiveis, type Lidas } from '@/lib/lembretesVistos';
 
 const PONTO: Record<Lembrete['tipo'], string> = {
@@ -27,6 +28,7 @@ export function NotificacoesSino({ empresaId, lembretes, abrir }: {
   const [lidasProntas, setLidasProntas] = useState(false);
   const [aberto, setAberto] = useState(false);
   const [agora] = useState(() => Date.now());
+  const [avisos, setAvisos] = useState<EstadoAvisos>('indisponivel');
   const caixa = useRef<HTMLDivElement>(null);
   const relogio = useRef(Date.now);
   const todos = lembretes ?? proprios;
@@ -50,6 +52,14 @@ export function NotificacoesSino({ empresaId, lembretes, abrir }: {
     podou.current = true;
     void podarLidas(lidas, todos, agora);
   }, [lidasProntas, lidas, todos, agora]);
+
+  useEffect(() => {
+    if (!aberto) return;
+    let vivo = true;
+    estadoAvisos().then(e => { if (vivo) setAvisos(e); }).catch(() => {});
+    return () => { vivo = false; };
+  }, [aberto]);
+  const ligarAvisos = async () => { try { setAvisos(await ativarAvisos()); } catch { setAvisos('desligado'); } };
 
   useEffect(() => {
     if (!aberto) return;
@@ -117,6 +127,12 @@ export function NotificacoesSino({ empresaId, lembretes, abrir }: {
               })}
             </ul>
           )}
+          {avisos === 'desligado' && (
+            <button type="button" onClick={ligarAvisos} data-testid="sino-ligar-avisos" className="w-full border-t border-gray-100 px-4 py-3 text-left text-sm font-semibold text-indigo-700 hover:bg-gray-50">
+              Receber aviso no celular quando o cliente aceitar o orçamento
+            </button>
+          )}
+          {avisos === 'precisa_instalar' && <p className="border-t border-gray-100 px-4 py-3 text-xs text-gray-600">Para receber aviso no iPhone, adicione o app à tela de início.</p>}
         </div>
       )}
     </div>
