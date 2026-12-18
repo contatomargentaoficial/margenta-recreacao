@@ -4,6 +4,7 @@ import { FotoEDocumentos } from '@/components/DocumentosRecreador';
 import { Estrelas } from '@/components/PerfilRecreador';
 import Link from 'next/link';
 import { useState, useEffect, useCallback } from 'react';
+import { useAtualizacao, useEstadoSalvo } from '@/lib/useAtualizacao';
 import {
   formatTimeBR, formatCurrencyBR, formatDiaSemanaBR, hojeISO, linkMapa, linkWhatsApp, telefoneWhatsApp, eventoAindaVale, eventoTerminouHoje,
 } from '@/lib/utils';
@@ -84,7 +85,7 @@ export default function RecreadorPage() {
 
 function AppRecreador() {
   const { user, perfil } = useSessao();
-  const [activeTab, setActiveTab] = useState<'convites' | 'agenda' | 'receber' | 'empresas' | 'perfil'>('convites');
+  const [activeTab, setActiveTab] = useEstadoSalvo<'convites' | 'agenda' | 'receber' | 'empresas' | 'perfil'>('recreador.aba', 'convites');
   const [convites, setConvites] = useState<Convite[]>([]);
   const [cadastro, setCadastro] = useState<Cadastro | null>(null);
   const [loading, setLoading] = useState(true);
@@ -122,6 +123,8 @@ function AppRecreador() {
     document.addEventListener('visibilitychange', aoVoltar);
     return () => { vivo = false; document.removeEventListener('visibilitychange', aoVoltar); };
   }, [aplicar]);
+  // Convites novos e respostas da empresa aparecem sozinhos, sem recarregar.
+  useAtualizacao(async () => aplicar(await buscarDados()));
 
   const futuro = (c: Convite) => eventoAindaVale(c.data_evento, c.hora_inicio, c.hora_fim);
   const ativo = (c: Convite) => c.evento_status !== 'cancelado';

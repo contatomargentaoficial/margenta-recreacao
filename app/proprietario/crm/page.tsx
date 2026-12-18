@@ -32,6 +32,8 @@ import { normalizarLinhas, type LinhaAguardando, type LinhaCache } from '@/lib/e
 import { statusEfetivo, useAssinatura } from '@/components/PlanoBanner';
 import { AssinaturaTab } from '@/components/AssinaturaTab';
 import { ConfiguracaoTab, type SubConfig } from '@/components/crm/ConfiguracaoTab';
+import { useAtualizacao } from '@/lib/useAtualizacao';
+import { abaParaEndereco } from '@/lib/atualizar';
 
 type Aba = 'agenda' | 'funil' | 'captacao' | 'clientes' | 'equipe' | 'escalas' | 'financeiro' | 'vitrine' | 'configuracao';
 
@@ -56,6 +58,14 @@ function Crm() {
   const [inicio] = useState(abaDoEndereco);
   const [aba, setAba] = useState<Aba>(inicio.aba);
   const [sub, setSub] = useState<SubConfig>(inicio.sub);
+  // Guarda a aba no endereço: atualizar a página (F5) continua na mesma aba, e o link pode ser copiado.
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (aba === 'agenda' && !url.searchParams.has('aba')) return; // abertura padrão: endereço limpo
+    url.searchParams.set('aba', abaParaEndereco(aba, sub, aba === 'financeiro' ? inicio.fin : 'resumo'));
+    if (aba !== 'funil') url.searchParams.delete('negocio');
+    window.history.replaceState(window.history.state, '', url);
+  }, [aba, sub, inicio.fin]);
   const abrirAssinatura = () => { setSub('assinatura'); setAba('configuracao'); };
   const [clientes, setClientes] = useState<Cliente[]>([]);
   const [negocios, setNegocios] = useState<Negocio[]>([]);
@@ -118,6 +128,30 @@ function Crm() {
     buscar().then(d => { if (vivo) aplicar(d); });
     return () => { vivo = false; };
   }, [buscar, aplicar]);
+
+  // Atualização leve: escala (quem aceitou/recusou), festas e pedidos novos aparecem sem recarregar a página.
+  const atualizarRapido = useCallback(async () => {
+    const [n, e, q, ag, fm] = await Promise.all([
+      supabase.from('crm_negocios').select(NEGOCIO_COLUNAS).limit(10000),
+      supabase.from('eventos').select('id, titulo, data_evento, vagas_totais, vagas_confirmadas, status, evento_vagas(talento, vagas, cache)').eq('proprietario_id', user.id).order('data_evento'),
+      supabase.rpc('equipe_a_pagar'),
+      supabase.rpc('equipe_aguardando'),
+      supabase.from('crm_formularios').select(FORM_COLUNAS).limit(20000),
+    ]);
+    if (n.error || e.error || q.error || ag.error || fm.error) return;
+    setNegocios(((n.data as Negocio[]) ?? []).map(x => ({ ...x, valor: Number(x.valor), sinal_valor: Number(x.sinal_valor) })));
+    setEventos((e.data as EventoEscala[]) ?? []);
+    setCaches(normalizarLinhas(q.data));
+    setAguardando((ag.data as LinhaAguardando[] | null) ?? []);
+    setFormularios((fm.data as Formulario[]) ?? []);
+  }, [user.id]);
+  useAtualizacao(atualizarRapido, 15000, !carregando);
+  // Ao voltar para a aba, recarrega tudo (clientes, orçamentos, parcelas...).
+  useEffect(() => {
+    const voltou = () => { if (document.visibilityState === 'visible') void carregar(); };
+    document.addEventListener('visibilitychange', voltou);
+    return () => document.removeEventListener('visibilitychange', voltou);
+  }, [carregar]);
 
   const lembretes = useMemo(() => juntarLembretes(clientes, negocios, resumos, parcelas, checklist, caches, formularios), [clientes, negocios, caches, resumos, parcelas, checklist, formularios]);
   const novos = negocios.filter(n => n.pedido_novo).length;

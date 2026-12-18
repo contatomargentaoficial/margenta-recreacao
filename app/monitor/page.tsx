@@ -1,6 +1,7 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useAtualizacao, useEstadoSalvo } from '@/lib/useAtualizacao';
 import Link from 'next/link';
 import { Calendar, Clock, MapPin, Users, X, UserPlus, Phone } from 'lucide-react';
 import { toast } from 'sonner';
@@ -39,7 +40,7 @@ function AppMonitor() {
   const [festas, setFestas] = useState<Festa[] | null>(null);
   const [erro, setErro] = useState('');
   const [aberta, setAberta] = useState<Festa | null>(null);
-  const [visao, setVisao] = useState<'festas' | 'acompanhamento'>('festas');
+  const [visao, setVisao] = useEstadoSalvo<'festas' | 'acompanhamento'>('monitor.visao', 'festas');
 
   const aplicar = useCallback((m: { data: unknown }, f: { data: unknown; error: unknown }) => {
     const eu = (m.data as { empresa_nome: string; profissional_id: string }[] | null)?.[0];
@@ -56,6 +57,7 @@ function AppMonitor() {
     Promise.all([supabase.rpc('monitor_meu'), supabase.rpc('monitor_festas')]).then(([m, f]) => { if (vivo) aplicar(m, f); });
     return () => { vivo = false; };
   }, [aplicar]);
+  useAtualizacao(carregar, 15000, !aberta);
 
   return (
     <div className="min-h-screen bg-gray-50 pb-20">

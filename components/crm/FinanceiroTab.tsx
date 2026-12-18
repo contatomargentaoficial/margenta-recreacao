@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Download } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { lerSalvo, gravarSalvo } from '@/lib/atualizar';
 import { Button } from '@/components/ui/Button';
 import { formatCurrencyBR, formatDateBR, hojeISO } from '@/lib/utils';
 import { mensagemErroCrm, type Cliente, type Negocio } from '@/lib/crm';
@@ -31,7 +32,9 @@ export function FinanceiroTab({ empresaId, negocios, clientes, caches, somenteLe
 }) {
   const hoje = hojeISO();
   const anoAtual = Number(hoje.slice(0, 4));
-  const [sub, setSub] = useState<Sub>(subInicial);
+  // Link direto (?aba=painel) manda; senão volta para a última sub-aba usada (F5 continua onde estava).
+  const [sub, setSub] = useState<Sub>(() => (subInicial !== 'resumo' ? subInicial : lerSalvo<Sub>('crm.financeiro.sub', 'resumo')));
+  useEffect(() => { gravarSalvo('crm.financeiro.sub', sub); }, [sub]);
   const [ano, setAno] = useState(anoAtual);
   const [mes, setMes] = useState(Number(hoje.slice(5, 7)) - 1);
   const [incluirFuturas, setIncluirFuturas] = useState(true);
