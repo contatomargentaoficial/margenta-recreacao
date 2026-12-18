@@ -127,7 +127,8 @@ function AppRecreador() {
   const ativo = (c: Convite) => c.evento_status !== 'cancelado';
   // convite de festa que já acabou (inclusive hoje) some; só a agenda de quem confirmou guarda o dia
   const acabou = (c: Convite) => eventoTerminouHoje(c.data_evento, c.hora_inicio, c.hora_fim);
-  const pendentes = convites.filter(c => c.status === 'pendente' && futuro(c) && !acabou(c) && ativo(c));
+  // 'expirado' = a vaga encheu para outra pessoa: aparece como "Vagas preenchidas", sem botão, e volta a pendente se a vaga reabrir
+  const pendentes = convites.filter(c => (c.status === 'pendente' || c.status === 'expirado') && futuro(c) && !acabou(c) && ativo(c));
   const confirmados = convites.filter(c => c.status === 'confirmado' && futuro(c) && ativo(c));
   const recusados = convites.filter(c => (c.status === 'recusado' || c.status === 'desistiu') && futuro(c) && !acabou(c) && ativo(c));
   // Avisos de evento cancelado (tirar da escala tem aviso próprio, em CaixaAvisos)

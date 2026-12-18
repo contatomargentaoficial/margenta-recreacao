@@ -1,6 +1,6 @@
 /** Escalar da equipe com aceite, rede só quando a empresa mandar, vaga cheia expira os outros convites. */
 import { test, expect } from '@playwright/test';
-import { admin, comoUsuario, criarEmpresa, criarEvento, criarRecreador, criarTalento, daquiADias, unico } from '../helpers/banco';
+import { admin, comoUsuario, criarEmpresa, criarEvento, criarMonitor, criarRecreador, criarTalento, daquiADias, unico } from '../helpers/banco';
 import { criarEventoPelaTela, entrarComoEmpresa } from '../helpers/telas';
 
 const convite = async (eventoId: string, profId: string) =>
@@ -30,7 +30,7 @@ test.describe('Equipe e escala', () => {
     const talento = await criarTalento();
     const empresa = await criarEmpresa();
     const membro = await criarRecreador({ talentos: [], disponivel_rede: false, empresa_id: empresa.id });
-    const ev = await criarEvento(empresa.id, talento, { data_evento: daquiADias(9), vagas_por_talento: [{ talento, vagas: 1, cache: 100 }] });
+    const ev = await criarEvento(empresa.id, talento, { data_evento: daquiADias(9), vagas_por_talento: [{ talento, vagas: 1, cache: 100 }], rede_disparada: false });
 
     await entrarComoEmpresa(page, empresa.email);
     await page.getByRole('button', { name: /Quem vai/ }).first().click();
@@ -54,7 +54,7 @@ test.describe('Equipe e escala', () => {
     const empresa = await criarEmpresa();
     const a = await criarRecreador({ talentos: [talento], disponivel_rede: false, empresa_id: empresa.id });
     const b = await criarRecreador({ talentos: [talento], disponivel_rede: false, empresa_id: empresa.id });
-    const ev = await criarEvento(empresa.id, talento, { data_evento: daquiADias(11), vagas_por_talento: [{ talento, vagas: 1, cache: 100 }] });
+    const ev = await criarEvento(empresa.id, talento, { data_evento: daquiADias(11), vagas_por_talento: [{ talento, vagas: 1, cache: 100 }], rede_disparada: false });
     const dbEmpresa = await comoUsuario(empresa.email);
     expect((await dbEmpresa.rpc('empresa_escalar', { p_evento: ev.id, p_prof: a.profissional_id })).data).toBe('convidado');
     expect((await dbEmpresa.rpc('empresa_escalar', { p_evento: ev.id, p_prof: b.profissional_id })).data).toBe('convidado');
@@ -86,7 +86,7 @@ test.describe('Equipe e escala', () => {
     const outra = await criarEmpresa();
     const membro = await criarRecreador({ talentos: [talento], disponivel_rede: false, empresa_id: empresa.id });
     const monitor = await criarRecreador({ talentos: [], disponivel_rede: false, empresa_id: empresa.id });
-    const ev = await criarEvento(empresa.id, talento, { data_evento: daquiADias(13), vagas_por_talento: [{ talento, vagas: 2, cache: 90 }] });
+    const ev = await criarEvento(empresa.id, talento, { data_evento: daquiADias(13), vagas_por_talento: [{ talento, vagas: 2, cache: 90 }], rede_disparada: false });
 
     const dbOutra = await comoUsuario(outra.email);
     expect((await dbOutra.rpc('empresa_escalar', { p_evento: ev.id, p_prof: membro.profissional_id })).error?.message).toContain('EVENTO_NAO_ENCONTRADO');

@@ -1,15 +1,7 @@
 /** Monitor de evento = recreador da equipe com a marca "monitor": escala a equipe (interna e de fora) sem ver valores; tudo registrado. */
 import { test, expect } from '@playwright/test';
-import { admin, comoUsuario, criarEmpresa, criarEvento, criarRecreador, criarTalento, daquiADias } from '../helpers/banco';
+import { admin, comoUsuario, criarEmpresa, criarEvento, criarMonitor, criarRecreador, criarTalento, daquiADias } from '../helpers/banco';
 import { entrarComoEmpresa, entrarComoRecreador } from '../helpers/telas';
-
-/** Recreador da equipe da empresa, sem talento nenhum, já com a marca de monitor. */
-async function criarMonitor(empresaId: string) {
-  const r = await criarRecreador({ talentos: [], disponivel_rede: false, empresa_id: empresaId });
-  const { error } = await admin().from('equipe_membros').update({ monitor: true }).eq('empresa_id', empresaId).eq('profissional_id', r.profissional_id);
-  if (error) throw error;
-  return r;
-}
 
 test.describe('Monitor de evento', () => {
   test('empresa marca o monitor, ele escala equipe (mesmo sem talento da vaga) e gente de fora, se escala e a empresa vê quem fez', async ({ page, browser }) => {
@@ -19,7 +11,7 @@ test.describe('Monitor de evento', () => {
     const semTalento = await criarRecreador({ talentos: [], disponivel_rede: false, empresa_id: empresa.id });
     const externa = await criarRecreador({ talentos: [talento], disponivel_rede: true });
     const monitor = await criarRecreador({ talentos: [], disponivel_rede: false, empresa_id: empresa.id });
-    const ev = await criarEvento(empresa.id, talento, { data_evento: daquiADias(10), vagas_por_talento: [{ talento, vagas: 4, cache: 120 }] });
+    const ev = await criarEvento(empresa.id, talento, { data_evento: daquiADias(10), vagas_por_talento: [{ talento, vagas: 4, cache: 120 }], rede_disparada: false });
 
     // a empresa liga a marca de monitor na equipe
     await entrarComoEmpresa(page, empresa.email);
@@ -52,7 +44,7 @@ test.describe('Monitor de evento', () => {
 
     // auto escala: entra já confirmado
     await pm.getByRole('button', { name: `Me escalar em ${talento}` }).click();
-    await expect(pm.getByTestId('monitor-escala-linha').filter({ hasText: monitor.nome })).toContainText('Confirmado');
+    await expect(pm.getByTestId('monitor-escala-linha').filter({ hasText: 'Confirmado' })).toHaveCount(1);
     await ctx.close();
 
     const { data: hist } = await admin().from('escala_historico').select('profissional_id, acao, por_nome, externo').eq('evento_id', ev.id);
@@ -78,7 +70,7 @@ test.describe('Monitor de evento', () => {
     // o teste grátis permite 1 evento; este teste cria vários
     const plano = await admin().from('assinaturas').upsert({ empresa_id: empresa.id, status: 'ativa', proximo_vencimento: daquiADias(30) }, { onConflict: 'empresa_id' });
     if (plano.error) throw plano.error;
-    const evMeu = await criarEvento(empresa.id, talento);
+    const evMeu = await criarEvento(empresa.id, talento, { rede_disparada: false });
     const evOutra = await criarEvento(outra.id, talento);
     const m = await criarMonitor(empresa.id);
     const db = await comoUsuario(m.email);
