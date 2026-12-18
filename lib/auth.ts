@@ -34,6 +34,8 @@ export interface CadastroRecreador extends CadastroBase {
   especialidades: string[];
   disponivel_rede: boolean;
   empresa_id?: string; // empresa que convidou (link de convite)
+  cpf?: string; // só com link de equipe: vai junto com o aceite (consentimento_versao)
+  consentimento_versao?: string;
   aceite_versao: string;
 }
 
@@ -122,6 +124,11 @@ export function traduzirErroAuth(err: unknown): string {
   if (MENSAGENS[msg]) return MENSAGENS[msg];
   if (/rate limit/i.test(msg)) return 'Muitas tentativas. Aguarde alguns minutos e tente de novo.';
   if (msg.includes('EMPRESA_NOME_INVALIDO')) return 'Informe o nome da empresa (de 2 a 120 letras).';
+  if (msg.includes('CPF_INVALIDO')) return 'CPF inválido. Confira os números.';
+  if (msg.includes('LINK_EQUIPE_USADO')) return 'Este link pessoal já foi usado por outra conta. Peça um link novo à empresa.';
+  if (msg.includes('LINK_EQUIPE_INVALIDO')) return 'Este link de equipe não é válido. Peça um link novo à empresa.';
+  if (msg.includes('EQUIPE_FECHADA_OUTRA') || msg.includes('JA_EM_OUTRA_EQUIPE')) return 'Você já está em outra equipe fechada, então não dá para entrar nesta.';
+  if (msg.includes('ACEITE_OBRIGATORIO')) return 'Marque a autorização dos seus dados para entrar na equipe.';
   if (msg.includes('PERFIL_JA_EXISTE')) return 'Esta conta já tem cadastro. Entre normalmente.';
   if (/password/i.test(msg)) return 'Senha inválida: use pelo menos 6 caracteres.';
   return msg || 'Não foi possível concluir. Tente novamente.';

@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { SENHA, admin, comoUsuario, criarEmpresa, criarRecreador, criarTalento, emailUnico } from '../helpers/banco';
+import { SENHA, admin, comoUsuario, criarEmpresa, criarRecreador, criarTalento, emailUnico, gerarCPF } from '../helpers/banco';
 
 test.describe('Link de convite da equipe e privacidade', () => {
   test('recreador entra pelo link da empresa, fica privado e ligado a ela', async ({ page }) => {
@@ -16,6 +16,8 @@ test.describe('Link de convite da equipe e privacidade', () => {
     await page.locator('#email').fill(email);
     await page.locator('#senha').fill(SENHA);
     await page.getByRole('button', { name: talento, exact: true }).click();
+    await page.locator('#cpf').fill(gerarCPF());
+    await page.getByTestId('aceite-dados-equipe').check();
     await page.getByTestId('aceite-termos').check();
     await page.getByRole('button', { name: 'Criar conta grátis' }).click();
     await expect(page).toHaveURL(/\/recreador$/);

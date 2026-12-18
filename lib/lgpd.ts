@@ -9,6 +9,11 @@ export const VERSAO_CONSENTIMENTO_DADOS = '2026-12-d1';
 export const TEXTO_CONSENTIMENTO_DADOS =
   'Autorizo a Margenta a guardar os dados cadastrais da minha empresa (CPF ou CNPJ, endereço e chave Pix) para emitir orçamentos, cobrar a mensalidade e operar o sistema, conforme a Política de Privacidade. Posso baixar ou apagar esses dados quando quiser.';
 
+/** Versão do aceite do recreador que entra numa equipe (CPF, nome, WhatsApp e PIX). Subir ao mudar o texto. */
+export const VERSAO_CONSENTIMENTO_EQUIPE = '2026-12-r1';
+export const textoConsentimentoEquipe = (empresa: string) =>
+  `Autorizo a ${empresa} a guardar meu nome, WhatsApp, PIX e CPF para me enviar convites, montar a escala e pagar meu cachê. A ${empresa} e os monitores que ela indicar veem meu nome e o que for preciso para a escala; o CPF só a ${empresa} vê, nunca o monitor nem outras empresas. Posso retirar esta autorização quando quiser no meu Perfil, e então saio da equipe e meu CPF é apagado.`;
+
 export async function baixarMeusDados(): Promise<void> {
   const { data, error } = await supabase.rpc('meus_dados');
   if (error) throw error;

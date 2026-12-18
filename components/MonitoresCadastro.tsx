@@ -6,21 +6,28 @@ import { toast } from 'sonner';
 import { Button } from '@/components/ui/Button';
 import { supabase } from '@/lib/supabase';
 import { traduzirErro } from '@/lib/api';
+import { mascararCPF } from '@/lib/documentos';
 
-interface Membro { profissional_id: string; nome: string; tem_conta: boolean; monitor: boolean; especialidades: string[] }
+interface Membro { profissional_id: string; nome: string; tem_conta: boolean; monitor: boolean; especialidades: string[]; aceitou: boolean }
 
 /** O monitor é um recreador da equipe com a marca "monitor": a empresa liga e desliga aqui, para quantos quiser. */
 export function MonitoresCadastro() {
   const [equipe, setEquipe] = useState<Membro[] | null>(null);
+  const [cpfs, setCpfs] = useState<Record<string, string>>({});
   const [ocupado, setOcupado] = useState<string | null>(null);
 
   const carregar = useCallback(async () => {
     const { data } = await supabase.rpc('equipe_da_empresa');
     setEquipe((data as Membro[]) ?? []);
+    const { data: c } = await supabase.rpc('equipe_cpfs');
+    setCpfs(Object.fromEntries(((c as { profissional_id: string; cpf: string }[] | null) ?? []).map(x => [x.profissional_id, x.cpf])));
   }, []);
   useEffect(() => {
     let vivo = true;
     supabase.rpc('equipe_da_empresa').then(({ data }) => { if (vivo) setEquipe((data as Membro[]) ?? []); });
+    supabase.rpc('equipe_cpfs').then(({ data }) => {
+      if (vivo) setCpfs(Object.fromEntries(((data as { profissional_id: string; cpf: string }[] | null) ?? []).map(x => [x.profissional_id, x.cpf])));
+    });
     return () => { vivo = false; };
   }, []);
 
@@ -47,6 +54,9 @@ export function MonitoresCadastro() {
                   <p className="truncate font-semibold text-gray-900">{m.nome}</p>
                   {m.monitor && <span className="inline-block mt-1 px-2 py-0.5 rounded-full bg-indigo-100 text-indigo-800 text-xs font-semibold">Monitor</span>}
                   {!m.tem_conta && <p className="text-xs text-amber-700 mt-1">Ainda sem conta no app</p>}
+                  <p className="text-xs text-gray-500 mt-1" data-testid="equipe-cpf">
+                    {m.aceitou && cpfs[m.profissional_id] ? `CPF ${mascararCPF(cpfs[m.profissional_id])} (autorizado por ele; só você vê)` : 'CPF: ainda sem autorização'}
+                  </p>
                 </div>
                 <Button variant="secondary" size="sm" isLoading={ocupado === m.profissional_id} disabled={!m.tem_conta && !m.monitor} onClick={() => alternar(m)}
                   aria-label={`${m.monitor ? 'Tirar a marca de monitor de' : 'Marcar como monitor:'} ${m.nome}`}>{m.monitor ? 'Tirar marca' : 'Marcar monitor'}</Button>
