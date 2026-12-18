@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { SENHA, admin, criarEmpresa, criarEvento, criarRecreador, criarTalento, emailUnico, unico } from '../helpers/banco';
-import { entrarComoEmpresa, preencherDadosEmpresa } from '../helpers/telas';
+import { entrarComoEmpresa } from '../helpers/telas';
 
 test.describe('Cadastro e login', () => {
   test('empresa se cadastra pela tela e cai no painel em teste grátis', async ({ page }) => {
@@ -10,13 +10,15 @@ test.describe('Cadastro e login', () => {
     await expect(page.getByRole('heading', { name: 'Cadastrar minha empresa' })).toBeVisible();
     await page.locator('#nome').fill('Ana Dona');
     await page.locator('#empresa').fill(empresa);
-    await preencherDadosEmpresa(page);
     await page.locator('#email').fill(email);
     await page.locator('#senha').fill(SENHA);
+    await page.locator('#senha2').fill(SENHA);
     await page.getByTestId('aceite-termos').check();
     await page.getByRole('button', { name: 'Criar conta grátis' }).click();
 
     await expect(page).toHaveURL(/\/proprietario\/crm$/);
+    // Primeiro acesso: o popup pede o restante do cadastro; aqui deixamos para depois
+    await page.getByTestId('completar-depois').click();
     await page.getByRole('link', { name: 'Eventos' }).click();
     await expect(page).toHaveURL(/\/proprietario$/);
     await expect(page.getByRole('button', { name: 'Novo', exact: true })).toBeVisible();

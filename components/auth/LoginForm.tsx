@@ -9,15 +9,13 @@ import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
 import { supabase } from '@/lib/supabase';
 import {
-  buscarPerfil, cadastrar, entrar, recuperarSenha, rotaDoTipo, rotaLogin, sair, traduzirErroAuth,
+  buscarPerfil, cadastrar, criarPerfilEmpresaGoogle, entrar, entrarComGoogle, recuperarSenha, rotaDoTipo, rotaLogin, sair, traduzirErroAuth,
   type TipoUsuario,
 } from '@/lib/auth';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { TalentoPicker } from '@/components/TalentoPicker';
 import { VERSAO_TERMOS } from '@/lib/lgpd';
-import { DadosEmpresaCampos } from '@/components/DadosEmpresaCampos';
-import { DADOS_EMPRESA_VAZIO, erroDadosEmpresa, type DadosEmpresa } from '@/lib/documentos';
 
 const CHAVE_CONVITE = 'margenta_convite_equipe';
 
@@ -50,6 +48,17 @@ const VISUAL = {
   },
 } as const;
 
+function GoogleG() {
+  return (
+    <svg viewBox="0 0 48 48" className="mr-2 h-4 w-4" aria-hidden>
+      <path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z" />
+      <path fill="#4285F4" d="M46.1 24.6c0-1.6-.1-3.1-.4-4.6H24v9h12.4c-.5 2.9-2.2 5.3-4.6 6.9l7.1 5.5c4.3-4 6.6-9.9 6.6-16.8z" />
+      <path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-2.9-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.100 0 24s.9 7.600 2.600 10.800l7.900-6.100z" />
+      <path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.100-5.500c-2 1.300-4.500 2.100-8.800 2.100-6.300 0-11.600-4.100-13.500-9.800l-7.900 6.100C6.500 42.600 14.600 48 24 48z" />
+    </svg>
+  );
+}
+
 export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
   const router = useRouter();
   const params = useSearchParams();
@@ -70,7 +79,9 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
   const [senha, setSenha] = useState('');
   const [nome, setNome] = useState('');
   const [empresaNome, setEmpresaNome] = useState('');
-  const [dadosEmpresa, setDadosEmpresa] = useState<DadosEmpresa>(DADOS_EMPRESA_VAZIO);
+  const [senha2, setSenha2] = useState('');
+  // Conta Google que ainda não tem perfil de empresa: pede só o nome da empresa e o aceite dos termos
+  const [googleNovo, setGoogleNovo] = useState<{ nome: string } | null>(null);
   const [telefone, setTelefone] = useState('');
   const [pix, setPix] = useState('');
   const [especialidades, setEspecialidades] = useState<string[]>([]);
@@ -155,6 +166,13 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
       const { data } = await supabase.auth.getUser();
       if (!data.user) return;
       const perfil = await buscarPerfil(data.user);
+      if (!perfil && tipo === 'proprietario' && data.user.app_metadata?.provider === 'google') {
+        const meta = data.user.user_metadata ?? {};
+        setNome(n => n || String(meta.full_name ?? meta.name ?? ''));
+        setGoogleNovo({ nome: '' });
+        setEmail(data.user.email ?? '');
+        return;
+      }
       if (perfil?.tipo === tipo) {
         await entrarNaEquipeDoLink(perfil.tipo);
         router.replace(rotaDoTipo(perfil.tipo));
@@ -182,9 +200,9 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
       return;
     }
 
-    if (modo === 'cadastrar' && tipo === 'proprietario') {
-      const msg = erroDadosEmpresa(dadosEmpresa);
-      if (msg) { setErro(msg); return; }
+    if (modo === 'cadastrar' && tipo === 'proprietario' && senha !== senha2) {
+      setErro('As senhas não são iguais. Digite a mesma senha nos dois campos.');
+      return;
     }
 
     if (modo === 'cadastrar' && !aceito) {
@@ -233,7 +251,7 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
         tipo === 'monitor' && tokenMonitor
           ? { tipo, email, senha, nome, monitor_token: tokenMonitor, aceite_versao: VERSAO_TERMOS }
           : tipo === 'proprietario'
-          ? { tipo, email, senha, nome, empresa_nome: empresaNome, aceite_versao: VERSAO_TERMOS, ...dadosEmpresa, uf: dadosEmpresa.uf.toUpperCase() }
+          ? { tipo, email, senha, nome, empresa_nome: empresaNome, aceite_versao: VERSAO_TERMOS }
           : {
               tipo: 'recreador' as const, email, senha, nome, telefone, pix_chave: pix, especialidades,
               disponivel_rede: disponivelRede, empresa_id: empresaConvite, aceite_versao: VERSAO_TERMOS,
@@ -247,6 +265,26 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
         await vincularConviteGuardado(tipo);
         router.replace(rotaDoTipo(tipo));
       }
+    } catch (err) {
+      setErro(traduzirErroAuth(err));
+    } finally {
+      setEnviando(false);
+    }
+  }
+
+  async function handleGoogle() {
+    setErro('');
+    try { await entrarComGoogle(tipo); } catch (err) { setErro(traduzirErroAuth(err)); }
+  }
+
+  async function concluirGoogle(ev: React.FormEvent) {
+    ev.preventDefault();
+    setErro('');
+    if (!aceito) { setErro('Para criar a conta, marque que leu e aceita os Termos de Uso e a Política de Privacidade.'); return; }
+    setEnviando(true);
+    try {
+      await criarPerfilEmpresaGoogle(nome, empresaNome, VERSAO_TERMOS);
+      router.replace(rotaDoTipo('proprietario'));
     } catch (err) {
       setErro(traduzirErroAuth(err));
     } finally {
@@ -282,7 +320,7 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
             <visual.icone className="w-4 h-4" /> {visual.selo}
           </div>
 
-          <h1 className="text-2xl font-black text-gray-900 mb-1">{visual.titulos[modo]}</h1>
+          <h1 className="text-2xl font-black text-gray-900 mb-1">{googleNovo ? 'Falta só o nome da empresa' : visual.titulos[modo]}</h1>
           <p className="text-sm text-gray-500 mb-6">{visual.subtitulo}</p>
 
           {aviso && (
@@ -317,10 +355,26 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-4">
+          {googleNovo && (
+            <form onSubmit={concluirGoogle} className="space-y-4" data-testid="google-novo">
+              <p className="text-sm text-gray-600">Você entrou com o Google ({email}). Conte só o nome da sua empresa para criar o cadastro.</p>
+              <Input id="g-nome" label="Nome do proprietário" value={nome} onChange={(e) => setNome(e.target.value)} required autoComplete="name" />
+              <Input id="g-empresa" label="Nome da empresa" value={empresaNome} onChange={(e) => setEmpresaNome(e.target.value)} required autoComplete="organization" />
+              <label className="flex items-start gap-2 text-xs text-gray-600">
+                <input type="checkbox" className="mt-0.5" checked={aceito} onChange={e => setAceito(e.target.checked)} data-testid="aceite-termos" />
+                <span>
+                  Li e aceito os <Link href="/termos" className="underline" target="_blank">Termos de Uso</Link> e a{' '}
+                  <Link href="/privacidade" className="underline" target="_blank">Política de Privacidade</Link>.
+                </span>
+              </label>
+              <Button type="submit" className="w-full py-3.5" isLoading={enviando}>Concluir cadastro</Button>
+              <button type="button" onClick={async () => { await sair(); setGoogleNovo(null); }} className="w-full text-sm text-gray-500 hover:text-indigo-600">Usar outra conta</button>
+            </form>
+          )}
+          <form onSubmit={handleSubmit} className={cn('space-y-4', googleNovo && 'hidden')}>
             {modo === 'cadastrar' && (
               <>
-                <Input id="nome" label="Seu nome" value={nome} onChange={(e) => setNome(e.target.value)} required autoComplete="name" />
+                <Input id="nome" label={tipo === 'proprietario' ? 'Nome do proprietário' : 'Seu nome'} value={nome} onChange={(e) => setNome(e.target.value)} required autoComplete="name" />
                 {tipo === 'proprietario' && (
                   <Input id="empresa" label="Nome da empresa" value={empresaNome} onChange={(e) => setEmpresaNome(e.target.value)} required autoComplete="organization" />
                 )}
@@ -331,10 +385,6 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
                   </>
                 )}
               </>
-            )}
-
-            {modo === 'cadastrar' && tipo === 'proprietario' && (
-              <DadosEmpresaCampos valor={dadosEmpresa} onChange={setDadosEmpresa} />
             )}
 
             {modo !== 'novaSenha' && (
@@ -350,6 +400,10 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
               required
               autoComplete={modo === 'entrar' ? 'current-password' : 'new-password'}
             />
+
+            {modo === 'cadastrar' && tipo === 'proprietario' && (
+              <Input id="senha2" label="Repita a senha" type="password" minLength={6} value={senha2} onChange={(e) => setSenha2(e.target.value)} required autoComplete="new-password" />
+            )}
 
             {modo === 'cadastrar' && tipo === 'recreador' && (
               <>
@@ -420,6 +474,15 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
               {modo === 'novaSenha' ? 'Salvar nova senha' : modo === 'entrar' ? 'Entrar' : 'Criar conta grátis'}
             </Button>
           </form>
+
+          {tipo === 'proprietario' && modo !== 'novaSenha' && !googleNovo && (
+            <>
+              <div className="my-4 flex items-center gap-3 text-xs text-gray-400" aria-hidden><span className="h-px flex-1 bg-gray-200" />ou<span className="h-px flex-1 bg-gray-200" /></div>
+              <Button type="button" variant="outline" className="w-full py-3" onClick={handleGoogle} data-testid="entrar-google">
+                <GoogleG /> {modo === 'entrar' ? 'Entrar com Google' : 'Cadastrar com Google'}
+              </Button>
+            </>
+          )}
 
           {modo === 'entrar' && (
             <button type="button" onClick={handleEsqueciSenha} className="mt-4 w-full text-sm text-gray-500 hover:text-indigo-600">

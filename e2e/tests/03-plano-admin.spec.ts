@@ -28,6 +28,9 @@ test.describe('Teste grátis (1 evento)', () => {
     await expect.poll(async () => (await assinatura(empresa.id)).eventos_criados).toBe(1);
 
     await page.getByRole('button', { name: 'Novo', exact: true }).click();
+    // Plano grátis: primeiro o popup de venda da mensalidade; "Assinar agora" leva ao pagamento
+    await expect(page.getByTestId('venda-plano')).toContainText('Seu evento grátis já foi usado');
+    await page.getByTestId('venda-assinar').click();
     await expect(page.getByRole('heading', { name: 'Pagar o plano Margenta' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Novo Evento' })).toHaveCount(0);
   });
@@ -87,6 +90,7 @@ test.describe('Painel /admin (liberação da mensalidade)', () => {
     const pE = await ctxE.newPage();
     await entrarComoEmpresa(pE, empresa.email);
     await pE.getByRole('button', { name: 'Novo', exact: true }).click();
+    await pE.getByTestId('venda-assinar').click(); // popup de venda do plano grátis, depois o pagamento
     await pE.getByRole('button', { name: 'Já paguei' }).click();
     await expect.poll(async () => (await assinatura(empresa.id)).pagamento_informado_em).not.toBeNull();
 

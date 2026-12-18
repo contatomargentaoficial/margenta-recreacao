@@ -4,6 +4,11 @@ import { BUCKET_DOC, BUCKET_FOTO } from '@/lib/arquivos';
 /** Versão dos Termos/Política que o usuário aceita no cadastro. Subir ao mudar o texto. */
 export const VERSAO_TERMOS = '2026-12-v2';
 
+/** Versão do texto de consentimento sobre os dados cadastrais da empresa (CPF/CNPJ, endereço, Pix). Subir ao mudar o texto. */
+export const VERSAO_CONSENTIMENTO_DADOS = '2026-12-d1';
+export const TEXTO_CONSENTIMENTO_DADOS =
+  'Autorizo a Margenta a guardar os dados cadastrais da minha empresa (CPF ou CNPJ, endereço e chave Pix) para emitir orçamentos, cobrar a mensalidade e operar o sistema, conforme a Política de Privacidade. Posso baixar ou apagar esses dados quando quiser.';
+
 export async function baixarMeusDados(): Promise<void> {
   const { data, error } = await supabase.rpc('meus_dados');
   if (error) throw error;
@@ -25,4 +30,12 @@ export async function excluirMinhaConta(): Promise<void> {
   const { error } = await supabase.rpc('excluir_minha_conta');
   if (error) throw error;
   await supabase.auth.signOut();
+}
+
+/** Apaga CPF/CNPJ, endereço e consentimento da empresa (a conta continua) e tira o Pix cadastrado. */
+export async function apagarDadosCadastraisEmpresa(): Promise<void> {
+  const { error } = await supabase.rpc('apagar_dados_empresa');
+  if (error) throw error;
+  const { data } = await supabase.auth.getUser();
+  if (data.user) await supabase.from('crm_pix').delete().eq('empresa_id', data.user.id); // melhor esforço (mensalidade em atraso trava o CRM)
 }

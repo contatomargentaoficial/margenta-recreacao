@@ -1,4 +1,5 @@
 import { formatCurrencyBR, formatDateBR, hojeISO } from './utils';
+import { pedirVendaPlano } from '@/lib/planos';
 import { supabase } from './supabase';
 
 export type Origem = 'indicacao' | 'instagram' | 'facebook' | 'whatsapp' | 'google' | 'vitrine' | 'cliente_antigo' | 'outro' | 'link_empresa' | 'qr_code';
@@ -369,7 +370,11 @@ export function resumoPainel(clientes: Cliente[], negocios: Negocio[], hoje = ho
  */
 export async function abrirEscala(negocioId: string): Promise<{ eventoId: string; convidados: number }> {
   const { data, error } = await supabase.rpc('crm_abrir_escala', { p_negocio: negocioId });
-  if (error) throw error;
+  if (error) {
+    // Plano grátis que já usou o evento: além da mensagem, abre o popup de venda da mensalidade
+    if (String(error.message).includes('PLANO_LIMITE_TESTE')) pedirVendaPlano();
+    throw error;
+  }
   const r = data as { evento_id: string; convidados: number };
   return { eventoId: r.evento_id, convidados: r.convidados ?? 0 };
 }

@@ -10,7 +10,7 @@ import { AuthGuard, useSessao } from '@/components/auth/AuthGuard';
 import { sair } from '@/lib/auth';
 import { FuncoesEvento, novaFuncao, type Funcao } from '@/components/FuncoesEvento';
 import { definirVagasEvento, dispararConvitesParaEvento, traduzirErro, type VagaTalento } from '@/lib/api';
-import { PlanoBanner, ModalPagamentoPix, precisaAviso, useAssinatura, podeCriarEvento, mensagemLimitePlano } from '@/components/PlanoBanner';
+import { PlanoBanner, ModalPagamentoPix, precisaAviso, statusEfetivo, useAssinatura, podeCriarEvento, mensagemLimitePlano } from '@/components/PlanoBanner';
 import { toast } from 'sonner';
 import { CaixaAvisos } from '@/components/CaixaAvisos';
 import { NotificacoesSino } from '@/components/NotificacoesSino';
@@ -20,8 +20,8 @@ import { avisarRecreadores } from '@/lib/push';
 import { NomeRecreador } from '@/components/PerfilRecreador';
 import { HistoricoRecreadores } from '@/components/HistoricoRecreadores';
 import Link from 'next/link';
-import { MeusDados } from '@/components/MeusDados';
-import { CompletarCadastroEmpresa } from '@/components/CompletarCadastroEmpresa';
+import { VendaPlano } from '@/components/VendaPlano';
+import { pedirVendaPlano } from '@/lib/planos';
 import {
   Plus, Calendar, Clock, MapPin, DollarSign, UserPlus, Users,
   CheckCircle, XCircle, AlertCircle, Edit, Ban,
@@ -267,6 +267,7 @@ function PainelProprietario() {
       setShowModal(false);
     } catch (err) {
       console.error(err);
+      if (String((err as { message?: string })?.message).includes('PLANO_LIMITE_TESTE')) pedirVendaPlano();
       setErroForm(mensagemLimitePlano(err) ?? traduzirErro(err, 'Não foi possível salvar o evento. Tente novamente.'));
     } finally {
       setSubmitting(false);
@@ -274,7 +275,7 @@ function PainelProprietario() {
   };
 
   const abrirNovo = () => {
-    if (!podeCriarEvento(assinatura)) { setShowAssinatura(true); return; }
+    if (!podeCriarEvento(assinatura)) { if (assinatura && statusEfetivo(assinatura) === 'teste') pedirVendaPlano(); else setShowAssinatura(true); return; }
     setEditingEvento(null);
     setHorasFavoritos('');
     setFormData(FORM_VAZIO);
@@ -360,7 +361,6 @@ function PainelProprietario() {
       </header>
 
       <main className="container-app px-4 py-6">
-        <CompletarCadastroEmpresa userId={user.id} />
         {precisaAviso(assinatura) && <PlanoBanner assinatura={assinatura} abrirPagamento={() => setShowAssinatura(true)} linkAssinatura="/proprietario/crm?aba=assinatura" />}
         <div className="mb-6 empty:hidden"><CaixaAvisos aoMudar={() => carregarEventos(true)} /></div>
         {showAssinatura && (
@@ -432,7 +432,7 @@ function PainelProprietario() {
             </details>
           )}
         </div>
-        <div className="mt-10 max-w-md"><MeusDados tipo="proprietario" /></div>
+        <VendaPlano empresaId={user.id} />
       </main>
 
       {escalaDe && <ModalEscala evento={escalaDe} onClose={() => { setEscalaDe(null); carregarEventos(true); }} />}

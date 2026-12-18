@@ -20,7 +20,9 @@ import { PARCELA_COLUNAS, type Parcela, type PixEmpresa } from '@/lib/parcelas';
 import { CHECKLIST_COLUNAS, type ItemChecklist } from '@/lib/checklist';
 import { MARCA_COLUNAS, type Marca } from '@/lib/marca';
 import { MarcaCard } from '@/components/crm/MarcaCard';
-import { PixCard } from '@/components/crm/PixCard';
+import { CompletarCadastroEmpresa } from '@/components/CompletarCadastroEmpresa';
+import { MeusDados } from '@/components/MeusDados';
+import { VendaPlano } from '@/components/VendaPlano';
 import { ServicosTab } from '@/components/crm/ServicosTab';
 import { CaptacaoTab } from '@/components/crm/CaptacaoTab';
 import { VitrineTab } from '@/components/crm/VitrineTab';
@@ -161,8 +163,8 @@ function Crm() {
             {aba === 'funil' && <Funil empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} eventos={eventos} resumos={resumos} parcelas={parcelas} pix={pix} checklist={checklist} marca={marca} formularios={formularios} filhos={filhos} recarregar={carregar} somenteLeitura={somenteLeitura} destacar={destacar} />}
             {aba === 'captacao' && <CaptacaoTab empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} somenteLeitura={somenteLeitura} />}
             {aba === 'configuracao' && <ConfiguracaoTab sub={sub} setSub={setSub}
-              servicos={<div className="space-y-4"><PixCard key={pix?.chave ?? 'sem'} empresaId={user.id} pix={pix} somenteLeitura={somenteLeitura} onSalvo={carregar} /><ServicosTab empresaId={user.id} somenteLeitura={somenteLeitura} /></div>}
-              cadastro={<MarcaCard key={marca?.logo_path ?? marca?.cor ?? 'sem'} empresaId={user.id} empresa={empresa} marca={marca} somenteLeitura={somenteLeitura} onSalvo={carregar} />}
+              servicos={<ServicosTab empresaId={user.id} somenteLeitura={somenteLeitura} />}
+              cadastro={<div className="space-y-4"><MarcaCard key={`${marca?.logo_path ?? marca?.cor ?? 'sem'}-${pix?.chave ?? 'sem'}`} empresaId={user.id} empresa={empresa} marca={marca} pix={pix} somenteLeitura={somenteLeitura} onSalvo={carregar} /><div className="max-w-md"><MeusDados tipo="proprietario" /></div></div>}
               assinatura={<AssinaturaTab empresaId={user.id} />} />}
             {aba === 'painel' && <Painel clientes={clientes} negocios={negocios} caches={caches} />}
             {aba === 'clientes' && <ClientesTab empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} eventos={eventos} filhos={filhos} resumos={resumos} recarregar={carregar} somenteLeitura={somenteLeitura} />}
@@ -174,6 +176,8 @@ function Crm() {
           </>
         )}
       </main>
+      <CompletarCadastroEmpresa userId={user.id} onSalvo={carregar} />
+      <VendaPlano empresaId={user.id} />
       {exportando && <ExportarDados empresa={empresa} clientes={clientes} negocios={negocios} caches={caches} onClose={() => setExportando(false)} />}
     </div>
   );

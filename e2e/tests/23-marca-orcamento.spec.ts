@@ -33,7 +33,7 @@ test.describe('Marca da empresa no orçamento', () => {
     await card.locator('#marca-instagram').fill('@festasol');
     await card.locator('#marca-rodape').fill('Obrigado pela confiança!');
     await card.getByTestId('marca-salvar').click();
-    await expect(page.getByText('Marca salva.')).toBeVisible();
+    await expect(page.getByText('Cadastro salvo.')).toBeVisible();
 
     const { data: m } = await admin().from('crm_marca').select('logo_path, cor, telefone').eq('empresa_id', emp.id).single();
     expect(m!.logo_path).toMatch(new RegExp(`^${emp.id}/.+\\.png$`));

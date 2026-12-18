@@ -24,13 +24,13 @@ test.describe('Pix da empresa e parcelas', () => {
     const emp = await criarEmpresa();
     await festa(emp.id, { status: 'fechado', valor: 1000, sinal_valor: 200, data_evento: daquiADias(20) });
     await entrarComoEmpresa(page, emp.email);
-    await page.goto('/proprietario/crm?aba=servicos');
+    await page.goto('/proprietario/crm?aba=cadastro');
 
     await page.locator('#pix-chave').fill('financeiro@empresa.com');
     await page.locator('#pix-nome').fill('Festa Viva Ltda');
     await page.locator('#pix-cidade').fill('Sao Paulo');
-    await page.getByTestId('pix-salvar').click();
-    await expect(page.getByText('Pix salvo.')).toBeVisible();
+    await page.getByTestId('marca-salvar').click();
+    await expect(page.getByText('Cadastro salvo.')).toBeVisible();
     expect((await admin().from('crm_pix').select('chave').eq('empresa_id', emp.id).single()).data?.chave).toBe('financeiro@empresa.com');
 
     await page.getByRole('button', { name: /^Funil/ }).click();

@@ -9,60 +9,96 @@ const rotaCep = async (page: import('@playwright/test').Page) =>
     r.fulfill({ json: { logradouro: 'Praça da Sé', bairro: 'Sé', localidade: 'São Paulo', uf: 'SP' } }));
 
 test.describe('Dados da empresa (CPF/CNPJ + endereço)', () => {
-  test('cadastro novo exige documento válido e preenche o endereço pelo CEP', async ({ page }) => {
+  test('cadastro novo é simples e o popup do primeiro acesso pede o resto com consentimento', async ({ page }) => {
     await rotaCep(page);
     const email = emailUnico('empresa-dados');
     const empresa = unico('Festa Completa');
     await page.goto('/login/empresa?modo=cadastrar');
+    await expect(page.locator('#documento')).toHaveCount(0); // nada de CNPJ/endereço no cadastro
     await page.locator('#nome').fill('Dona Completa');
     await page.locator('#empresa').fill(empresa);
-    const cnpj = gerarCNPJ();
-    const cnpjErrado = cnpj.slice(0, 13) + String((Number(cnpj[13]) + 1) % 10); // dígito verificador errado
-    await page.locator('#documento').fill(cnpjErrado);
-    await page.locator('#cep').fill('01001000');
-    await expect(page.locator('#logradouro')).toHaveValue('Praça da Sé');
-    await expect(page.locator('#cidade')).toHaveValue('São Paulo');
-    await expect(page.locator('#uf')).toHaveValue('SP');
-    await page.locator('#numero').fill('100');
     await page.locator('#email').fill(email);
     await page.locator('#senha').fill(SENHA);
+    await page.locator('#senha2').fill(SENHA + 'x');
     await page.getByTestId('aceite-termos').check();
     await page.getByRole('button', { name: 'Criar conta grátis' }).click();
-    await expect(page.getByText('CNPJ inválido').first()).toBeVisible();
-    await expect(page).toHaveURL(/login\/empresa/);
-
-    await page.locator('#documento').fill(cnpj);
+    await expect(page.getByText('As senhas não são iguais')).toBeVisible();
+    await page.locator('#senha2').fill(SENHA);
     await page.getByRole('button', { name: 'Criar conta grátis' }).click();
     await expect(page).toHaveURL(/\/proprietario\/crm$/);
+
+    // Popup do primeiro acesso: documento válido, endereço pelo CEP, Pix e consentimento
+    const popup = page.getByTestId('completar-cadastro');
+    await expect(popup).toBeVisible();
+    const cnpj = gerarCNPJ();
+    const cnpjErrado = cnpj.slice(0, 13) + String((Number(cnpj[13]) + 1) % 10); // dígito verificador errado
+    await popup.locator('#documento').fill(cnpjErrado);
+    await popup.locator('#cep').fill('01001000');
+    await expect(popup.locator('#logradouro')).toHaveValue('Praça da Sé');
+    await expect(popup.locator('#cidade')).toHaveValue('São Paulo');
+    await popup.locator('#numero').fill('100');
+    await popup.locator('#pix-chave').fill('pix@festa.com');
+    await popup.locator('#pix-nome').fill('Festa Completa');
+    await popup.locator('#pix-cidade').fill('Sao Paulo');
+    await popup.getByTestId('consentimento-caixa').check();
+    await popup.getByTestId('completar-salvar').click();
+    await expect(popup.getByText('CNPJ inválido').first()).toBeVisible();
+
+    await popup.locator('#documento').fill(cnpj);
+    await popup.getByTestId('consentimento-caixa').uncheck();
+    await popup.getByTestId('completar-salvar').click();
+    await expect(popup.getByText('marque a caixa de consentimento')).toBeVisible();
+    await popup.getByTestId('consentimento-caixa').check();
+    await popup.getByTestId('completar-salvar').click();
+    await expect(page.getByTestId('completar-cadastro')).toHaveCount(0);
 
     const { data: perfil } = await admin().from('perfis').select('id').eq('empresa_nome', empresa).single();
     const { data: dados } = await admin().from('empresa_dados').select('*').eq('empresa_id', perfil!.id).single();
     expect(dados).toMatchObject({ doc_tipo: 'cnpj', documento: cnpj, cep: '01001000', cidade: 'São Paulo', uf: 'SP', numero: '100' });
-    // Cadastro completo: sem aviso
-    await expect(page.getByTestId('completar-cadastro')).toHaveCount(0);
+    expect(dados!.consentimento_em).toBeTruthy();
+    expect(dados!.consentimento_versao).toBeTruthy();
+    const { data: pix } = await admin().from('crm_pix').select('chave').eq('empresa_id', perfil!.id).single();
+    expect(pix?.chave).toBe('pix@festa.com');
   });
 
-  test('empresa antiga vê o aviso, completa com CPF e o aviso some', async ({ page }) => {
+  test('empresa sem cadastro vê o popup, completa com CPF e o popup some', async ({ page }) => {
     await rotaCep(page);
+    const e = await criarEmpresa({ semCadastro: true });
+    await entrarComoEmpresa(page, e.email);
+    await page.goto('/proprietario/crm');
+    const popup = page.getByTestId('completar-cadastro');
+    await expect(popup).toBeVisible();
+    await popup.getByText('CPF (pessoa física)').click();
+    const cpf = gerarCPF();
+    await popup.locator('#documento').fill(cpf);
+    await popup.locator('#cep').fill('01001-000');
+    await expect(popup.locator('#cidade')).toHaveValue('São Paulo');
+    await popup.locator('#numero').fill('s/n');
+    await popup.getByTestId('consentimento-caixa').check();
+    await popup.getByTestId('completar-salvar').click();
+    await expect(page.getByTestId('completar-cadastro')).toHaveCount(0);
+    const { data } = await admin().from('empresa_dados').select('doc_tipo, documento, consentimento_versao').eq('empresa_id', e.id).single();
+    expect(data).toMatchObject({ doc_tipo: 'cpf', documento: cpf });
+    expect(data!.consentimento_versao).toBeTruthy();
+  });
+
+  test('"Preencher depois" fecha o popup e a empresa apaga os dados cadastrais pelo Cadastro', async ({ page }) => {
     const e = await criarEmpresa();
     await entrarComoEmpresa(page, e.email);
-    await expect(page.getByTestId('completar-cadastro')).toBeVisible();
-    await page.getByRole('button', { name: 'Completar agora' }).click();
-    await page.getByText('CPF (pessoa física)').click();
-    const cpf = gerarCPF();
-    await page.locator('#documento').fill(cpf);
-    await page.locator('#cep').fill('01001-000');
-    await expect(page.locator('#cidade')).toHaveValue('São Paulo');
-    await page.locator('#numero').fill('s/n');
-    await page.getByRole('button', { name: 'Salvar cadastro' }).click();
+    await page.goto('/proprietario/crm?aba=cadastro');
+    await expect(page.getByTestId('completar-cadastro')).toHaveCount(0); // já tem cadastro e consentimento
+    await expect(page.getByTestId('consentimento-registro')).toContainText('Consentimento dado em');
+    page.once('dialog', d => d.accept());
+    await page.getByTestId('apagar-dados-cadastrais').click();
+    await expect.poll(async () => (await admin().from('empresa_dados').select('empresa_id').eq('empresa_id', e.id)).data?.length).toBe(0);
+    await expect(page.getByTestId('completar-cadastro')).toBeVisible(); // pede de novo
+    await page.getByTestId('completar-depois').click();
     await expect(page.getByTestId('completar-cadastro')).toHaveCount(0);
-    const { data } = await admin().from('empresa_dados').select('doc_tipo, documento').eq('empresa_id', e.id).single();
-    expect(data).toEqual({ doc_tipo: 'cpf', documento: cpf });
   });
 
   test('CPF/CNPJ é privado: outra empresa e recreador não leem; admin vê a cidade no painel', async ({ page }) => {
-    const a = await criarEmpresa();
-    const b = await criarEmpresa();
+    const a = await criarEmpresa({ semCadastro: true });
+    const b = await criarEmpresa({ semCadastro: true });
     const cnpjA = gerarCNPJ();
     const { error: erroA } = await admin().from('empresa_dados').insert({
       empresa_id: a.id, doc_tipo: 'cnpj', documento: cnpjA, cep: '01001000',

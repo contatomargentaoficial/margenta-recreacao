@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Download, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
-import { baixarMeusDados, excluirMinhaConta } from '@/lib/lgpd';
+import { apagarDadosCadastraisEmpresa, baixarMeusDados, excluirMinhaConta } from '@/lib/lgpd';
 import { Button } from '@/components/ui/Button';
 
 /** Direitos do titular (LGPD): ver/baixar os próprios dados e excluir a conta. */
@@ -13,6 +13,21 @@ export function MeusDados({ tipo }: { tipo: 'recreador' | 'proprietario' | 'moni
   const [confirmando, setConfirmando] = useState(false);
   const [texto, setTexto] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  const [apagandoDados, setApagandoDados] = useState(false);
+
+  const apagarDados = async () => {
+    if (!confirm('Apagar seu CPF/CNPJ, endereço, Pix e o consentimento? A conta e os eventos continuam. Vamos pedir os dados de novo no próximo acesso.')) return;
+    setApagandoDados(true);
+    try {
+      await apagarDadosCadastraisEmpresa();
+      toast.success('Dados cadastrais apagados.');
+      window.location.reload();
+    } catch {
+      toast.error('Não foi possível apagar os dados agora. Tente de novo.');
+    } finally {
+      setApagandoDados(false);
+    }
+  };
 
   const baixar = async () => {
     try { await baixarMeusDados(); } catch { toast.error('Não foi possível baixar seus dados. Tente de novo.'); }
@@ -40,6 +55,11 @@ export function MeusDados({ tipo }: { tipo: 'recreador' | 'proprietario' | 'moni
         Veja os detalhes na <a href="/privacidade" target="_blank" className="underline">Política de Privacidade</a>.
       </p>
       {tipo !== 'monitor' && <Button variant="secondary" className="w-full" onClick={baixar}><Download className="mr-2 h-4 w-4" /> Baixar meus dados</Button>}
+      {tipo === 'proprietario' && (
+        <Button variant="secondary" className="w-full" onClick={apagarDados} isLoading={apagandoDados} data-testid="apagar-dados-cadastrais">
+          <Trash2 className="mr-2 h-4 w-4" /> Apagar meus dados cadastrais
+        </Button>
+      )}
       {!confirmando ? (
         <button type="button" onClick={() => setConfirmando(true)} data-testid="excluir-conta"
           className="flex w-full items-center justify-center gap-2 rounded-xl border border-rose-200 px-4 py-2.5 text-sm font-semibold text-rose-700 hover:bg-rose-50">
