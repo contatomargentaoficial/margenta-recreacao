@@ -25,6 +25,7 @@ test.describe('Bugs conhecidos', () => {
     await page.locator('#local').fill('Rua A, 1');
     const lista = ['Recreação Geral', 'Pintura Facial', 'Escultura em Balões', 'Mágico', longo];
     for (const [i, t] of lista.entries()) await preencherLinha(page, i + 1, { qtd: 1, talento: t, cache: 200 });
+    await page.locator('#convidar-rede').check();
     await page.getByRole('button', { name: 'Criar e convidar' }).click();
     await expect(page.getByRole('heading', { name: titulo })).toBeVisible();
   });

@@ -110,8 +110,10 @@ type Admin = SupabaseClient;
 /** Quem pode pedir aviso de um evento: a empresa dona ou um monitor ativo dela. */
 async function podeAvisar(admin: Admin, userId: string, empresaId: string): Promise<boolean> {
   if (empresaId === userId) return true;
-  const { data } = await admin.from('empresa_monitores').select('monitor_id').eq('monitor_id', userId).eq('empresa_id', empresaId).eq('ativo', true).maybeSingle();
-  return !!data;
+  // monitor = membro da equipe com a marca de monitor
+  const { data } = await admin.from('equipe_membros').select('profissional_id, profissional:profissionais!inner(user_id)')
+    .eq('empresa_id', empresaId).eq('monitor', true).eq('profissional.user_id', userId).limit(1);
+  return (data ?? []).length > 0;
 }
 
 async function entregarAvisos(admin: Admin, userId: string, eventoId: string, vapidPub: string, vapidPriv: string) {

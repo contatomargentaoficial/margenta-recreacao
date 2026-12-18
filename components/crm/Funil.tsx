@@ -92,7 +92,7 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos
   const abrir = async (n: Negocio) => {
     try {
       const r = await abrirEscala(n.id);
-      toast.success(r.convidados > 0 ? `Escala aberta no painel. ${r.convidados} recreador(es) convidado(s).` : 'Escala aberta no painel; ainda não há recreadores com esses talentos.');
+      toast.success('Escala aberta no painel. Em "Quem vai" você escala a equipe ou convida a rede quando quiser.');
       if (r.convidados > 0) void avisarRecreadores(r.eventoId, 'convite');
     } catch (err) {
       toast.error(`A escala não abriu: ${mensagemErroCrm(err as { message?: string }, 'tente de novo pelo cartão.')}`);

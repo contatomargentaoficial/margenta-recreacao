@@ -25,6 +25,7 @@ test.describe('Cachê a combinar', () => {
     await page.locator('#local').fill('Rua das Festas, 10, Jundiaí');
     await preencherLinha(page, 1, { qtd: 2, talento });   // sem cachê: a linha nova já vem "A combinar"
     await expect(page.getByLabel('Cachê a combinar na linha 1')).toBeChecked();
+    await page.locator('#convidar-rede').check();
     await page.getByRole('button', { name: 'Criar e convidar' }).click();
 
     const link = page.getByRole('link', { name: /Avisar no WhatsApp/ });

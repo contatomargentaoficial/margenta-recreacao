@@ -1,18 +1,7 @@
 /** Acompanhamento das escalas (quadro/tabela): empresa e monitor veem a mesma situação, sem valores. */
 import { test, expect } from '@playwright/test';
-import { SENHA, admin, comoUsuario, criarEmpresa, criarEvento, criarRecreador, criarTalento, daquiADias, emailUnico } from '../helpers/banco';
+import { admin, comoUsuario, criarEmpresa, criarEvento, criarMonitor, criarRecreador, criarTalento, daquiADias } from '../helpers/banco';
 import { entrarComoEmpresa } from '../helpers/telas';
-
-async function criarMonitor(empresaId: string) {
-  const { data: c, error } = await admin().from('monitor_convites').insert({ empresa_id: empresaId, nome: 'Monitor Acomp' }).select('token').single();
-  if (error) throw error;
-  const email = emailUnico('monitor');
-  const { error: e2 } = await admin().auth.admin.createUser({
-    email, password: SENHA, email_confirm: true, user_metadata: { tipo: 'monitor', nome: 'Monitor Acomp', monitor_token: c.token },
-  });
-  if (e2) throw e2;
-  return { email };
-}
 
 test.describe('Acompanhamento das escalas', () => {
   test('empresa vê o quadro por etapa e a tabela; o monitor recebe a mesma situação sem valores', async ({ page }) => {

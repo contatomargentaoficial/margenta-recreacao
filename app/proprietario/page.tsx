@@ -51,6 +51,7 @@ interface Evento {
   pagamento_info?: string | null;
   abrir_rede_em?: string | null;
   rede_aberta_em?: string | null;
+  rede_disparada?: boolean;
 }
 
 interface FormData {
@@ -125,6 +126,7 @@ function PainelProprietario() {
   const [showHistorico, setShowHistorico] = useState(false);
   /** Horas só-favoritos pedidas no evento novo ('' = convida todos de uma vez). */
   const [horasFavoritos, setHorasFavoritos] = useState('');
+  const [convidarRede, setConvidarRede] = useState(false);
   const [temFavoritos, setTemFavoritos] = useState(false);
   const { assinatura, recarregar: recarregarAssinatura } = useAssinatura(user.id);
   const [showAssinatura, setShowAssinatura] = useState(false);
@@ -239,7 +241,9 @@ function PainelProprietario() {
       // O evento já está salvo: se convidar falhar, avisa sem dizer que "não salvou"
       let novos = 0;
       try {
-        novos = await dispararConvitesParaEvento(eventoId, !editingEvento && horasFavoritos ? Number(horasFavoritos) : undefined);
+        // A rede só é convidada se a empresa mandar (caixinha) ou se já tinha sido convidada antes (edição)
+        const convidarAgora = editingEvento ? editingEvento.rede_disparada !== false : convidarRede;
+        if (convidarAgora) novos = await dispararConvitesParaEvento(eventoId, !editingEvento && horasFavoritos ? Number(horasFavoritos) : undefined);
       } catch {
         toast.error('Evento salvo, mas os convites não foram enviados. Toque em Editar e Salvar para tentar de novo.');
       }
@@ -254,7 +258,9 @@ function PainelProprietario() {
           ? `${novos} recreador${novos > 1 ? 'es' : ''} convidado${novos > 1 ? 's' : ''} para "${payload.titulo}". Avise sua equipe no WhatsApp para responderem mais rápido.`
           : editingEvento
             ? `Evento "${payload.titulo}" salvo.`
-            : `Evento "${payload.titulo}" criado, mas ainda não há recreadores com esses talentos. Convide sua equipe para o app.`,
+            : convidarRede
+              ? `Evento "${payload.titulo}" criado, mas ainda não há recreadores com esses talentos. Convide sua equipe para o app.`
+              : `Evento "${payload.titulo}" criado. Em "Quem vai" você escala alguém da equipe ou convida a rede quando quiser.`,
       });
       carregarEventos(true);
       if (!editingEvento) recarregarAssinatura();
@@ -464,7 +470,13 @@ function PainelProprietario() {
                   className="w-full px-4 py-3 rounded-xl border border-gray-200 bg-white text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 focus:border-indigo-500" />
               </div>
               <FuncoesEvento value={funcoes} onChange={setFuncoes} />
-              {!editingEvento && temFavoritos && (
+              {!editingEvento && (
+                <label className="flex items-start gap-2 rounded-xl bg-indigo-50 border border-indigo-100 p-3 text-sm text-indigo-900">
+                  <input id="convidar-rede" type="checkbox" className="mt-0.5" checked={convidarRede} onChange={e => setConvidarRede(e.target.checked)} />
+                  <span><b>Convidar a rede de recreadores agora</b><br /><span className="text-xs">Sem marcar, ninguém é convidado sozinho: você escala quem é da equipe ou convida a rede depois, em &quot;Quem vai&quot;.</span></span>
+                </label>
+              )}
+              {!editingEvento && convidarRede && temFavoritos && (
                 <div className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-900 space-y-2">
                   <label htmlFor="favoritos-primeiro" className="flex items-center gap-2 font-semibold"><Star className="w-4 h-4" /> Oferecer primeiro aos meus favoritos</label>
                   <select id="favoritos-primeiro" value={horasFavoritos} onChange={e => setHorasFavoritos(e.target.value)}
@@ -478,7 +490,7 @@ function PainelProprietario() {
                 </div>
               )}
               {erroForm && <p className="text-sm font-medium text-rose-600" role="alert">{erroForm}</p>}
-              <Button type="submit" className="w-full py-4 mt-4" isLoading={submitting}>{editingEvento ? 'Salvar' : 'Criar e convidar'}</Button>
+              <Button type="submit" className="w-full py-4 mt-4" isLoading={submitting}>{editingEvento ? 'Salvar' : convidarRede ? 'Criar e convidar' : 'Criar evento'}</Button>
             </form>
           </Card>
         </Sobreposicao>
@@ -562,11 +574,14 @@ interface LinhaEscala {
 
 const ROTULO: Record<string, { t: string; c: string }> = {
   confirmado: { t: 'Confirmado', c: 'bg-emerald-100 text-emerald-800' },
-  pendente: { t: 'Sem resposta', c: 'bg-amber-100 text-amber-800' },
+  pendente: { t: 'Aguardando aceite', c: 'bg-amber-100 text-amber-800' },
   recusado: { t: 'Recusou', c: 'bg-gray-100 text-gray-600' },
   desistiu: { t: 'Desistiu', c: 'bg-rose-100 text-rose-800' },
   removido: { t: 'Removido', c: 'bg-gray-100 text-gray-500' },
+  expirado: { t: 'Vaga já preenchida', c: 'bg-gray-100 text-gray-500' },
 };
+
+interface CandidatoEquipe { profissional_id: string; nome: string; especialidades: string[]; interna: boolean; disponibilidade: string | null; convite_status: string | null }
 
 /** Quem foi convidado, quem confirmou (com WhatsApp) e quem saiu. Permite tirar alguém da escala. */
 function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void }) {
@@ -598,17 +613,25 @@ function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void 
   }, [evento.data_evento]);
 
   const aplicar = useCallback(({ data, error }: { data: unknown; error: unknown }) => {
-    if (error) setErro(traduzirErro(error)); else { setErro(''); setLinhas((data as LinhaEscala[]) ?? []); }
+    if (error) setErro(traduzirErro(error)); else { setErro(''); setLinhas(((data as LinhaEscala[]) ?? []).filter(l => l.status !== 'expirado')); }
     setCarregando(false);
   }, []);
 
+  const [cands, setCands] = useState<CandidatoEquipe[]>([]);
+  const [escolha, setEscolha] = useState<Record<string, string>>({});
+  const [ocupado, setOcupado] = useState<string | null>(null);
+  const [redeOk, setRedeOk] = useState(evento.rede_disparada !== false);
+
   const carregar = useCallback(async () => {
-    aplicar(await supabase.rpc('escala_do_evento', { p_evento: evento.id }));
+    const [esc, c] = await Promise.all([supabase.rpc('escala_do_evento', { p_evento: evento.id }), supabase.rpc('empresa_candidatos', { p_evento: evento.id })]);
+    aplicar(esc);
+    setCands((c.data as CandidatoEquipe[]) ?? []);
   }, [evento.id, aplicar]);
 
   useEffect(() => {
     let vivo = true;
-    supabase.rpc('escala_do_evento', { p_evento: evento.id }).then(r => { if (vivo) aplicar(r); });
+    Promise.all([supabase.rpc('escala_do_evento', { p_evento: evento.id }), supabase.rpc('empresa_candidatos', { p_evento: evento.id })])
+      .then(([r, c]) => { if (vivo) { aplicar(r); setCands((c.data as CandidatoEquipe[]) ?? []); } });
     return () => { vivo = false; };
   }, [evento.id, aplicar]);
 
@@ -622,6 +645,31 @@ function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void 
       void avisarRecreadores(evento.id, 'avisos');
       carregar();
     }
+  };
+
+  const vagaDe = (c: CandidatoEquipe): string | undefined => {
+    if (escolha[c.profissional_id]) return escolha[c.profissional_id];
+    const abertas = vagasEvento.find(v => linhas.filter(l => l.talento === v.talento && l.status === 'confirmado').length < v.vagas);
+    return (abertas ?? vagasEvento[0])?.talento;
+  };
+  const escalarEquipe = async (c: CandidatoEquipe) => {
+    setOcupado(c.profissional_id);
+    const { data, error } = await supabase.rpc('empresa_escalar', { p_evento: evento.id, p_prof: c.profissional_id, p_talento: vagaDe(c) ?? null });
+    setOcupado(null);
+    if (error) { toast.error(traduzirErro(error)); return; }
+    toast.success(data === 'ja_na_escala' ? `${c.nome} já está na escala.` : `${c.nome} foi escalado e precisa aceitar no app.`);
+    if (data === 'convidado') void avisarRecreadores(evento.id, 'convite');
+    carregar();
+  };
+  const convidarARede = async () => {
+    setOcupado('rede');
+    const { data, error } = await supabase.rpc('convidar_evento', { p_evento: evento.id });
+    setOcupado(null);
+    if (error) { toast.error(traduzirErro(error)); return; }
+    setRedeOk(true);
+    toast.success(data > 0 ? `${data} recreador${data > 1 ? 'es' : ''} da rede convidado${data > 1 ? 's' : ''}.` : 'Rede convidada; ainda não há recreadores com esses talentos.');
+    if (data > 0) void avisarRecreadores(evento.id, 'convite');
+    carregar();
   };
 
   const chamarDeNovo = async (l: LinhaEscala) => {
@@ -673,8 +721,8 @@ function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void 
                 <div className="min-w-0">
                   <p className="truncate"><NomeRecreador id={l.profissional_id} nome={l.nome} /> {l.da_minha_equipe && <span className="text-xs font-normal text-indigo-600">· sua equipe</span>}</p>
                   <span className={`inline-block mt-1 px-2 py-0.5 rounded-full text-xs font-semibold ${ROTULO[l.status]?.c ?? ''}`}>{ROTULO[l.status]?.t ?? l.status}</span>
-                  {l.aviso && l.status === 'pendente' && <p className="text-xs text-amber-700 mt-1">Aguardando novo aceite (evento mudou)</p>}
-                  {autores[l.profissional_id] && <p className="text-xs text-gray-500 mt-1" data-testid="escala-autor">{autores[l.profissional_id].acao === 'removeu' ? 'Tirado da escala' : 'Escalado'} pelo monitor {autores[l.profissional_id].por_nome}{autores[l.profissional_id].externo && ' · de fora da equipe'}</p>}
+                  {l.aviso && l.status === 'pendente' && !l.aviso.startsWith('A empresa') && <p className="text-xs text-amber-700 mt-1">Aguardando novo aceite (evento mudou)</p>}
+                  {autores[l.profissional_id] && <p className="text-xs text-gray-500 mt-1" data-testid="escala-autor">{autores[l.profissional_id].acao === 'removeu' ? 'Tirado da escala' : autores[l.profissional_id].acao === 'auto_escalou' ? 'Entrou na escala sozinho' : 'Escalado'} por {autores[l.profissional_id].por_nome}{autores[l.profissional_id].externo && ' · de fora da equipe'}</p>}
                   {l.status !== 'confirmado' && dispDia[l.profissional_id] === 'indisponivel' && <p className="text-xs text-rose-700 mt-1" data-testid="disp-indisponivel">Marcou indisponível neste dia</p>}
                   {l.status !== 'confirmado' && dispDia[l.profissional_id] === 'disponivel' && <p className="text-xs text-sky-700 mt-1" data-testid="disp-disponivel">Marcou disponível neste dia</p>}
                 </div>
@@ -700,6 +748,34 @@ function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void 
               </section>
               );
             })}
+          {evento.status !== 'cancelado' && (
+            <section aria-label="Escalar da equipe" className="space-y-2 border-t border-gray-100 pt-3" data-testid="escalar-equipe">
+              <h3 className="text-sm font-bold text-gray-900">Escalar da sua equipe</h3>
+              {cands.filter(c => !c.convite_status || ['removido', 'desistiu', 'recusado', 'expirado'].includes(c.convite_status)).length === 0
+                ? <p className="text-xs text-gray-500">Todo mundo da equipe já está na escala, ou ainda não há ninguém na equipe com conta no app.</p>
+                : cands.filter(c => !c.convite_status || ['removido', 'desistiu', 'recusado', 'expirado'].includes(c.convite_status)).map(c => (
+                  <div key={c.profissional_id} className="flex items-center justify-between gap-2 rounded-xl border border-gray-100 p-3" data-testid="equipe-candidato">
+                    <div className="min-w-0">
+                      <p className="truncate text-sm font-semibold text-gray-900">{c.nome}</p>
+                      {vagasEvento.length > 0 && (
+                        <select aria-label={`Vaga de ${c.nome}`} value={vagaDe(c) ?? ''} onChange={e => setEscolha(x => ({ ...x, [c.profissional_id]: e.target.value }))}
+                          className="mt-1 rounded-lg border border-gray-200 px-2 py-1 text-xs">
+                          {vagasEvento.map(v => <option key={v.talento} value={v.talento}>{v.talento}</option>)}
+                        </select>
+                      )}
+                      {c.disponibilidade === 'indisponivel' && <p className="text-xs font-semibold text-rose-700">Marcou indisponível neste dia</p>}
+                    </div>
+                    <Button size="sm" isLoading={ocupado === c.profissional_id} onClick={() => escalarEquipe(c)} aria-label={`Escalar ${c.nome}`}>Escalar</Button>
+                  </div>
+                ))}
+              {!redeOk && (
+                <div className="rounded-xl bg-indigo-50 border border-indigo-100 p-3 text-sm text-indigo-900 space-y-2">
+                  <p>A rede de recreadores ainda não foi convidada para esta festa.</p>
+                  <Button size="sm" variant="secondary" isLoading={ocupado === 'rede'} onClick={convidarARede} data-testid="convidar-rede">Convidar a rede agora</Button>
+                </div>
+              )}
+            </section>
+          )}
           <p className="text-xs text-gray-500 pt-2">O WhatsApp de quem é da rede aparece quando a pessoa confirma; o PIX, só de quem confirmou. Se alguém tirar da escala ou desistir, a vaga reabre e os outros convidados podem aceitar.</p>
         </div>
       </Card>
@@ -760,7 +836,7 @@ function ModalEquipe({ empresaId, empresa, onClose }: { empresaId: string; empre
             </a>
           </div>
           <EquipeCadastro empresaId={empresaId} empresa={empresa} />
-          <MonitoresCadastro empresaId={empresaId} empresa={empresa} />
+          <MonitoresCadastro />
         </div>
       </Card>
     </Sobreposicao>

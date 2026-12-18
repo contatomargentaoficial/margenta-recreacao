@@ -119,7 +119,7 @@ export async function criarTalento(): Promise<string> {
 export async function criarEvento(
   empresaId: string,
   talento: string,
-  extra: Partial<{ titulo: string; vagas_totais: number; vagas_por_talento: { talento: string; vagas: number; cache?: number; a_combinar?: boolean }[]; data_evento: string; hora_inicio: string; hora_fim: string }> = {}
+  extra: Partial<{ titulo: string; vagas_totais: number; vagas_por_talento: { talento: string; vagas: number; cache?: number; a_combinar?: boolean }[]; data_evento: string; hora_inicio: string; hora_fim: string; rede_disparada: boolean }> = {}
 ): Promise<{ id: string; titulo: string }> {
   const titulo = extra.titulo ?? unico('Festa');
   const { data, error } = await admin()
@@ -136,6 +136,8 @@ export async function criarEvento(
       talentos_exigidos: [talento],
       vagas_totais: extra.vagas_totais ?? 1,
       proprietario_id: empresaId,
+      // padrão dos testes antigos: a rede já foi convidada (festa "aberta"); os testes novos passam false
+      rede_disparada: extra.rede_disparada ?? true,
     })
     .select('id')
     .single();
@@ -197,4 +199,12 @@ export function gerarCPF(): string {
   b.push(dv(b, [10, 9, 8, 7, 6, 5, 4, 3, 2]));
   b.push(dv(b, [11, 10, 9, 8, 7, 6, 5, 4, 3, 2]));
   return b.join('');
+}
+
+/** Recreador da equipe da empresa, sem talento nenhum, já com a marca de monitor. */
+export async function criarMonitor(empresaId: string): Promise<Recreador> {
+  const r = await criarRecreador({ talentos: [], disponivel_rede: false, empresa_id: empresaId });
+  const { error } = await admin().from('equipe_membros').update({ monitor: true }).eq('empresa_id', empresaId).eq('profissional_id', r.profissional_id);
+  if (error) throw error;
+  return r;
 }
