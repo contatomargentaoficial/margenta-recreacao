@@ -9,7 +9,11 @@ import { confirmado, type Cliente, type EventoEscala, type Negocio } from '@/lib
 const DIAS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
 /** Agenda do mês: eventos fechados, orçamentos com data e escalas com vaga aberta. Dia sem nada = livre. */
-export function AgendaTab({ clientes, negocios, eventos }: { clientes: Cliente[]; negocios: Negocio[]; eventos: EventoEscala[] }) {
+export function AgendaTab({ clientes, negocios, eventos, abrir }: {
+  clientes: Cliente[]; negocios: Negocio[]; eventos: EventoEscala[];
+  /** Clique num evento ou pendência da agenda: leva ao cartão da festa (funil) ou à escala. */
+  abrir?: (destino: { aba: 'funil' | 'escalas'; negocioId?: string }) => void;
+}) {
   const hoje = hojeISO();
   const [[ano, mes], setMes] = useState(() => hoje.split('-').slice(0, 2).map(Number) as [number, number]);
   const nome = new Map(clientes.map(c => [c.id, c.nome]));
@@ -51,14 +55,14 @@ export function AgendaTab({ clientes, negocios, eventos }: { clientes: Cliente[]
                 {doDia.map(n => {
                   const f = faltam(n.evento_id ? ev.get(n.evento_id) : undefined);
                   return (
-                    <p key={n.id} className={`mt-0.5 rounded px-1 py-0.5 truncate ${confirmado(n) ? 'bg-emerald-100 text-emerald-800' : 'border border-dashed border-gray-300 text-gray-600'}`}
+                    <button type="button" key={n.id} onClick={() => abrir?.({ aba: 'funil', negocioId: n.id })} data-testid="agenda-evento" className={`mt-0.5 block w-full cursor-pointer rounded px-1 py-0.5 text-left truncate hover:brightness-95 ${confirmado(n) ? 'bg-emerald-100 text-emerald-800' : 'border border-dashed border-gray-300 text-gray-600'}`}
                       title={`${nome.get(n.cliente_id)}: ${n.titulo}${n.horario ? ` às ${n.horario.slice(0, 5)}` : ''}`}>
                       {n.horario && <span className="font-semibold">{n.horario.slice(0, 5)} </span>}{nome.get(n.cliente_id)}{f > 0 && <span className="text-amber-700"> · faltam {f}</span>}
-                    </p>
+                    </button>
                   );
                 })}
                 {soEscala.map(e => faltam(e) > 0 && (
-                  <p key={e.id} className="mt-0.5 rounded bg-amber-100 px-1 py-0.5 truncate text-amber-800" title={e.titulo}>faltam {faltam(e)}: {e.titulo}</p>
+                  <button type="button" key={e.id} onClick={() => abrir?.({ aba: 'escalas' })} data-testid="agenda-pendencia" className="mt-0.5 block w-full cursor-pointer rounded bg-amber-100 px-1 py-0.5 text-left truncate text-amber-800 hover:brightness-95" title={e.titulo}>faltam {faltam(e)}: {e.titulo}</button>
                 ))}
               </div>
             );

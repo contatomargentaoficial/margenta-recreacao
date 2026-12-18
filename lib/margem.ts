@@ -104,6 +104,22 @@ export function totalDoCliente(festas: MargemFesta[]): TotalCliente {
   };
 }
 
+export interface ItemCusto { rotulo: string; valor: number }
+export interface DetalheCustoFesta { negocio: Negocio; itens: ItemCusto[]; total: number; entra: boolean }
+
+/** Detalhe do que compõe o custo do cliente, por festa realizada. `entra` = a festa soma no total (custo completo). */
+export function detalheCusto(festas: MargemFesta[]): { festas: DetalheCustoFesta[]; total: number } {
+  const lista = festas.filter(f => f.negocio.status === 'realizado' && f.situacao !== 'nao_informado').map(f => {
+    const itens: ItemCusto[] = [];
+    if (f.equipe.qtd > 0) itens.push({ rotulo: `Equipe (cachê da escala, ${f.equipe.qtd} ${f.equipe.qtd === 1 ? 'pessoa' : 'pessoas'})`, valor: f.equipe.total });
+    for (const d of f.despesas) itens.push({ rotulo: `${d.descricao} (${CATEGORIAS_DESPESA[d.categoria]})`, valor: d.valor });
+    if (f.imposto !== null) itens.push({ rotulo: 'Imposto da nota', valor: f.imposto });
+    if (f.depreciacao !== null) itens.push({ rotulo: 'Depreciação', valor: f.depreciacao });
+    return { negocio: f.negocio, itens, total: f.custo, entra: f.situacao === 'ok' };
+  });
+  return { festas: lista, total: centavos(lista.filter(f => f.entra).reduce((s, f) => s + f.total, 0)) };
+}
+
 export const formatarMargem = (m: number | null) => (m === null ? '—' : `${m.toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`);
 
 /** Festas do cliente que entram no histórico (realizadas e futuras fechadas), da mais recente para a mais antiga. */
