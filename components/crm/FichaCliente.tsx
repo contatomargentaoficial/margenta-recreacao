@@ -7,6 +7,7 @@ import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { formatCurrencyBR, formatDateBR } from '@/lib/utils';
+import { textoQuantidade } from '@/lib/formularioPerfil';
 import { ORIGENS, ORIGENS_AUTOMATICAS, STATUS, mensagemErroCrm, type Cliente, type Filho, type Negocio, type Origem } from '@/lib/crm';
 import { FAIXAS_ETARIAS, FASES, UFS, calcularFicha, cpfValido, formatarCep, formatarCpf, idadeTexto, montarHistorico, proximoAniversario, soDigitos, type EntradaHistorico } from '@/lib/ficha';
 import type { ResumoOrcamento } from '@/lib/orcamento';
@@ -255,7 +256,7 @@ function EntradaFesta({ e, somenteLeitura, onSalvo }: { e: EntradaHistorico; som
     onSalvo();
   };
   const detalhes = [
-    n.segmento, n.tema && `tema ${n.tema}`, n.homenageado && `homenageado(a): ${n.homenageado}`, n.criancas != null && `${n.criancas} crianças`, n.idade && n.idade,
+    n.segmento, n.tema && `tema ${n.tema}`, n.homenageado && `homenageado(a): ${n.homenageado}`, n.criancas != null && textoQuantidade(n.criancas, n.segmento, n.idade), n.idade && n.idade,
     n.servicos.length > 0 && n.servicos.join(', '), n.local,
   ].filter(Boolean) as string[];
   return (

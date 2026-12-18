@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/Input';
 import { formatCurrencyBR } from '@/lib/utils';
 import { buscarTalentos } from '@/lib/talentos';
 import { avisarRecreadores } from '@/lib/push';
+import { perfilFesta } from '@/lib/formularioPerfil';
 import { CONDICOES, ETAPAS, ORIGENS, ORIGENS_AUTOMATICAS, SEGMENTOS, SERVICOS, STATUS, abrirEscala, ehAniversario, mensagemErroCrm, type Cliente, type EventoEscala, type Negocio, type Origem, type StatusNegocio, type VagaFreelancer } from '@/lib/crm';
 import { Modal, campoClasse } from './Modal';
 
@@ -189,7 +190,7 @@ export function FormNegocio({ empresaId, cliente, clientes = [], negocio, evento
           <Input id="neg-horario-fim" label="Término" type="time" value={f.horario_fim} onChange={e => setF({ ...f, horario_fim: e.target.value })} />
           <Input id="neg-local" label="Local" placeholder="Ex.: Salão do condomínio, buffet, casa da família" value={f.local} onChange={e => setF({ ...f, local: e.target.value })} maxLength={200} />
           <div className="grid grid-cols-2 gap-4">
-            <Input id="neg-criancas" label="Nº de crianças" inputMode="numeric" value={f.criancas} onChange={e => setF({ ...f, criancas: e.target.value })} />
+            <Input id="neg-criancas" label={perfilFesta(f.segmento) === 'infantil' ? 'Nº de crianças' : 'Nº de pessoas'} inputMode="numeric" value={f.criancas} onChange={e => setF({ ...f, criancas: e.target.value })} />
             <Input id="neg-idade" label="Idade" placeholder="Ex.: 5 anos" value={f.idade} onChange={e => setF({ ...f, idade: e.target.value })} maxLength={40} />
           </div>
           <div>

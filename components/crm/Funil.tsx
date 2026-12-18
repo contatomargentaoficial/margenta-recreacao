@@ -14,6 +14,7 @@ import type { Parcela, PixEmpresa } from '@/lib/parcelas';
 import { FormParcelas } from './FormParcelas';
 import { FormChecklist } from './FormChecklist';
 import { FormFormularios } from './FormFormularios';
+import { textoQuantidade } from '@/lib/formularioPerfil';
 import { TIPOS_FORM, resumoForms, type Formulario } from '@/lib/formularios';
 import type { Marca } from '@/lib/marca';
 import { textoFeitos, type ItemChecklist } from '@/lib/checklist';
@@ -149,7 +150,7 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos
           <div className="mt-1 space-y-0.5 text-xs text-gray-600">
             {n.data_evento && <p className="flex items-center gap-1"><CalendarDays className="w-3 h-3" aria-hidden />{formatDateBR(n.data_evento)}{n.horario && <><Clock className="w-3 h-3 ml-1" aria-hidden />{n.horario.slice(0, 5)}</>}</p>}
             {n.local && <p className="flex items-center gap-1 truncate"><MapPin className="w-3 h-3 shrink-0" aria-hidden />{n.local}</p>}
-            {n.criancas != null && <p className="flex items-center gap-1"><Users className="w-3 h-3" aria-hidden />{n.criancas} crianças</p>}
+            {n.criancas != null && <p className="flex items-center gap-1"><Users className="w-3 h-3" aria-hidden />{textoQuantidade(n.criancas, n.segmento, n.idade)}</p>}
             {precisaFreelancer(n) && <p>🧑‍🎤 {freelancersTexto(n)}</p>}
             {n.proximo_passo && <p className="text-gray-700">➜ {n.proximo_passo}{n.proximo_passo_em ? ` (${formatDateBR(n.proximo_passo_em)})` : ''}</p>}
           </div>
