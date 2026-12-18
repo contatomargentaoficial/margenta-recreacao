@@ -5,7 +5,7 @@
 -- com os códigos de erro (SO_MONITOR -> SO_COORDENADOR...). Dados, convites e tokens já enviados ficam como estão.
 --
 -- NÃO MEXE no formulário pós-festa por link: formularios.tipo continua 'monitor' (é o feedback da equipe, outra coisa).
--- As funções desse formulário (que citam 'pos_festa') ficam intactas.
+-- As funções desse formulário (formulario_*) ficam intactas.
 -- Pré-requisitos: 20270132. Rodar uma vez (as renomeações falham se repetidas, de propósito).
 -- ========================================================
 
@@ -31,7 +31,7 @@ UPDATE auth.users SET raw_user_meta_data = jsonb_set(raw_user_meta_data, '{tipo}
  WHERE raw_user_meta_data->>'tipo' = 'monitor';
 
 -- 3) Funções: renomeia todas primeiro (assim uma pode chamar a outra) e depois reescreve cada corpo.
---    Fica de fora quem trata do formulário pós-festa (cita 'pos_festa'), que continua com 'monitor'.
+--    Ficam de fora as funções formulario_* (formulário pós-festa por link), que continuam com 'monitor'.
 CREATE OR REPLACE FUNCTION public._troca_coord(t TEXT) RETURNS TEXT LANGUAGE sql IMMUTABLE AS $f$
     SELECT replace(replace(replace(replace(replace(replace(t,
         'monitores', 'coordenadores'), 'Monitores', 'Coordenadores'), 'MONITORES', 'COORDENADORES'),
@@ -52,7 +52,7 @@ BEGIN
      WHERE n.nspname = 'public' AND p.prokind = 'f'
        AND NOT EXISTS (SELECT 1 FROM pg_depend d WHERE d.objid = p.oid AND d.deptype = 'e')
        AND (p.proname ILIKE '%monitor%' OR pg_get_functiondef(p.oid) ILIKE '%monitor%')
-       AND pg_get_functiondef(p.oid) NOT ILIKE '%pos_festa%'
+       AND p.proname NOT LIKE 'formulario\_%'
        AND p.proname <> '_troca_coord';
 
     -- 3a) novo nome (mantém permissões, gatilhos e dependências)
