@@ -142,7 +142,8 @@ test.describe('CRM da empresa', () => {
     await expect(page.getByTestId(`dia-${data}`)).toContainText(cliente);
 
     // painel: a receber e origem
-    await page.getByRole('button', { name: 'Painel' }).click();
+    await page.getByRole('button', { name: 'Financeiro', exact: true }).click();
+    await page.getByTestId('fin-painel').click();
     await expect(page.getByTestId('painel-receber')).toContainText('1.500,00');
     await expect(page.getByTestId('origem-instagram')).toContainText('1 festa');
 

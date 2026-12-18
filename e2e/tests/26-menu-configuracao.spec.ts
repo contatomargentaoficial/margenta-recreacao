@@ -9,7 +9,7 @@ test.describe('Menu do CRM', () => {
     await page.goto('/proprietario/crm');
 
     const nomes = await page.getByRole('navigation', { name: 'Seções do CRM' }).getByRole('button').allTextContents();
-    expect(nomes.slice(0, 10)).toEqual(['Agenda', 'Funil', 'Captação', 'Clientes', 'Equipe', 'Escalas', 'Financeiro', 'Painel', 'Vitrine', 'Configuração']);
+    expect(nomes.slice(0, 9)).toEqual(['Agenda', 'Funil', 'Captação', 'Clientes', 'Equipe', 'Escalas', 'Financeiro', 'Vitrine', 'Configuração']);
     await expect(page.getByRole('button', { name: 'Agenda', exact: true })).toHaveAttribute('aria-pressed', 'true');
 
     await page.getByRole('button', { name: 'Configuração', exact: true }).click();
@@ -21,6 +21,11 @@ test.describe('Menu do CRM', () => {
     await expect(page.getByTestId('meus-dados')).toBeVisible();
     await page.getByTestId('config-assinatura').click();
     await expect(page.getByTestId('aba-assinatura')).toContainText('Meus pagamentos');
+
+    // O Painel agora fica dentro do Financeiro, e o endereço antigo (?aba=painel) abre ali.
+    await page.goto('/proprietario/crm?aba=painel');
+    await expect(page.getByTestId('fin-painel')).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.getByTestId('painel-receber')).toBeVisible();
 
     // O link antigo do painel continua levando à assinatura.
     await page.goto('/proprietario/crm?aba=assinatura');
