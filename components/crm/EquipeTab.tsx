@@ -12,6 +12,7 @@ import { formatCurrencyBR, formatDateBR, hojeISO } from '@/lib/utils';
 import { mensagemErroCrm } from '@/lib/crm';
 import { mesDoPagamento, porRecreador, resumoEquipe, semValor, situacao, totalLinha, type LinhaAguardando, type LinhaCache } from '@/lib/equipe';
 import { Modal } from './Modal';
+import { EquipeLista } from './EquipeLista';
 
 type Filtro = 'a_pagar' | 'previsto' | 'pago';
 const ROTULO: Record<Filtro, string> = { a_pagar: 'A pagar', previsto: 'Previstos', pago: 'Pagos' };
@@ -155,6 +156,8 @@ export function EquipeTab({ linhas, aguardando = [], somenteLeitura, recarregar 
           </Card>
         ))}
       </div>
+
+      <EquipeLista />
 
       {definindo && (
         <FormDefinir linha={definindo} onClose={() => setDefinindo(null)}
