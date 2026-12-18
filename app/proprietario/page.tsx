@@ -30,7 +30,7 @@ import {
 } from 'lucide-react';
 import { Sobreposicao } from '@/components/ui/Sobreposicao';
 import { EquipeCadastro } from '@/components/EquipeCadastro';
-import { MonitoresCadastro } from '@/components/MonitoresCadastro';
+import { CoordenadoresCadastro } from '@/components/CoordenadoresCadastro';
 
 interface Evento {
   id: string;
@@ -841,7 +841,7 @@ function ModalEquipe({ empresaId, empresa, onClose }: { empresaId: string; empre
             </a>
           </div>
           <EquipeCadastro empresaId={empresaId} empresa={empresa} />
-          <MonitoresCadastro />
+          <CoordenadoresCadastro />
         </div>
       </Card>
     </Sobreposicao>

@@ -91,7 +91,7 @@ function AppRecreador() {
   const [loading, setLoading] = useState(true);
   const [erroCarga, setErroCarga] = useState('');
   const [dias, setDias] = useState<DiasMarcados>({});
-  const [souMonitor, setSouMonitor] = useState(false);
+  const [souCoordenador, setSouCoordenador] = useState(false);
 
   const aplicar = useCallback((r: Awaited<ReturnType<typeof buscarDados>>) => {
     if (r.conv.error || r.cad.error) {
@@ -114,7 +114,7 @@ function AppRecreador() {
     supabase.from('disponibilidade_recreador').select('dia,status').gte('dia', hojeISO()).then(({ data }) => {
       if (vivo && data) setDias(Object.fromEntries((data as { dia: string; status: 'disponivel' | 'indisponivel' }[]).map(d => [d.dia, d.status])));
     });
-    supabase.rpc('monitor_meu').then(({ data }) => { if (vivo) setSouMonitor(Array.isArray(data) && data.length > 0); });
+    supabase.rpc('coordenador_meu').then(({ data }) => { if (vivo) setSouCoordenador(Array.isArray(data) && data.length > 0); });
     buscarDados().then(r => { if (vivo) aplicar(r); });
     // Ao voltar para o app (ex.: depois de abrir o WhatsApp), busca convites novos
     const aoVoltar = () => {
@@ -147,7 +147,7 @@ function AppRecreador() {
             <h1 className="font-bold text-lg">Margenta Recreação</h1>
             <p className="text-xs text-indigo-100">Olá, {perfil.nome.split(' ')[0]}!</p>
           </div>
-          {souMonitor && <Link href="/monitor" data-testid="abrir-monitor" className="ml-auto mr-1 rounded-lg bg-white/15 px-3 py-2 text-xs font-semibold hover:bg-white/25">Painel de coordenador</Link>}
+          {souCoordenador && <Link href="/coordenador" data-testid="abrir-coordenador" className="ml-auto mr-1 rounded-lg bg-white/15 px-3 py-2 text-xs font-semibold hover:bg-white/25">Painel de coordenador</Link>}
           <button onClick={() => carregar()} className="p-2 rounded-lg hover:bg-white/10" aria-label="Atualizar" title="Atualizar">
             <RefreshCw className="w-5 h-5" />
           </button>

@@ -33,8 +33,8 @@ export function etapaDaFesta(f: FestaAcomp, hoje: string): Etapa {
 
 function dataCurta(d: string): string { const [, m, dia] = d.split('-'); return `${dia}/${m}`; }
 
-/** Acompanhamento das escalas em quadro (colunas) ou tabela. Usado pela empresa e, só para ler, pelo monitor. */
-export function AcompanhamentoEscala({ fonte, abrir }: { fonte: 'empresa' | 'monitor'; abrir?: (id: string) => void }) {
+/** Acompanhamento das escalas em quadro (colunas) ou tabela. Usado pela empresa e, só para ler, pelo coordenador. */
+export function AcompanhamentoEscala({ fonte, abrir }: { fonte: 'empresa' | 'coordenador'; abrir?: (id: string) => void }) {
   const [festas, setFestas] = useState<FestaAcomp[] | null>(null);
   const [erro, setErro] = useState('');
   const [modo, setModo] = useEstadoSalvo<'quadro' | 'tabela'>('acomp.modo', 'quadro');
@@ -42,7 +42,7 @@ export function AcompanhamentoEscala({ fonte, abrir }: { fonte: 'empresa' | 'mon
   const [vendo, setVendo] = useState<FestaAcomp | null>(null);
   const [soPendentes, setSoPendentes] = useEstadoSalvo('acomp.pendentes', false);
 
-  const buscar = useCallback((silencioso = false) => supabase.rpc(fonte === 'empresa' ? 'acompanhamento_escala' : 'monitor_acompanhamento').then(({ data, error }) => {
+  const buscar = useCallback((silencioso = false) => supabase.rpc(fonte === 'empresa' ? 'acompanhamento_escala' : 'coordenador_acompanhamento').then(({ data, error }) => {
     if (error) { if (!silencioso) { setErro(traduzirErro(error, 'Não foi possível carregar o acompanhamento. Tente de novo.')); setFestas([]); } return; }
     setErro(''); setFestas((data as FestaAcomp[]) ?? []);
   }), [fonte]);

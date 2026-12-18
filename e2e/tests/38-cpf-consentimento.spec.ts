@@ -1,7 +1,7 @@
 /** CPF do recreador com consentimento (LGPD): quem vê, o que acontece ao recusar e ao retirar o aceite. */
 import { test, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
-import { SENHA, admin, comoUsuario, criarEmpresa, criarMonitor, criarRecreador, criarTalento, emailUnico, gerarCPF } from '../helpers/banco';
+import { SENHA, admin, comoUsuario, criarEmpresa, criarCoordenador, criarRecreador, criarTalento, emailUnico, gerarCPF } from '../helpers/banco';
 import { entrarComoEmpresa } from '../helpers/telas';
 
 const so = (c: string) => c.replace(/\D/g, '');
@@ -61,25 +61,25 @@ test.describe('CPF do recreador e consentimento', () => {
     expect(m).toHaveLength(0);
   });
 
-  test('privacidade: só a empresa dona vê o CPF; monitor, outra empresa, outro recreador e visitante não', async () => {
+  test('privacidade: só a empresa dona vê o CPF; coordenador, outra empresa, outro recreador e visitante não', async () => {
     const dona = await criarEmpresa();
     const outra = await criarEmpresa();
     const membro = await criarRecreador({ talentos: [], disponivel_rede: false, empresa_id: dona.id });
-    const monitor = await criarMonitor(dona.id);
+    const coordenador = await criarCoordenador(dona.id);
     const colega = await criarRecreador({ talentos: [], disponivel_rede: false, empresa_id: dona.id });
 
     const cDona = await comoUsuario(dona.email);
     const vistos = await cDona.rpc('equipe_cpfs');
     expect(vistos.error).toBeNull();
     const ids = (vistos.data as { profissional_id: string; cpf: string }[]).map(x => x.profissional_id);
-    expect(ids).toEqual(expect.arrayContaining([membro.profissional_id, monitor.profissional_id]));
+    expect(ids).toEqual(expect.arrayContaining([membro.profissional_id, coordenador.profissional_id]));
     expect((vistos.data as { cpf: string }[]).every(x => /^\d{11}$/.test(x.cpf))).toBe(true);
 
     // outra empresa: nada
     const cOutra = await comoUsuario(outra.email);
     expect((await cOutra.rpc('equipe_cpfs')).data ?? []).toHaveLength(0);
-    // monitor (é recreador da equipe): a função é só de empresa
-    const cMon = await comoUsuario(monitor.email);
+    // coordenador (é recreador da equipe): a função é só de empresa
+    const cMon = await comoUsuario(coordenador.email);
     expect((await cMon.rpc('equipe_cpfs')).error?.message).toContain('SO_PROPRIETARIO');
     // cada recreador vê só o próprio CPF
     const cMembro = await comoUsuario(membro.email);
@@ -87,7 +87,7 @@ test.describe('CPF do recreador e consentimento', () => {
     expect((await cMembro.rpc('meu_cpf')).data).toBe(meu!.cpf);
     const { data: doColega } = await admin().from('profissional_cpf').select('cpf').eq('profissional_id', colega.profissional_id).single();
     expect(doColega!.cpf).not.toBe(meu!.cpf);
-    // a tabela não é legível por ninguém logado (empresa, monitor, recreador) nem por visitante
+    // a tabela não é legível por ninguém logado (empresa, coordenador, recreador) nem por visitante
     for (const c of [cDona, cOutra, cMon, cMembro]) {
       const r = await c.from('profissional_cpf').select('cpf');
       expect(r.error !== null || (r.data ?? []).length === 0).toBe(true);

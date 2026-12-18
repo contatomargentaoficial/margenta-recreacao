@@ -354,7 +354,7 @@ test.describe('CRM da empresa', () => {
     await expect(page.getByTestId('coluna-contato')).toBeHidden();
   });
 
-  test('telas internas usam a largura do monitor (não ficam presas em 1280 px)', async ({ page }) => {
+  test('telas internas usam a largura do coordenador (não ficam presas em 1280 px)', async ({ page }) => {
     const emp = await criarEmpresa();
     await entrarComoEmpresa(page, emp.email);
     await page.setViewportSize({ width: 1800, height: 900 });

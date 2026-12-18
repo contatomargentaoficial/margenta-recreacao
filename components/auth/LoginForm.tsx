@@ -39,7 +39,7 @@ const VISUAL = {
     titulos: { entrar: 'Entrar como recreador', cadastrar: 'Criar conta de recreador', novaSenha: 'Criar nova senha' },
     outro: { texto: 'Tem uma empresa de recreação?', link: 'Entre na área da empresa' },
   },
-  monitor: {
+  coordenador: {
     fundo: 'from-indigo-500 via-indigo-700 to-indigo-900',
     selo: 'Coordenador de evento',
     icone: ClipboardList,
@@ -70,11 +70,11 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
   const [nomeEmpresaConvite, setNomeEmpresaConvite] = useState<string | null | undefined>(undefined);
   const empresaConvite = empresaDoLink && nomeEmpresaConvite !== null ? empresaDoLink : undefined;
   const visual = VISUAL[tipo];
-  const outroTipo: TipoUsuario = tipo === 'proprietario' || tipo === 'monitor' ? 'recreador' : 'proprietario';
-  // Monitor só cria conta pelo link pessoal que a empresa mandou (?c=TOKEN)
-  const tokenMonitor = tipo === 'monitor' ? params.get('c') ?? undefined : undefined;
-  const [nomeEmpresaMonitor, setNomeEmpresaMonitor] = useState<string | null | undefined>(undefined);
-  const [modo, setModo] = useState<Modo>(params.get('modo') === 'cadastrar' || empresaConvite || tokenMonitor ? 'cadastrar' : 'entrar');
+  const outroTipo: TipoUsuario = tipo === 'proprietario' || tipo === 'coordenador' ? 'recreador' : 'proprietario';
+  // Coordenador só cria conta pelo link pessoal que a empresa mandou (?c=TOKEN)
+  const tokenCoordenador = tipo === 'coordenador' ? params.get('c') ?? undefined : undefined;
+  const [nomeEmpresaCoordenador, setNomeEmpresaCoordenador] = useState<string | null | undefined>(undefined);
+  const [modo, setModo] = useState<Modo>(params.get('modo') === 'cadastrar' || empresaConvite || tokenCoordenador ? 'cadastrar' : 'entrar');
 
   const [email, setEmail] = useState('');
   const [senha, setSenha] = useState('');
@@ -104,14 +104,14 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
 
   // Mostra quem está convidando (dá confiança para se cadastrar)
   useEffect(() => {
-    if (!tokenMonitor) return;
-    supabase.rpc('convite_monitor_info', { p_token: tokenMonitor }).then(({ data }) => {
+    if (!tokenCoordenador) return;
+    supabase.rpc('convite_coordenador_info', { p_token: tokenCoordenador }).then(({ data }) => {
       const c = (data as { empresa_nome: string; nome: string; usado: boolean }[] | null)?.[0];
-      if (!c || c.usado) { setNomeEmpresaMonitor(null); return; }
-      setNomeEmpresaMonitor(c.empresa_nome);
+      if (!c || c.usado) { setNomeEmpresaCoordenador(null); return; }
+      setNomeEmpresaCoordenador(c.empresa_nome);
       setNome(n => n || c.nome);
     });
-  }, [tokenMonitor]);
+  }, [tokenCoordenador]);
 
   useEffect(() => {
     if (!tokenDoLink) return;
@@ -271,7 +271,7 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
           throw new Error(
             perfil.tipo === 'recreador'
               ? 'Esta conta é de recreador. Use a área do recreador.'
-              : perfil.tipo === 'monitor'
+              : perfil.tipo === 'coordenador'
                 ? 'Esta conta é de coordenador. Entre pelo link de coordenador que a empresa te mandou.'
                 : 'Esta conta é de empresa. Use a área da empresa.'
           );
@@ -284,13 +284,13 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
       if (tipo === 'recreador' && tokenDoLink) {
         try { localStorage.setItem(CHAVE_CONVITE, JSON.stringify({ token: tokenDoLink, cadastrou: true, em: Date.now() })); } catch { /* ok */ }
       }
-      if (tipo === 'monitor' && (!tokenMonitor || nomeEmpresaMonitor === null)) {
+      if (tipo === 'coordenador' && (!tokenCoordenador || nomeEmpresaCoordenador === null)) {
         setErro('Este link de coordenador não é válido ou já foi usado. Peça um link novo à empresa.');
         return;
       }
       const resultado = await cadastrar(
-        tipo === 'monitor' && tokenMonitor
-          ? { tipo, email, senha, nome, monitor_token: tokenMonitor, aceite_versao: VERSAO_TERMOS }
+        tipo === 'coordenador' && tokenCoordenador
+          ? { tipo, email, senha, nome, coordenador_token: tokenCoordenador, aceite_versao: VERSAO_TERMOS }
           : tipo === 'proprietario'
           ? { tipo, email, senha, nome, empresa_nome: empresaNome, aceite_versao: VERSAO_TERMOS }
           : {
@@ -375,14 +375,14 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
               {erro}
             </div>
           )}
-          {tipo === 'monitor' && modo === 'cadastrar' && nomeEmpresaMonitor === null && (
+          {tipo === 'coordenador' && modo === 'cadastrar' && nomeEmpresaCoordenador === null && (
             <div className="mb-4 rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800" role="alert">
               Este link de coordenador não é válido ou já foi usado. Peça um link novo à empresa.
             </div>
           )}
-          {tipo === 'monitor' && modo === 'cadastrar' && nomeEmpresaMonitor && (
+          {tipo === 'coordenador' && modo === 'cadastrar' && nomeEmpresaCoordenador && (
             <div className="mb-4 rounded-xl bg-indigo-50 border border-indigo-200 p-3 text-sm text-indigo-800">
-              Você foi convidado como coordenador pela empresa <strong>{nomeEmpresaMonitor}</strong>.
+              Você foi convidado como coordenador pela empresa <strong>{nomeEmpresaCoordenador}</strong>.
             </div>
           )}
           {empresaDoLink && nomeEmpresaConvite === null && (
@@ -563,7 +563,7 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
             </button>
           )}
 
-          {modo !== 'novaSenha' && !(tipo === 'monitor' && !tokenMonitor) && (
+          {modo !== 'novaSenha' && !(tipo === 'coordenador' && !tokenCoordenador) && (
           <p className="mt-6 pt-6 border-t border-gray-100 text-center text-sm text-gray-600">
             {modo === 'entrar' ? 'Ainda não tem conta?' : 'Já tem conta?'}{' '}
             <button

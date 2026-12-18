@@ -76,7 +76,7 @@ export async function POST(request: Request) {
     .in('user_id', userIds);
 
   const { data: perfil } = await admin.from('perfis').select('empresa_nome, nome').eq('id', quem.user.id).maybeSingle();
-  // O nome que aparece no aviso é sempre o da empresa (também quando quem escalou foi um monitor dela)
+  // O nome que aparece no aviso é sempre o da empresa (também quando quem escalou foi um coordenador dela)
   const { data: dona } = await admin.from('perfis').select('empresa_nome, nome').eq('id', evento.proprietario_id).maybeSingle();
   const empresa = dona?.empresa_nome || dona?.nome || perfil?.empresa_nome || perfil?.nome || 'Uma empresa';
   const quando = `${formatDiaSemanaBR(evento.data_evento)}, ${formatTimeBR(evento.hora_inicio)}`;
@@ -107,12 +107,12 @@ export async function POST(request: Request) {
 
 type Admin = SupabaseClient;
 
-/** Quem pode pedir aviso de um evento: a empresa dona ou um monitor ativo dela. */
+/** Quem pode pedir aviso de um evento: a empresa dona ou um coordenador ativo dela. */
 async function podeAvisar(admin: Admin, userId: string, empresaId: string): Promise<boolean> {
   if (empresaId === userId) return true;
-  // monitor = membro da equipe com a marca de monitor
+  // coordenador = membro da equipe com a marca de coordenador
   const { data } = await admin.from('equipe_membros').select('profissional_id, profissional:profissionais!inner(user_id)')
-    .eq('empresa_id', empresaId).eq('monitor', true).eq('profissional.user_id', userId).limit(1);
+    .eq('empresa_id', empresaId).eq('coordenador', true).eq('profissional.user_id', userId).limit(1);
   return (data ?? []).length > 0;
 }
 
