@@ -1,5 +1,6 @@
 import { diasEntre, type Cliente, type Filho, type Lembrete, type Negocio } from './crm';
 import { formatDateBR, hojeISO } from './utils';
+import { descricaoColeta, itensDoFormulario } from './formularioPerfil';
 
 export type TipoForm = 'pos_sinal' | 'pos_festa' | 'monitor';
 export const TIPOS_FORM: TipoForm[] = ['pos_sinal', 'pos_festa', 'monitor'];
@@ -16,7 +17,7 @@ export const FORM_COLUNAS = 'id, negocio_id, tipo, token, link_ativo, expira_em,
 export const FORM_INFO: Record<TipoForm, { titulo: string; quem: string; coleta: string; quando: string }> = {
   pos_sinal: {
     titulo: 'Dados da festa (depois do sinal)', quem: 'cliente',
-    coleta: 'Filhos (nome, nascimento, o que gostam), endereço da festa, tema, homenageado, horários, quantidade de crianças, faixa etária e o que é importante para o cliente. CPF só se ele marcar o consentimento.',
+    coleta: descricaoColeta(null),
     quando: 'Mande depois do sinal pago.',
   },
   pos_festa: {
@@ -30,6 +31,9 @@ export const FORM_INFO: Record<TipoForm, { titulo: string; quem: string; coleta:
     quando: 'Abre no dia da festa. Pode mandar no grupo da equipe.',
   },
 };
+
+/** Descrição do que o formulário coleta, conforme o tipo da festa. */
+export const coletaForm = (tipo: TipoForm, segmento: string | null | undefined) => (tipo === 'pos_sinal' ? descricaoColeta(segmento) : FORM_INFO[tipo].coleta);
 
 export const linkFormulario = (origem: string, token: string) => `${origem}/f/${token}`;
 
@@ -60,7 +64,7 @@ export function mensagemFormulario(tipo: TipoForm, n: Negocio, c: Cliente, empre
   const quando = n.data_evento ? ` do dia ${formatDateBR(n.data_evento)}` : '';
   if (tipo === 'pos_sinal') {
     return [`Olá, ${primeiroNome(c)}! Que alegria ter você com a ${empresa}! 🎈`, '',
-      `Para deixarmos a festa${quando} do jeitinho que você sonhou, preencha este formulário rápido (endereço, horários, tema, filhos e o que eles gostam):`,
+      `Para deixarmos a festa${quando} do jeitinho que você sonhou, preencha este formulário rápido (${itensDoFormulario(n.segmento)}):`,
       link, '', 'Qualquer dúvida é só chamar!'].join('\n');
   }
   if (tipo === 'pos_festa') {
@@ -82,7 +86,7 @@ export function mensagemErroFormulario(msg: string | undefined): string {
 
 export const CAMPO_ROTULO: Record<string, string> = {
   local: 'Endereço da festa', tema: 'Tema', homenageado: 'Homenageado', homenageado_nasc: 'Nascimento do homenageado',
-  horario: 'Horário de início', horario_fim: 'Horário de término', criancas: 'Quantidade de crianças', idade: 'Faixa etária da festa',
+  horario: 'Horário de início', horario_fim: 'Horário de término', criancas: 'Quantidade de pessoas', idade: 'Faixa etária da festa',
   faixa_etaria: 'Faixa etária (cliente)', dor_desejo: 'Dor/desejo', cpf: 'CPF', nota_festa: 'Nota da festa',
   feedback_contratante: 'Feedback do contratante',
 };

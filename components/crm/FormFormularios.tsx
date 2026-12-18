@@ -8,7 +8,7 @@ import { supabase } from '@/lib/supabase';
 import { formatDateBR, linkWhatsApp, telefoneWhatsApp } from '@/lib/utils';
 import { mensagemErroCrm, type Cliente, type Filho, type Negocio } from '@/lib/crm';
 import {
-  ESTADO_TEXTO, FORM_INFO, TIPOS_FORM, estadoForm, linkFormulario, mensagemFormulario, rotuloConflito, valorAtual, valorMostrar,
+  ESTADO_TEXTO, FORM_INFO, coletaForm, TIPOS_FORM, estadoForm, linkFormulario, mensagemFormulario, rotuloConflito, valorAtual, valorMostrar,
   type EstadoForm, type Formulario, type TipoForm,
 } from '@/lib/formularios';
 import { Modal } from './Modal';
@@ -94,7 +94,7 @@ export function FormFormularios({ negocio, cliente, empresa, formularios, filhos
                 <span data-testid={`form-${tipo}-selo`} className={`rounded-full px-2 py-0.5 text-xs font-semibold ${COR_ESTADO[estado]}`}>{ESTADO_TEXTO[estado]}</span>
                 {f && f.abertos > 0 && estado !== 'respondido' && <span className="text-xs text-gray-500">aberto {f.abertos}x</span>}
               </div>
-              <p className="text-sm text-gray-600"><strong>O que é coletado:</strong> {info.coleta}</p>
+              <p className="text-sm text-gray-600"><strong>O que é coletado:</strong> {coletaForm(tipo, negocio.segmento)}</p>
               <p className="flex items-center gap-1 text-xs text-gray-500"><Clock className="w-3 h-3" aria-hidden />{info.quando}{f ? ` Link válido até ${formatDateBR(f.expira_em.slice(0, 10))}.` : ''}</p>
 
               {!somenteLeitura && (

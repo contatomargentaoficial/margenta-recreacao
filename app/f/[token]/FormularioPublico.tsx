@@ -6,18 +6,19 @@ import { supabase } from '@/lib/supabase';
 import { contatosDa, corDoTexto, corValida, urlLogo, type Marca } from '@/lib/marca';
 import { formatDateBR, hojeISO } from '@/lib/utils';
 import { ehAniversario } from '@/lib/crm';
+import { avisoDados, mostraFilhos, perfilFesta, placeholderImportante, rotuloHomenageado, rotuloQuantidade, soMudancas, valoresIniciais, type Atual } from '@/lib/formularioPerfil';
 import { FAIXAS_ETARIAS, UFS, cpfValido, formatarCpf, soDigitos } from '@/lib/ficha';
 import { mensagemErroFormulario, type TipoForm } from '@/lib/formularios';
 
 interface Publico {
   tipo: TipoForm; empresa: string; marca: Marca | null; titulo: string; data_evento: string | null; cliente: string | null;
-  segmento: string | null; respondido: boolean; cedo: boolean;
+  segmento: string | null; atual: Atual | null; respondido: boolean; cedo: boolean;
 }
 
 const campo = 'w-full rounded-xl border border-zinc-300 bg-white px-4 py-3 text-base text-zinc-900 placeholder-zinc-400 focus:outline-none focus:ring-2 focus:ring-pink-200 focus:border-[#d6006f]';
 const rotulo = 'mb-1 block text-sm font-semibold text-zinc-800';
 
-/** O visitante só abre este formulário (pelo código do link) e envia as respostas. Nenhum dado já cadastrado volta para ele. */
+/** O visitante só abre este formulário (pelo código do link) e envia as respostas. Ele recebe de volta apenas os dados da festa já cadastrados (endereço, horários, tema, homenageado, nº de pessoas e faixa etária) para conferir e corrigir; nunca CPF, nascimento nem filhos. */
 export function FormularioPublico({ token }: { token: string }) {
   const [o, setO] = useState<Publico | null | undefined>(undefined); // undefined = carregando, null = indisponível
   const [enviado, setEnviado] = useState(false);
@@ -76,7 +77,7 @@ export function FormularioPublico({ token }: { token: string }) {
                 <p className="mt-1 text-zinc-600">Volte a abrir este link a partir de {o.data_evento ? formatDateBR(o.data_evento) : 'o dia da festa'}.</p>
               </div>
             ) : o.tipo === 'pos_sinal' ? <PosSinal token={token} o={o} cor={cor} onEnviado={() => setEnviado(true)} />
-              : o.tipo === 'pos_festa' ? <PosFesta token={token} empresa={nome} cor={cor} onEnviado={() => setEnviado(true)} />
+              : o.tipo === 'pos_festa' ? <PosFesta token={token} empresa={nome} segmento={o.segmento} cor={cor} onEnviado={() => setEnviado(true)} />
               : <Monitor token={token} empresa={nome} cor={cor} onEnviado={() => setEnviado(true)} />}
           </div>
         )}
@@ -108,10 +109,14 @@ function Enviar({ enviando, erro, cor, rotuloBotao = 'Enviar respostas' }: { env
 interface Filho { nome: string; nascimento: string; gosta: string }
 
 function PosSinal({ token, o, cor, onEnviado }: { token: string; o: Publico; cor: string; onEnviado: () => void }) {
+  const inicial = valoresIniciais(o.atual);
+  const temLocal = inicial.local !== '';
   const [f, setF] = useState({
-    rua: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '', horario: '', horario_fim: '', tema: '', homenageado: '', homenageado_nasc: '',
-    criancas: '', faixa_etaria: '', dor_desejo: '',
+    rua: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '', homenageado_nasc: '', dor_desejo: '',
+    local: inicial.local, horario: inicial.horario, horario_fim: inicial.horario_fim, tema: inicial.tema, homenageado: inicial.homenageado,
+    criancas: inicial.criancas, faixa_etaria: inicial.faixa_etaria,
   });
+  const comFilhos = mostraFilhos(o.segmento, f.faixa_etaria);
   const [filhos, setFilhos] = useState<Filho[]>([{ nome: '', nascimento: '', gosta: '' }]);
   const [usaCpf, setUsaCpf] = useState(false);
   const [cpf, setCpf] = useState('');
@@ -125,11 +130,11 @@ function PosSinal({ token, o, cor, onEnviado }: { token: string; o: Publico; cor
     setErro('');
     const digitos = soDigitos(cpf);
     if (usaCpf && digitos && !cpfValido(digitos)) { setErro('CPF inválido. Confira os números ou desmarque a opção.'); return; }
-    const dados: Record<string, unknown> = {};
-    for (const [k, v] of Object.entries(f)) { if (v.trim() && k !== 'criancas') dados[k] = v.trim(); }
-    if (f.criancas.trim()) dados.criancas = Math.max(0, Math.floor(Number(f.criancas)) || 0);
+    const dados: Record<string, unknown> = soMudancas(f, inicial);
+    if ('criancas' in dados) dados.criancas = Math.max(0, Math.floor(Number(f.criancas)) || 0);
+    if (temLocal) { for (const k of ['rua', 'numero', 'complemento', 'bairro', 'cidade', 'uf']) delete dados[k]; } else delete dados.local;
     if (!ehAniversario(o.segmento)) delete dados.homenageado_nasc;
-    const kids = filhos.filter(k => k.nome.trim()).map(k => ({ nome: k.nome.trim(), nascimento: k.nascimento || undefined, gosta: k.gosta.trim() || undefined }));
+    const kids = !comFilhos ? [] : filhos.filter(k => k.nome.trim()).map(k => ({ nome: k.nome.trim(), nascimento: k.nascimento || undefined, gosta: k.gosta.trim() || undefined }));
     if (kids.length) dados.filhos = kids;
     if (usaCpf && digitos) { dados.cpf = digitos; dados.cpf_consentimento = true; }
     if (Object.keys(dados).length === 0) { setErro('Preencha pelo menos um campo para enviar.'); return; }
@@ -142,12 +147,19 @@ function PosSinal({ token, o, cor, onEnviado }: { token: string; o: Publico; cor
   return (
     <form onSubmit={submeter} className="space-y-5" data-testid="form-pos-sinal-publico">
       <Aviso>
-        <strong>O que pedimos e para quê:</strong> endereço, horários, tema e quantidade de crianças servem para planejar a festa; nomes, nascimento e gostos
-        dos filhos servem para preparar as atividades e para lembrar de você no próximo aniversário. Tudo fica só com a {o.empresa}. Nenhum campo é obrigatório.
+        <strong>O que pedimos e para quê:</strong> {avisoDados(o.segmento, f.faixa_etaria, o.empresa)}
       </Aviso>
+      {o.atual && Object.values(o.atual).some(v => v != null && v !== '') && (
+        <p className="rounded-2xl bg-sky-50 p-3 text-sm text-sky-900" data-testid="formulario-preenchido">
+          Já deixamos preenchido o que a {o.empresa} tem anotado. Confira e corrija só o que estiver diferente.
+        </p>
+      )}
 
       <section className="space-y-3 rounded-3xl border border-zinc-200 bg-white p-5">
         <h2 className="font-bold">Onde será a festa</h2>
+        {temLocal ? (
+          <div><label htmlFor="f-local" className={rotulo}>Endereço da festa</label><textarea id="f-local" className={`${campo} min-h-20`} maxLength={200} value={f.local} onChange={e => set('local', e.target.value)} /></div>
+        ) : (<>
         <div><label htmlFor="f-rua" className={rotulo}>Rua</label><input id="f-rua" className={campo} maxLength={120} value={f.rua} onChange={e => set('rua', e.target.value)} autoComplete="street-address" /></div>
         <div className="grid grid-cols-2 gap-3">
           <div><label htmlFor="f-numero" className={rotulo}>Número</label><input id="f-numero" className={campo} maxLength={20} value={f.numero} onChange={e => set('numero', e.target.value)} /></div>
@@ -159,6 +171,7 @@ function PosSinal({ token, o, cor, onEnviado }: { token: string; o: Publico; cor
           <div><label htmlFor="f-uf" className={rotulo}>UF</label>
             <select id="f-uf" className={campo} value={f.uf} onChange={e => set('uf', e.target.value)}><option value="">—</option>{UFS.map(u => <option key={u}>{u}</option>)}</select></div>
         </div>
+        </>)}
       </section>
 
       <section className="space-y-3 rounded-3xl border border-zinc-200 bg-white p-5">
@@ -168,20 +181,20 @@ function PosSinal({ token, o, cor, onEnviado }: { token: string; o: Publico; cor
           <div><label htmlFor="f-fim" className={rotulo}>Termina às</label><input id="f-fim" type="time" className={campo} value={f.horario_fim} onChange={e => set('horario_fim', e.target.value)} /></div>
         </div>
         <div><label htmlFor="f-tema" className={rotulo}>Tema</label><input id="f-tema" className={campo} maxLength={80} value={f.tema} onChange={e => set('tema', e.target.value)} /></div>
-        <div><label htmlFor="f-home" className={rotulo}>Quem é o homenageado?</label><input id="f-home" className={campo} maxLength={80} value={f.homenageado} onChange={e => set('homenageado', e.target.value)} /></div>
+        <div><label htmlFor="f-home" className={rotulo}>{rotuloHomenageado(o.segmento)}</label><input id="f-home" className={campo} maxLength={80} value={f.homenageado} onChange={e => set('homenageado', e.target.value)} /></div>
         {ehAniversario(o.segmento) && (
           <div><label htmlFor="f-hnasc" className={rotulo}>Nascimento do homenageado</label><input id="f-hnasc" type="date" max={hoje} className={campo} value={f.homenageado_nasc} onChange={e => set('homenageado_nasc', e.target.value)} /></div>
         )}
         <div className="grid grid-cols-2 gap-3">
-          <div><label htmlFor="f-criancas" className={rotulo}>Quantas crianças?</label><input id="f-criancas" type="number" min={0} max={1000} inputMode="numeric" className={campo} value={f.criancas} onChange={e => set('criancas', e.target.value)} /></div>
-          <div><label htmlFor="f-faixa" className={rotulo}>Faixa etária</label>
+          <div><label htmlFor="f-criancas" className={rotulo}>{rotuloQuantidade(o.segmento, f.faixa_etaria)}</label><input id="f-criancas" type="number" min={0} max={1000} inputMode="numeric" className={campo} value={f.criancas} onChange={e => set('criancas', e.target.value)} /></div>
+          <div><label htmlFor="f-faixa" className={rotulo}>Faixa etária da festa</label>
             <select id="f-faixa" className={campo} value={f.faixa_etaria} onChange={e => set('faixa_etaria', e.target.value)}><option value="">—</option>{FAIXAS_ETARIAS.map(x => <option key={x}>{x}</option>)}</select></div>
         </div>
         <div><label htmlFor="f-dor" className={rotulo}>O que é mais importante para você nesta festa?</label>
-          <textarea id="f-dor" className={`${campo} min-h-24`} maxLength={1000} value={f.dor_desejo} onChange={e => set('dor_desejo', e.target.value)} placeholder="Ex.: as crianças bem entretidas, pouca bagunça, algo diferente..." /></div>
+          <textarea id="f-dor" className={`${campo} min-h-24`} maxLength={1000} value={f.dor_desejo} onChange={e => set('dor_desejo', e.target.value)} placeholder={placeholderImportante(o.segmento)} /></div>
       </section>
 
-      <section className="space-y-3 rounded-3xl border border-zinc-200 bg-white p-5">
+      {comFilhos && <section className="space-y-3 rounded-3xl border border-zinc-200 bg-white p-5" data-testid="secao-filhos">
         <h2 className="font-bold">Seus filhos</h2>
         <p className="text-sm text-zinc-600">Conte quem são e do que gostam. Podemos usar para deixar as brincadeiras mais especiais e lembrar do próximo aniversário.</p>
         {filhos.map((k, i) => (
@@ -197,7 +210,7 @@ function PosSinal({ token, o, cor, onEnviado }: { token: string; o: Publico; cor
         {filhos.length < 10 && (
           <button type="button" onClick={() => setFilhos(l => [...l, { nome: '', nascimento: '', gosta: '' }])} data-testid="filho-adicionar" className="inline-flex items-center gap-1 rounded-xl border border-zinc-300 px-3 py-2 text-sm font-semibold"><Plus className="h-4 w-4" /> Adicionar outro filho</button>
         )}
-      </section>
+      </section>}
 
       <section className="space-y-3 rounded-3xl border border-zinc-200 bg-white p-5">
         <label className="flex items-start gap-2 text-sm">
@@ -212,7 +225,7 @@ function PosSinal({ token, o, cor, onEnviado }: { token: string; o: Publico; cor
   );
 }
 
-function PosFesta({ token, empresa, cor, onEnviado }: { token: string; empresa: string; cor: string; onEnviado: () => void }) {
+function PosFesta({ token, empresa, segmento, cor, onEnviado }: { token: string; empresa: string; segmento: string | null; cor: string; onEnviado: () => void }) {
   const [nota, setNota] = useState(0);
   const [gostou, setGostou] = useState('');
   const [melhorar, setMelhorar] = useState('');
@@ -244,7 +257,7 @@ function PosFesta({ token, empresa, cor, onEnviado }: { token: string; empresa: 
       </section>
       <Aviso>
         <strong>Seus dados:</strong> sua nota e seus comentários ficam com a {empresa} para melhorar as próximas festas e para entrar em contato no futuro
-        (por exemplo, lembrar do próximo aniversário). Não são divulgados com o seu nome. Você pode pedir a exclusão quando quiser.
+        {perfilFesta(segmento) === 'infantil' ? '(por exemplo, lembrar do próximo aniversário)' : '(por exemplo, lembrar de você numa próxima festa)'}. Não são divulgados com o seu nome. Você pode pedir a exclusão quando quiser.
       </Aviso>
       <Enviar enviando={enviando} erro={erro} cor={cor} />
     </form>

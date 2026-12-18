@@ -99,6 +99,53 @@ test.describe('Formulários por link', () => {
     await ctx.close();
   });
 
+  test('festa de casamento: sem filhos nem "criança", e já vem preenchida com o que a empresa cadastrou', async ({ browser }) => {
+    const emp = await criarEmpresa();
+    const f = await festa(emp.id, { segmento: 'Casamento', local: 'Salão Aurora, Jundiaí/SP', horario: '19:00', tema: 'Rústico', criancas: 80 });
+    const { data: fo } = await admin().from('crm_formularios').insert({ empresa_id: emp.id, negocio_id: f.negocio, tipo: 'pos_sinal' }).select('token').single();
+
+    const { ctx, page: cliente } = await visitante(browser);
+    await cliente.goto(`http://localhost:${PORTA}/f/${fo!.token}`);
+    const pag = cliente.getByTestId('pagina-formulario');
+    await expect(cliente.getByTestId('formulario-preenchido')).toBeVisible();
+    await expect(cliente.getByLabel('Endereço da festa')).toHaveValue('Salão Aurora, Jundiaí/SP');
+    await expect(cliente.getByLabel('Começa às')).toHaveValue('19:00');
+    await expect(cliente.getByLabel('Tema')).toHaveValue('Rústico');
+    await expect(cliente.getByLabel('Quantas pessoas, aproximadamente?')).toHaveValue('80');
+    await expect(cliente.getByLabel('Quem são os noivos?')).toBeVisible();
+    await expect(cliente.getByTestId('secao-filhos')).toHaveCount(0);
+    await expect(pag).not.toContainText(/crian|filho/i);
+    // CPF e nascimento nunca voltam para o visitante
+    await expect(pag).not.toContainText('Faixa etária (cliente)');
+
+    // só o que o cliente mudou é enviado: o endereço igual não gera conflito, o horário novo sim
+    await cliente.getByLabel('Termina às').fill('02:00');
+    await cliente.getByLabel('Começa às').fill('20:00');
+    await cliente.getByLabel('Quem são os noivos?').fill('Ana e Beto');
+    await cliente.getByTestId('formulario-enviar').click();
+    await expect(cliente.getByTestId('formulario-enviado')).toBeVisible();
+    const { data: neg } = await admin().from('crm_negocios').select('local, horario, horario_fim, homenageado').eq('id', f.negocio).single();
+    expect(neg).toMatchObject({ local: 'Salão Aurora, Jundiaí/SP', horario: '19:00:00', horario_fim: '02:00:00', homenageado: 'Ana e Beto' });
+    const { data: form } = await admin().from('crm_formularios').select('conflitos').eq('negocio_id', f.negocio).eq('tipo', 'pos_sinal').single();
+    expect(form!.conflitos).toEqual({ horario: '20:00' });
+    await ctx.close();
+  });
+
+  test('aniversário adulto: escolher "Adultos" esconde a seção de filhos; endereço sem cadastro usa os campos separados', async ({ browser }) => {
+    const emp = await criarEmpresa();
+    const f = await festa(emp.id);
+    const { data: fo } = await admin().from('crm_formularios').insert({ empresa_id: emp.id, negocio_id: f.negocio, tipo: 'pos_sinal' }).select('token').single();
+    const { ctx, page: cliente } = await visitante(browser);
+    await cliente.goto(`http://localhost:${PORTA}/f/${fo!.token}`);
+    await expect(cliente.getByTestId('secao-filhos')).toBeVisible();
+    await expect(cliente.getByLabel('Quantas crianças?')).toBeVisible();
+    await expect(cliente.getByLabel('Rua')).toBeVisible();
+    await cliente.getByLabel('Faixa etária da festa').selectOption('Adultos');
+    await expect(cliente.getByTestId('secao-filhos')).toHaveCount(0);
+    await expect(cliente.getByLabel('Quantas pessoas, aproximadamente?')).toBeVisible();
+    await ctx.close();
+  });
+
   test('CPF só entra com consentimento e CPF válido', async ({ page, browser, context }) => {
     await context.grantPermissions(['clipboard-read', 'clipboard-write']);
     const emp = await criarEmpresa();
