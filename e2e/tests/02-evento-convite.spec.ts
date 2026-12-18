@@ -106,7 +106,7 @@ test.describe('Limite de vagas', () => {
 
     const e = await evento(ev.id);
     expect(e).toMatchObject({ vagas_confirmadas: 1, status: 'preenchido' });
-    expect(await statusConvite(ev.id, r2.profissional_id)).toBe('pendente');
+    expect(await statusConvite(ev.id, r2.profissional_id)).toBe('expirado');   // a vaga encheu: o convite expira (volta a pendente se a vaga reabrir)
 
     await ctx1.close();
     await ctx2.close();
