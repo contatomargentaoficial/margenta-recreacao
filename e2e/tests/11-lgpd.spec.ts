@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { SENHA, admin, criarEmpresa, criarRecreador, criarTalento, emailUnico, unico } from '../helpers/banco';
-import { entrarComoEmpresa, entrarComoRecreador, preencherDadosEmpresa } from '../helpers/telas';
+import { entrarComoEmpresa, entrarComoRecreador } from '../helpers/telas';
 
 test.describe('LGPD: aceite, meus dados e exclusão de conta', () => {
   test('cadastro exige o aceite e registra data e versão', async ({ page }) => {
@@ -9,9 +9,9 @@ test.describe('LGPD: aceite, meus dados e exclusão de conta', () => {
     await page.goto('/login/empresa?modo=cadastrar');
     await page.locator('#nome').fill('Ana');
     await page.locator('#empresa').fill(empresa);
-    await preencherDadosEmpresa(page);
     await page.locator('#email').fill(email);
     await page.locator('#senha').fill(SENHA);
+    await page.locator('#senha2').fill(SENHA);
     await page.getByRole('button', { name: 'Criar conta grátis' }).click();
     await expect(page.getByText(/marque que leu e aceita/)).toBeVisible();
     await expect(page).toHaveURL(/login\/empresa/);
@@ -68,6 +68,8 @@ test.describe('LGPD: aceite, meus dados e exclusão de conta', () => {
   test('empresa exclui a conta e leva os eventos junto', async ({ page }) => {
     const emp = await criarEmpresa();
     await entrarComoEmpresa(page, emp.email);
+    // "Meus dados e privacidade" fica em Configuração > Cadastro da empresa
+    await page.goto('/proprietario/crm?aba=cadastro');
     await page.getByTestId('excluir-conta').click();
     await page.getByTestId('confirmar-exclusao').fill('excluir');
     await page.getByTestId('confirmar-excluir-conta').click();

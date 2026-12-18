@@ -14,9 +14,11 @@ test.describe('Menu do CRM', () => {
 
     await page.getByRole('button', { name: 'Configuração', exact: true }).click();
     await expect(page.getByTestId('config-servicos')).toHaveAttribute('aria-pressed', 'true');
-    await expect(page.locator('#pix-chave')).toBeVisible();
     await page.getByTestId('config-cadastro').click();
     await expect(page.getByTestId('marca-card')).toBeVisible();
+    // Pix e "Meus dados e privacidade" ficam junto do cadastro da empresa
+    await expect(page.locator('#pix-chave')).toBeVisible();
+    await expect(page.getByTestId('meus-dados')).toBeVisible();
     await page.getByTestId('config-assinatura').click();
     await expect(page.getByTestId('aba-assinatura')).toContainText('Meus pagamentos');
 

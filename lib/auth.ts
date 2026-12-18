@@ -24,16 +24,7 @@ export interface CadastroProprietario extends CadastroBase {
   tipo: 'proprietario';
   empresa_nome: string;
   aceite_versao: string;
-  // CPF/CNPJ e endereço (só dígitos em documento/cep); o banco grava em empresa_dados
-  doc_tipo: 'cpf' | 'cnpj';
-  documento: string;
-  cep: string;
-  logradouro: string;
-  numero: string;
-  complemento: string;
-  bairro: string;
-  cidade: string;
-  uf: string;
+  // CPF/CNPJ e endereço não são mais pedidos no cadastro: vêm no primeiro acesso (popup) e ficam em empresa_dados
 }
 
 export interface CadastroRecreador extends CadastroBase {
@@ -69,6 +60,24 @@ export async function cadastrar(dados: DadosCadastro) {
   if (error) throw error;
   // Sem sessão = o projeto exige confirmação por e-mail
   return { precisaConfirmarEmail: !data.session, user: data.user };
+}
+
+/** Cadastro simples da empresa: só nome da empresa, nome do proprietário, e-mail e senha. */
+export interface CadastroEmpresaSimples { email: string; senha: string; nome: string; empresa_nome: string; aceite_versao: string }
+
+/** Entrar/cadastrar com a conta Google. Volta para a tela de login da empresa, que termina o cadastro. */
+export async function entrarComGoogle(tipo: TipoUsuario = 'proprietario') {
+  const { error } = await supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: `${window.location.origin}${rotaLogin(tipo)}` },
+  });
+  if (error) throw error;
+}
+
+/** Conta Google sem perfil ainda: cria o perfil de empresa (nome da empresa + aceite dos termos). */
+export async function criarPerfilEmpresaGoogle(nome: string, empresaNome: string, aceiteVersao: string) {
+  const { error } = await supabase.rpc('criar_perfil_empresa_google', { p_nome: nome, p_empresa_nome: empresaNome, p_aceite_versao: aceiteVersao });
+  if (error) throw error;
 }
 
 export async function entrar(email: string, senha: string) {
@@ -112,6 +121,8 @@ export function traduzirErroAuth(err: unknown): string {
   const msg = err instanceof Error ? err.message : String(err);
   if (MENSAGENS[msg]) return MENSAGENS[msg];
   if (/rate limit/i.test(msg)) return 'Muitas tentativas. Aguarde alguns minutos e tente de novo.';
+  if (msg.includes('EMPRESA_NOME_INVALIDO')) return 'Informe o nome da empresa (de 2 a 120 letras).';
+  if (msg.includes('PERFIL_JA_EXISTE')) return 'Esta conta já tem cadastro. Entre normalmente.';
   if (/password/i.test(msg)) return 'Senha inválida: use pelo menos 6 caracteres.';
   return msg || 'Não foi possível concluir. Tente novamente.';
 }

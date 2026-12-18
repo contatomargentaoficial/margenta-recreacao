@@ -57,7 +57,11 @@ export function daquiADias(n: number): string {
 export interface Empresa { id: string; email: string; nome: string; empresa_nome: string }
 export interface Recreador { user_id: string; profissional_id: string; email: string; nome: string }
 
-export async function criarEmpresa(): Promise<Empresa> {
+/**
+ * Cria uma empresa de teste. Por padrão ela já tem o cadastro completo (CNPJ, endereço e consentimento),
+ * para o popup de primeiro acesso não cobrir a tela dos outros testes. `semCadastro` cria como empresa nova.
+ */
+export async function criarEmpresa(opcoes: { semCadastro?: boolean } = {}): Promise<Empresa> {
   const email = emailUnico('empresa');
   const empresa_nome = unico('Empresa Teste');
   const nome = 'Dona Teste';
@@ -68,6 +72,13 @@ export async function criarEmpresa(): Promise<Empresa> {
     user_metadata: { tipo: 'proprietario', nome, empresa_nome },
   });
   if (error) throw error;
+  if (!opcoes.semCadastro) {
+    const { error: e2 } = await admin().from('empresa_dados').insert({
+      empresa_id: data.user.id, doc_tipo: 'cnpj', documento: gerarCNPJ(), cep: '01001000', logradouro: 'Praça da Sé', numero: '1',
+      cidade: 'São Paulo', uf: 'SP', consentimento_em: new Date().toISOString(), consentimento_versao: 'teste',
+    });
+    if (e2) throw e2;
+  }
   return { id: data.user.id, email, nome, empresa_nome };
 }
 

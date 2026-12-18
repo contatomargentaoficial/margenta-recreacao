@@ -1,6 +1,6 @@
 'use client';
 
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ImagePlus } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
@@ -8,15 +8,43 @@ import { Card } from '@/components/ui/Card';
 import { supabase } from '@/lib/supabase';
 import { mensagemErroCrm } from '@/lib/crm';
 import { subir } from '@/lib/arquivos';
+import { DadosEmpresaCampos } from '@/components/DadosEmpresaCampos';
+import { ConsentimentoDados } from '@/components/ConsentimentoDados';
+import { PixCampos, erroPix, type PixForm } from '@/components/crm/PixCampos';
+import { DADOS_EMPRESA_VAZIO, erroDadosEmpresa, type DadosEmpresa } from '@/lib/documentos';
+import { VERSAO_CONSENTIMENTO_DADOS } from '@/lib/lgpd';
+import { formatDateBR } from '@/lib/utils';
+import type { PixEmpresa } from '@/lib/parcelas';
 import { BUCKET_LOGO, COR_PADRAO, contatosDa, corDoTexto, corValida, reduzirLogo, urlLogo, type Marca } from '@/lib/marca';
 
 const campo = 'w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-gray-900';
 const vazia: Marca = { nome: null, logo_path: null, cor: COR_PADRAO, telefone: null, email: null, site: null, instagram: null, endereco: null, documento: null, rodape: null };
 
 /** Marca da empresa: logo, cor e contatos que aparecem no orçamento (PDF e link do cliente). */
-export function MarcaCard({ empresaId, empresa, marca, somenteLeitura, onSalvo }: {
-  empresaId: string; empresa: string; marca: Marca | null; somenteLeitura: boolean; onSalvo: () => void;
+export function MarcaCard({ empresaId, empresa, marca, pix, somenteLeitura, onSalvo }: {
+  empresaId: string; empresa: string; marca: Marca | null; pix: PixEmpresa | null; somenteLeitura: boolean; onSalvo: () => void;
 }) {
+  const [pixForm, setPixForm] = useState<PixForm>({ chave: pix?.chave ?? '', nome: pix?.nome ?? '', cidade: pix?.cidade ?? '' });
+  const [dados, setDados] = useState<DadosEmpresa>(DADOS_EMPRESA_VAZIO);
+  const [consentimento, setConsentimento] = useState<{ em: string | null; versao: string | null }>({ em: null, versao: null });
+  const [aceito, setAceito] = useState(false);
+  const [dadosCarregados, setDadosCarregados] = useState(false);
+  // Dados cadastrais (CPF/CNPJ e endereço) ficam em tabela própria; aqui a empresa vê e corrige os dela.
+  useEffect(() => {
+    let ativo = true;
+    supabase.from('empresa_dados').select('doc_tipo, documento, cep, logradouro, numero, complemento, bairro, cidade, uf, consentimento_em, consentimento_versao')
+      .eq('empresa_id', empresaId).maybeSingle().then(({ data }) => {
+        if (!ativo) return;
+        if (data) {
+          const { consentimento_em, consentimento_versao, ...d } = data as DadosEmpresa & { consentimento_em: string | null; consentimento_versao: string | null };
+          setDados({ ...d, complemento: d.complemento ?? '', bairro: d.bairro ?? '' });
+          setConsentimento({ em: consentimento_em, versao: consentimento_versao });
+          setAceito(!!consentimento_em);
+        }
+        setDadosCarregados(true);
+      });
+    return () => { ativo = false; };
+  }, [empresaId]);
   const [f, setF] = useState<Marca>(marca ?? vazia);
   const [enviando, setEnviando] = useState(false);
   const [salvando, setSalvando] = useState(false);
@@ -44,17 +72,43 @@ export function MarcaCard({ empresaId, empresa, marca, somenteLeitura, onSalvo }
     e.preventDefault();
     if (!/^#[0-9a-fA-F]{6}$/.test(f.cor)) { toast.error('Escolha uma cor válida.'); return; }
     const vazioNull = (s: string | null) => (s?.trim() ? s.trim() : null);
+    // Tudo no mesmo Salvar: validar antes de gravar qualquer coisa
+    const erroDoPix = erroPix(pixForm);
+    if (erroDoPix) { toast.error(erroDoPix); return; }
+    const temDados = dados.documento.trim() !== '';
+    if (temDados) {
+      const erroDados = erroDadosEmpresa(dados);
+      if (erroDados) { toast.error(erroDados); return; }
+      if (!aceito) { toast.error('Para guardar o CPF/CNPJ e o endereço, marque a caixa de consentimento.'); return; }
+    }
     setSalvando(true);
     const { error } = await supabase.from('crm_marca').upsert({
       empresa_id: empresaId, nome: vazioNull(f.nome), logo_path: f.logo_path, cor: f.cor, telefone: vazioNull(f.telefone), email: vazioNull(f.email), site: vazioNull(f.site),
       instagram: vazioNull(f.instagram), endereco: vazioNull(f.endereco), documento: vazioNull(f.documento), rodape: vazioNull(f.rodape),
       atualizado_em: new Date().toISOString(),
     });
+    if (error) { setSalvando(false); toast.error(mensagemErroCrm(error, 'Não foi possível salvar a marca.')); return; }
+    // Pix: três campos preenchidos salvam; os três em branco tiram o Pix
+    const pixNovo = { chave: pixForm.chave.trim(), nome: pixForm.nome.trim(), cidade: pixForm.cidade.trim() };
+    const erroPixBanco = pixNovo.chave
+      ? (await supabase.from('crm_pix').upsert({ empresa_id: empresaId, ...pixNovo, atualizado_em: new Date().toISOString() })).error
+      : pix ? (await supabase.from('crm_pix').delete().eq('empresa_id', empresaId)).error : null;
+    if (erroPixBanco) { setSalvando(false); toast.error(mensagemErroCrm(erroPixBanco, 'A marca foi salva, mas não foi possível salvar o Pix.')); return; }
+    if (temDados) {
+      const { error: erroDadosBanco } = await supabase.rpc('salvar_cadastro_empresa', {
+        p_doc_tipo: dados.doc_tipo, p_documento: dados.documento, p_cep: dados.cep, p_logradouro: dados.logradouro, p_numero: dados.numero,
+        p_complemento: dados.complemento, p_bairro: dados.bairro, p_cidade: dados.cidade, p_uf: dados.uf, p_consentimento_versao: VERSAO_CONSENTIMENTO_DADOS,
+      });
+      if (erroDadosBanco) {
+        setSalvando(false);
+        toast.error(/DOCUMENTO_JA_CADASTRADO/.test(erroDadosBanco.message) ? 'Este CPF/CNPJ já está cadastrado em outra conta. Fale com o suporte Margenta.' : 'A marca e o Pix foram salvos, mas não foi possível salvar os dados da empresa.');
+        return;
+      }
+    }
     setSalvando(false);
-    if (error) { toast.error(mensagemErroCrm(error, 'Não foi possível salvar a marca.')); return; }
     // Logo antiga sai do armazenamento (melhor esforço).
     if (marca?.logo_path && marca.logo_path !== f.logo_path) await supabase.storage.from(BUCKET_LOGO).remove([marca.logo_path]);
-    toast.success('Marca salva. Os próximos orçamentos já saem com ela.');
+    toast.success('Cadastro salvo. Os próximos orçamentos já saem com a marca nova.');
     onSalvo();
   };
 
@@ -123,7 +177,22 @@ export function MarcaCard({ empresaId, empresa, marca, somenteLeitura, onSalvo }
           <label htmlFor="marca-rodape" className="mb-1 block text-sm font-semibold text-gray-700">Mensagem no rodapé (opcional)</label>
           <textarea id="marca-rodape" className={`${campo} min-h-16`} maxLength={300} placeholder="Ex.: Obrigado pela confiança! Vamos fazer uma festa inesquecível." disabled={somenteLeitura} value={f.rodape ?? ''} onChange={e => set('rodape', e.target.value)} />
         </div>
-        {!somenteLeitura && <div className="sm:col-span-2"><Button type="submit" size="sm" isLoading={salvando} data-testid="marca-salvar">Salvar marca</Button></div>}
+
+        <div className="sm:col-span-2 mt-2 border-t border-gray-100 pt-4" data-testid="cadastro-dados">
+          <h3 className="text-lg font-bold text-gray-900">Dados da empresa</h3>
+          <p className="mb-3 text-sm text-gray-600">CPF ou CNPJ e endereço. Só a sua empresa e a equipe da Margenta veem. Não aparecem no orçamento.</p>
+          {dadosCarregados && <DadosEmpresaCampos valor={dados} onChange={setDados} />}
+        </div>
+        <div className="sm:col-span-2 mt-2 border-t border-gray-100 pt-4" data-testid="pix-card">
+          <h3 className="text-lg font-bold text-gray-900">Seu Pix para receber</h3>
+          <p className="mb-3 text-sm text-gray-600">Quando o cliente aceita o orçamento, ele vê o sinal com o Pix copia e cola. O dinheiro vai direto para a sua conta; você marca como pago quando chegar. Deixe os três campos em branco para não usar Pix.</p>
+          <PixCampos valor={pixForm} onChange={setPixForm} somenteLeitura={somenteLeitura} />
+        </div>
+        <div className="sm:col-span-2">
+          <ConsentimentoDados marcado={aceito} onChange={setAceito} desabilitado={somenteLeitura}
+            registro={consentimento.em ? `Consentimento dado em ${formatDateBR(consentimento.em.slice(0, 10))} (texto ${consentimento.versao}).` : null} />
+        </div>
+        {!somenteLeitura && <div className="sm:col-span-2"><Button type="submit" size="sm" isLoading={salvando} data-testid="marca-salvar">Salvar cadastro</Button></div>}
       </form>
     </Card>
   );
