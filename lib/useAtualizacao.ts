@@ -4,7 +4,7 @@ import { useEffect, useRef, useState, type Dispatch, type SetStateAction } from 
 import { criarAtualizador, gravarSalvo, lerSalvo, INTERVALO_PADRAO } from '@/lib/atualizar';
 
 /** Refaz `buscar` a cada `intervalo` ms com a tela visível e ao voltar para a aba. Use uma busca silenciosa (sem "Carregando…"). */
-export function useAtualizacao(buscar: () => void | Promise<unknown>, intervalo = INTERVALO_PADRAO, ativo = true) {
+export function useAtualizacao(buscar: () => void | PromiseLike<unknown>, intervalo = INTERVALO_PADRAO, ativo = true) {
   const ref = useRef(buscar);
   useEffect(() => { ref.current = buscar; });
   useEffect(() => {

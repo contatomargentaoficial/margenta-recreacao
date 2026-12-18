@@ -13,7 +13,7 @@ export interface AmbienteAtualizacao {
 
 export const INTERVALO_PADRAO = 15000;
 
-export function criarAtualizador(buscar: () => void | Promise<unknown>, amb: AmbienteAtualizacao, intervalo = INTERVALO_PADRAO): () => void {
+export function criarAtualizador(buscar: () => void | PromiseLike<unknown>, amb: AmbienteAtualizacao, intervalo = INTERVALO_PADRAO): () => void {
   let rodando = false;
   const rodar = () => {
     if (!amb.visivel() || rodando) return;
