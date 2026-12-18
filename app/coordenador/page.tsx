@@ -10,6 +10,8 @@ import { AuthGuard, useSessao } from '@/components/auth/AuthGuard';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { AcompanhamentoEscala } from '@/components/AcompanhamentoEscala';
+import { EquipeLista, TIPO_ARRASTE } from '@/components/crm/EquipeLista';
+import { chamarEquipe } from '@/lib/chamarEquipe';
 import { supabase } from '@/lib/supabase';
 import { traduzirErro } from '@/lib/api';
 import { avisarRecreadores } from '@/lib/push';
@@ -63,6 +65,14 @@ function AppCoordenador() {
   const [relogio, setRelogio] = useState(agoraBR);
   useEffect(() => { const t = setInterval(() => setRelogio(agoraBR()), 60000); return () => clearInterval(t); }, []);
   const ativas = (festas ?? []).filter(f => !festaConcluida(f, relogio.hoje, relogio.hora));
+  const [sobre, setSobre] = useState<string | null>(null);
+  const chamar = async (prof: { id: string; nome: string }, festaId: string) => { await chamarEquipe('coordenador', prof, festaId); carregar(); };
+  const aoSoltar = (f: Festa) => (e: React.DragEvent) => {
+    e.preventDefault(); setSobre(null);
+    const bruto = e.dataTransfer.getData(TIPO_ARRASTE); if (!bruto) return;
+    if (f.status === 'cancelado') { toast.error('Esta festa foi cancelada.'); return; }
+    try { void chamar(JSON.parse(bruto) as { id: string; nome: string }, f.id); } catch { /* arraste de outra coisa */ }
+  };
 
   return (
     <div className="min-h-screen bg-gray-50 pb-20">
@@ -88,11 +98,14 @@ function AppCoordenador() {
           <p className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800" data-testid="coordenador-inativo">
             Você não está marcado como coordenador em nenhuma empresa. Fale com a empresa e volte ao seu app de recreador.
           </p>
-        ) : visao === 'acompanhamento' ? <AcompanhamentoEscala fonte="coordenador" />
+        ) : visao === 'acompanhamento' ? <AcompanhamentoEscala fonte="coordenador" comEquipe />
           : festas === null ? <p className="text-sm text-gray-500">Carregando…</p>
           : ativas.length === 0 ? <p className="text-center text-sm text-gray-500 py-10" data-testid="coordenador-sem-festas">Nenhuma festa marcada pela empresa por enquanto.</p>
           : ativas.map(f => (
-            <Card key={f.id} className="p-4 space-y-2" data-testid="coordenador-festa">
+            <Card key={f.id} data-testid="coordenador-festa"
+              onDragOver={(e: React.DragEvent) => { if (e.dataTransfer.types.includes(TIPO_ARRASTE)) { e.preventDefault(); setSobre(f.id); } }}
+              onDragLeave={() => setSobre(x => (x === f.id ? null : x))} onDrop={aoSoltar(f)}
+              className={`p-4 space-y-2 ${sobre === f.id ? 'ring-2 ring-indigo-400' : ''}`}>
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <h2 className="font-bold text-gray-900">{f.titulo}</h2>
@@ -106,6 +119,10 @@ function AppCoordenador() {
               {f.status !== 'cancelado' && <Button size="sm" onClick={() => setAberta(f)}><Users className="w-4 h-4" /> Escalar equipe</Button>}
             </Card>
           ))}
+        {ehCoordenador && visao === 'festas' && festas !== null && (
+          <EquipeLista fonte="coordenador" onChamar={chamar}
+            festas={ativas.filter(f => f.status !== 'cancelado').map(f => ({ id: f.id, titulo: f.titulo, rotulo: formatDiaSemanaBR(f.data_evento) }))} />
+        )}
       </main>
       {aberta && <ModalEscalar festa={aberta} meuProf={meuProf} onClose={() => { setAberta(null); carregar(); }} />}
     </div>

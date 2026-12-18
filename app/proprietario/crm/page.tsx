@@ -9,7 +9,6 @@ import { AuthGuard, useSessao } from '@/components/auth/AuthGuard';
 import { supabase } from '@/lib/supabase';
 import { CLIENTE_COLUNAS, FILHO_COLUNAS, NEGOCIO_COLUNAS, type Cliente, type EventoEscala, type Filho, type Negocio } from '@/lib/crm';
 import { ClientesTab } from '@/components/crm/ClientesTab';
-import { EquipeLista } from '@/components/crm/EquipeLista';
 import { AgendaTab } from '@/components/crm/AgendaTab';
 import { NotificacoesSino } from '@/components/NotificacoesSino';
 import { Funil } from '@/components/crm/Funil';
@@ -205,7 +204,7 @@ function Crm() {
             {aba === 'clientes' && <ClientesTab empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} eventos={eventos} filhos={filhos} resumos={resumos} recarregar={carregar} somenteLeitura={somenteLeitura} />}
             {aba === 'agenda' && <AgendaTab clientes={clientes} negocios={negocios} eventos={eventos} abrir={d => { setAba(d.aba); setDestacar(d.negocioId ?? null); }} />}
             {aba === 'equipe' && <EquipeTab linhas={caches} aguardando={aguardando} somenteLeitura={somenteLeitura} recarregar={carregar} />}
-            {aba === 'escalas' && <div className="space-y-4"><AcompanhamentoEscala fonte="empresa" /><EquipeLista /></div>}
+            {aba === 'escalas' && <AcompanhamentoEscala fonte="empresa" comEquipe />}
             {aba === 'financeiro' && <FinanceiroTab subInicial={inicio.fin} empresaId={user.id} negocios={negocios} clientes={clientes} caches={caches} somenteLeitura={somenteLeitura} />}
             {aba === 'vitrine' && <VitrineTab />}
           </>

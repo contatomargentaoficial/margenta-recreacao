@@ -5,6 +5,9 @@ import { useAtualizacao, useEstadoSalvo } from '@/lib/useAtualizacao';
 import { supabase } from '@/lib/supabase';
 import { traduzirErro } from '@/lib/api';
 import { ParticipantesEvento } from '@/components/crm/ParticipantesEvento';
+import { EquipeLista, TIPO_ARRASTE } from '@/components/crm/EquipeLista';
+import { chamarEquipe } from '@/lib/chamarEquipe';
+import { toast } from 'sonner';
 import { formatDiaSemanaBR, formatTimeBR } from '@/lib/utils';
 
 /** Uma festa com a situação da escala. Só contagens e datas: nenhum valor, cliente ou pagamento. */
@@ -34,7 +37,7 @@ export function etapaDaFesta(f: FestaAcomp, hoje: string): Etapa {
 function dataCurta(d: string): string { const [, m, dia] = d.split('-'); return `${dia}/${m}`; }
 
 /** Acompanhamento das escalas em quadro (colunas) ou tabela. Usado pela empresa e, só para ler, pelo coordenador. */
-export function AcompanhamentoEscala({ fonte, abrir }: { fonte: 'empresa' | 'coordenador'; abrir?: (id: string) => void }) {
+export function AcompanhamentoEscala({ fonte, abrir, comEquipe = false }: { fonte: 'empresa' | 'coordenador'; abrir?: (id: string) => void; /** Mostra a equipe restrita abaixo; arrastar um nome até a festa (ou "Chamar") envia o convite. */ comEquipe?: boolean }) {
   const [festas, setFestas] = useState<FestaAcomp[] | null>(null);
   const [erro, setErro] = useState('');
   const [modo, setModo] = useEstadoSalvo<'quadro' | 'tabela'>('acomp.modo', 'quadro');
@@ -51,13 +54,27 @@ export function AcompanhamentoEscala({ fonte, abrir }: { fonte: 'empresa' | 'coo
   useAtualizacao(() => buscar(true));
 
   const hoje = hojeBR();
+  const [sobre, setSobre] = useState<string | null>(null);
+
+  const chamar = useCallback(async (prof: { id: string; nome: string }, festaId: string) => { await chamarEquipe(fonte, prof, festaId); buscar(true); }, [fonte, buscar]);
+  const dropProps = (f: FestaAcomp) => !comEquipe ? {} : {
+    onDragOver: (e: React.DragEvent) => { if (e.dataTransfer.types.includes(TIPO_ARRASTE)) { e.preventDefault(); setSobre(f.id); } },
+    onDragLeave: () => setSobre(s => (s === f.id ? null : s)),
+    onDrop: (e: React.DragEvent) => {
+      e.preventDefault(); setSobre(null);
+      const bruto = e.dataTransfer.getData(TIPO_ARRASTE); if (!bruto) return;
+      if (f.data_evento < hoje) { toast.error('Esta festa já aconteceu.'); return; }
+      try { void chamar(JSON.parse(bruto) as { id: string; nome: string }, f.id); } catch { /* arraste de outra coisa */ }
+    },
+  };
   const lista = (festas ?? []).filter(f =>
     (!busca.trim() || `${f.titulo} ${f.localizacao}`.toLowerCase().includes(busca.trim().toLowerCase())) &&
     (!soPendentes || etapaDaFesta(f, hoje) === 'sem' || etapaDaFesta(f, hoje) === 'incompleta'));
 
   const cartao = (f: FestaAcomp) => (
     <div key={f.id} data-testid="acomp-festa" data-etapa={etapaDaFesta(f, hoje)}
-      className="rounded-xl bg-white border border-gray-200 p-3 space-y-1 text-sm">
+      {...dropProps(f)}
+      className={`rounded-xl bg-white border p-3 space-y-1 text-sm ${sobre === f.id ? 'border-indigo-500 ring-2 ring-indigo-200' : 'border-gray-200'}`}>
       <p className="font-semibold text-gray-900">{f.titulo}</p>
       <p className="text-xs text-gray-500">{formatDiaSemanaBR(f.data_evento)} · {dataCurta(f.data_evento)} · {formatTimeBR(f.hora_inicio)}</p>
       <p className="text-xs text-gray-700">
@@ -107,7 +124,7 @@ export function AcompanhamentoEscala({ fonte, abrir }: { fonte: 'empresa' | 'coo
               <thead className="bg-gray-50 text-left text-xs text-gray-500"><tr>
                 <th className="p-2">Festa</th><th className="p-2">Data</th><th className="p-2">Situação</th><th className="p-2">Confirmados</th><th className="p-2">Sem resposta</th><th className="p-2">Falta</th><th className="p-2">Última mudança</th></tr></thead>
               <tbody>{lista.map(f => (
-                <tr key={f.id} className="border-t border-gray-100" data-testid="acomp-linha">
+                <tr key={f.id} {...dropProps(f)} className={`border-t border-gray-100 ${sobre === f.id ? 'bg-indigo-50' : ''}`} data-testid="acomp-linha">
                   <td className="p-2 font-medium">{fonte === 'empresa'
                     ? <button type="button" onClick={() => setVendo(f)} data-testid="acomp-ver-equipe" className="text-left text-indigo-700 underline decoration-dotted underline-offset-2">{f.titulo}</button> : f.titulo}</td>
                   <td className="p-2 whitespace-nowrap">{dataCurta(f.data_evento)} · {formatTimeBR(f.hora_inicio)}</td>
@@ -120,6 +137,8 @@ export function AcompanhamentoEscala({ fonte, abrir }: { fonte: 'empresa' | 'coo
             </table>
           </div>
         )}
+      {comEquipe && <EquipeLista fonte={fonte} onChamar={chamar}
+        festas={(festas ?? []).filter(f => f.data_evento >= hoje && f.status !== 'cancelado').map(f => ({ id: f.id, titulo: f.titulo, rotulo: `${dataCurta(f.data_evento)} · ${formatTimeBR(f.hora_inicio)}` }))} />}
       {vendo && <ParticipantesEvento eventoId={vendo.id} titulo={vendo.titulo} passou={vendo.data_evento < hoje} onClose={() => setVendo(null)} />}
     </section>
   );
