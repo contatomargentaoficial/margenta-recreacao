@@ -147,7 +147,7 @@ function AppRecreador() {
             <h1 className="font-bold text-lg">Margenta Recreação</h1>
             <p className="text-xs text-indigo-100">Olá, {perfil.nome.split(' ')[0]}!</p>
           </div>
-          {souMonitor && <Link href="/monitor" data-testid="abrir-monitor" className="ml-auto mr-1 rounded-lg bg-white/15 px-3 py-2 text-xs font-semibold hover:bg-white/25">Painel de monitor</Link>}
+          {souMonitor && <Link href="/monitor" data-testid="abrir-monitor" className="ml-auto mr-1 rounded-lg bg-white/15 px-3 py-2 text-xs font-semibold hover:bg-white/25">Painel de coordenador</Link>}
           <button onClick={() => carregar()} className="p-2 rounded-lg hover:bg-white/10" aria-label="Atualizar" title="Atualizar">
             <RefreshCw className="w-5 h-5" />
           </button>

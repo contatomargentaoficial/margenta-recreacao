@@ -9,7 +9,7 @@ test.describe('Histórico e margem por cliente', () => {
     const { error } = await admin().from('crm_negocios').insert({ empresa_id: emp.id, cliente_id: c!.id, titulo: 'Festa da Rita', status: 'fechado', data_evento: daquiADias(10), valor: 900, sinal_valor: 0, sinal_pago: false, saldo_pago: false });
     expect(error).toBeNull();
     await entrarComoEmpresa(page, emp.email);
-    await page.goto('/proprietario/crm');
+    await page.goto('/proprietario/crm?aba=funil');
     await page.getByRole('button', { name: 'Lançar despesa em Festa da Rita' }).click();
     await page.getByLabel('Descrição da despesa').fill('Balões');
     await page.getByLabel('Valor da despesa (R$)').fill('35,50');

@@ -1,5 +1,6 @@
 'use client';
 
+import { agoraBR, festaConcluida } from '@/lib/festaConcluida';
 import { useCallback, useEffect, useState } from 'react';
 import { useAtualizacao, useEstadoSalvo } from '@/lib/useAtualizacao';
 import Link from 'next/link';
@@ -58,13 +59,17 @@ function AppMonitor() {
     return () => { vivo = false; };
   }, [aplicar]);
   useAtualizacao(carregar, 15000, !aberta);
+  // Festa concluída (passou do fim) sai da lista; o histórico fica no Acompanhamento.
+  const [relogio, setRelogio] = useState(agoraBR);
+  useEffect(() => { const t = setInterval(() => setRelogio(agoraBR()), 60000); return () => clearInterval(t); }, []);
+  const ativas = (festas ?? []).filter(f => !festaConcluida(f, relogio.hoje, relogio.hora));
 
   return (
     <div className="min-h-screen bg-gray-50 pb-20">
       <header className="bg-indigo-600 text-white sticky top-0 z-40 p-4 safe-top">
         <div className="flex items-start justify-between">
           <div>
-            <h1 className="font-bold text-lg">Monitor de evento</h1>
+            <h1 className="font-bold text-lg">Coordenador de evento</h1>
             <p className="text-xs text-indigo-100">Olá, {perfil.nome.split(' ')[0]}!{empresa && ` · ${empresa}`}</p>
           </div>
           <Link href="/recreador" className="p-2 rounded-lg hover:bg-white/10 text-xs font-semibold">Meu app de recreador</Link>
@@ -81,12 +86,12 @@ function AppMonitor() {
         {erro && <p className="rounded-xl bg-rose-50 border border-rose-200 p-3 text-sm text-rose-700" role="alert">{erro}</p>}
         {ehMonitor === false ? (
           <p className="rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800" data-testid="monitor-inativo">
-            Você não está marcado como monitor em nenhuma empresa. Fale com a empresa e volte ao seu app de recreador.
+            Você não está marcado como coordenador em nenhuma empresa. Fale com a empresa e volte ao seu app de recreador.
           </p>
         ) : visao === 'acompanhamento' ? <AcompanhamentoEscala fonte="monitor" />
           : festas === null ? <p className="text-sm text-gray-500">Carregando…</p>
-          : festas.length === 0 ? <p className="text-center text-sm text-gray-500 py-10" data-testid="monitor-sem-festas">Nenhuma festa marcada pela empresa por enquanto.</p>
-          : festas.map(f => (
+          : ativas.length === 0 ? <p className="text-center text-sm text-gray-500 py-10" data-testid="monitor-sem-festas">Nenhuma festa marcada pela empresa por enquanto.</p>
+          : ativas.map(f => (
             <Card key={f.id} className="p-4 space-y-2" data-testid="monitor-festa">
               <div className="flex items-start justify-between gap-2">
                 <div>

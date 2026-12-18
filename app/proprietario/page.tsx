@@ -592,7 +592,7 @@ function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void 
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [dispDia, setDispDia] = useState<Record<string, string>>({});
-  // Quem escalou/tirou cada pessoa (ações do monitor ficam registradas)
+  // Quem escalou/tirou cada pessoa (ações do coordenador ficam registradas)
   const [autores, setAutores] = useState<Record<string, { acao: string; por_nome: string; externo: boolean }>>({});
 
   useEffect(() => {

@@ -41,10 +41,10 @@ const VISUAL = {
   },
   monitor: {
     fundo: 'from-indigo-500 via-indigo-700 to-indigo-900',
-    selo: 'Monitor de evento',
+    selo: 'Coordenador de evento',
     icone: ClipboardList,
     subtitulo: 'Escale a equipe das festas da empresa.',
-    titulos: { entrar: 'Entrar como monitor', cadastrar: 'Criar acesso de monitor', novaSenha: 'Criar nova senha' },
+    titulos: { entrar: 'Entrar como coordenador', cadastrar: 'Criar acesso de coordenador', novaSenha: 'Criar nova senha' },
     outro: { texto: 'É recreador?', link: 'Entre na área do recreador' },
   },
 } as const;
@@ -272,7 +272,7 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
             perfil.tipo === 'recreador'
               ? 'Esta conta é de recreador. Use a área do recreador.'
               : perfil.tipo === 'monitor'
-                ? 'Esta conta é de monitor. Entre pelo link de monitor que a empresa te mandou.'
+                ? 'Esta conta é de coordenador. Entre pelo link de coordenador que a empresa te mandou.'
                 : 'Esta conta é de empresa. Use a área da empresa.'
           );
         }
@@ -285,7 +285,7 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
         try { localStorage.setItem(CHAVE_CONVITE, JSON.stringify({ token: tokenDoLink, cadastrou: true, em: Date.now() })); } catch { /* ok */ }
       }
       if (tipo === 'monitor' && (!tokenMonitor || nomeEmpresaMonitor === null)) {
-        setErro('Este link de monitor não é válido ou já foi usado. Peça um link novo à empresa.');
+        setErro('Este link de coordenador não é válido ou já foi usado. Peça um link novo à empresa.');
         return;
       }
       const resultado = await cadastrar(
@@ -377,12 +377,12 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
           )}
           {tipo === 'monitor' && modo === 'cadastrar' && nomeEmpresaMonitor === null && (
             <div className="mb-4 rounded-xl bg-amber-50 border border-amber-200 p-3 text-sm text-amber-800" role="alert">
-              Este link de monitor não é válido ou já foi usado. Peça um link novo à empresa.
+              Este link de coordenador não é válido ou já foi usado. Peça um link novo à empresa.
             </div>
           )}
           {tipo === 'monitor' && modo === 'cadastrar' && nomeEmpresaMonitor && (
             <div className="mb-4 rounded-xl bg-indigo-50 border border-indigo-200 p-3 text-sm text-indigo-800">
-              Você foi convidado como monitor pela empresa <strong>{nomeEmpresaMonitor}</strong>.
+              Você foi convidado como coordenador pela empresa <strong>{nomeEmpresaMonitor}</strong>.
             </div>
           )}
           {empresaDoLink && nomeEmpresaConvite === null && (
