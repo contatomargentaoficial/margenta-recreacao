@@ -61,6 +61,7 @@ function Crm() {
   // Guarda a aba no endereço: atualizar a página (F5) continua na mesma aba, e o link pode ser copiado.
   useEffect(() => {
     const url = new URL(window.location.href);
+    if (aba === 'agenda' && !url.searchParams.has('aba')) return; // abertura padrão: endereço limpo
     url.searchParams.set('aba', abaParaEndereco(aba, sub, aba === 'financeiro' ? inicio.fin : 'resumo'));
     if (aba !== 'funil') url.searchParams.delete('negocio');
     window.history.replaceState(window.history.state, '', url);
