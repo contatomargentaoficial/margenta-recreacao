@@ -98,7 +98,7 @@ export function FormNegocio({ empresaId, cliente, clientes = [], negocio, evento
     if (f.status === 'fechado' && precisa && !salvo.evento_id) {
       try {
         const r = await abrirEscala(salvo.id);
-        toast.success(r.convidados > 0 ? `Salvo. Escala aberta no painel e ${r.convidados} recreador(es) convidado(s).` : 'Salvo. Escala aberta no painel; ainda não há recreadores com esses talentos.');
+        toast.success('Salvo. Escala aberta no painel. Em "Quem vai" você escala a equipe ou convida a rede quando quiser.');
         if (r.convidados > 0) void avisarRecreadores(r.eventoId, 'convite');
       } catch (err) {
         toast.error(`Festa salva, mas a escala não abriu: ${mensagemErroCrm(err as { message?: string }, 'tente de novo pelo cartão da festa.')}`);

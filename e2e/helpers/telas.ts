@@ -27,6 +27,8 @@ export interface DadosEvento {
   data: string;
   vagas?: number;
   cache?: number;
+  /** Por padrão o teste convida a rede (marca a caixinha); false = cria sem convidar ninguém. */
+  convidarRede?: boolean;
 }
 
 /** Preenche a linha n (1, 2, ...) da tabela "quantidade - talento - cachê". */
@@ -52,7 +54,12 @@ export async function criarEventoPelaTela(page: Page, d: DadosEvento) {
   await page.locator('#fim').fill('18:00');
   await page.locator('#local').fill('Rua das Festas, 10, Jundiaí');
   await preencherLinha(page, 1, { qtd: d.vagas ?? 1, talento: d.talento, cache: d.cache ?? 180 });
-  await page.getByRole('button', { name: 'Criar e convidar' }).click();
+  if (d.convidarRede !== false) {
+    await page.locator('#convidar-rede').check();
+    await page.getByRole('button', { name: 'Criar e convidar' }).click();
+  } else {
+    await page.getByRole('button', { name: 'Criar evento' }).click();
+  }
 }
 
 /** Preenche CPF/CNPJ e endereço do cadastro da empresa (ViaCEP simulado, sem depender da internet). */

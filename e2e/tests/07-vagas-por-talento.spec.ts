@@ -103,6 +103,7 @@ test.describe('Vagas por talento', () => {
     await preencherLinha(page, 2, { qtd: 2, talento: b, cache: 120 });
     await expect(page.getByText('3 vagas')).toBeVisible();
     await expect(page.getByText(/Custo total: R\$\s?440,00/)).toBeVisible();
+    await page.locator('#convidar-rede').check();
     await page.getByRole('button', { name: 'Criar e convidar' }).click();
     await expect(page.getByRole('heading', { name: titulo })).toBeVisible();
 

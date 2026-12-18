@@ -94,6 +94,7 @@ const ERROS: Record<string, string> = {
   SO_MONITOR: 'Seu acesso de monitor não está ativo. Fale com a empresa.',
   MONITOR_RECREADOR_INDISPONIVEL: 'Este recreador não está disponível para convite.',
   TALENTO_NAO_COMBINA: 'O talento desta pessoa não combina com as vagas da festa.',
+  MONITOR_SEM_CONTA: 'Esta pessoa ainda não criou a conta no app. Peça para ela entrar pelo link da equipe.',
   MONITORES_LIMITE: 'Limite de 100 monitores cadastrados.',
   EMPRESA_NAO_ENCONTRADA: 'Link de equipe inválido. Peça um link novo à empresa.',
 };

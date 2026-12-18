@@ -82,6 +82,13 @@ export function linkWhatsApp(texto: string, telefone?: string | null): string {
 }
 
 /** O evento ainda não passou? Considera festa que vira a meia-noite (fim <= início). */
+/** O horário de término de hoje já passou? (hora de Brasília; festa que vira a noite só acaba no dia seguinte) */
+export function eventoTerminouHoje(dataEvento: string, horaInicio: string, horaFim: string, agora: Date = new Date()): boolean {
+  if (dataEvento !== hojeISO() || horaFim.slice(0, 5) <= horaInicio.slice(0, 5)) return false;
+  const hhmm = agora.toLocaleTimeString('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', hour12: false });
+  return hhmm >= horaFim.slice(0, 5);
+}
+
 export function eventoAindaVale(dataEvento: string, horaInicio: string, horaFim: string): boolean {
   const hoje = hojeISO();
   if (dataEvento >= hoje) return true;

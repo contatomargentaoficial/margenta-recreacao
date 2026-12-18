@@ -2,9 +2,10 @@
 
 import { FotoEDocumentos } from '@/components/DocumentosRecreador';
 import { Estrelas } from '@/components/PerfilRecreador';
+import Link from 'next/link';
 import { useState, useEffect, useCallback } from 'react';
 import {
-  formatTimeBR, formatCurrencyBR, formatDiaSemanaBR, hojeISO, linkMapa, linkWhatsApp, telefoneWhatsApp, eventoAindaVale,
+  formatTimeBR, formatCurrencyBR, formatDiaSemanaBR, hojeISO, linkMapa, linkWhatsApp, telefoneWhatsApp, eventoAindaVale, eventoTerminouHoje,
 } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -89,6 +90,7 @@ function AppRecreador() {
   const [loading, setLoading] = useState(true);
   const [erroCarga, setErroCarga] = useState('');
   const [dias, setDias] = useState<DiasMarcados>({});
+  const [souMonitor, setSouMonitor] = useState(false);
 
   const aplicar = useCallback((r: Awaited<ReturnType<typeof buscarDados>>) => {
     if (r.conv.error || r.cad.error) {
@@ -111,6 +113,7 @@ function AppRecreador() {
     supabase.from('disponibilidade_recreador').select('dia,status').gte('dia', hojeISO()).then(({ data }) => {
       if (vivo && data) setDias(Object.fromEntries((data as { dia: string; status: 'disponivel' | 'indisponivel' }[]).map(d => [d.dia, d.status])));
     });
+    supabase.rpc('monitor_meu').then(({ data }) => { if (vivo) setSouMonitor(Array.isArray(data) && data.length > 0); });
     buscarDados().then(r => { if (vivo) aplicar(r); });
     // Ao voltar para o app (ex.: depois de abrir o WhatsApp), busca convites novos
     const aoVoltar = () => {
@@ -122,9 +125,11 @@ function AppRecreador() {
 
   const futuro = (c: Convite) => eventoAindaVale(c.data_evento, c.hora_inicio, c.hora_fim);
   const ativo = (c: Convite) => c.evento_status !== 'cancelado';
-  const pendentes = convites.filter(c => c.status === 'pendente' && futuro(c) && ativo(c));
+  // convite de festa que já acabou (inclusive hoje) some; só a agenda de quem confirmou guarda o dia
+  const acabou = (c: Convite) => eventoTerminouHoje(c.data_evento, c.hora_inicio, c.hora_fim);
+  const pendentes = convites.filter(c => c.status === 'pendente' && futuro(c) && !acabou(c) && ativo(c));
   const confirmados = convites.filter(c => c.status === 'confirmado' && futuro(c) && ativo(c));
-  const recusados = convites.filter(c => (c.status === 'recusado' || c.status === 'desistiu') && futuro(c) && ativo(c));
+  const recusados = convites.filter(c => (c.status === 'recusado' || c.status === 'desistiu') && futuro(c) && !acabou(c) && ativo(c));
   // Avisos de evento cancelado (tirar da escala tem aviso próprio, em CaixaAvisos)
   const avisos = convites.filter(c => futuro(c) && c.aviso && c.evento_status === 'cancelado');
   const ganhosConfirmados = confirmados.reduce((s, c) => s + (c.valor_cache === null ? 0 : Number(c.valor_cache)), 0);
@@ -138,6 +143,7 @@ function AppRecreador() {
             <h1 className="font-bold text-lg">Margenta Recreação</h1>
             <p className="text-xs text-indigo-100">Olá, {perfil.nome.split(' ')[0]}!</p>
           </div>
+          {souMonitor && <Link href="/monitor" data-testid="abrir-monitor" className="ml-auto mr-1 rounded-lg bg-white/15 px-3 py-2 text-xs font-semibold hover:bg-white/25">Painel de monitor</Link>}
           <button onClick={() => carregar()} className="p-2 rounded-lg hover:bg-white/10" aria-label="Atualizar" title="Atualizar">
             <RefreshCw className="w-5 h-5" />
           </button>
