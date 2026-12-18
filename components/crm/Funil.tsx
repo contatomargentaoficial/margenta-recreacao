@@ -7,7 +7,7 @@ import { CalendarDays, Clock, MapPin, MessageCircle, Plus, Receipt, Users } from
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/Button';
 import { formatCurrencyBR, formatDateBR, hojeISO, linkWhatsApp, telefoneWhatsApp } from '@/lib/utils';
-import { ETAPAS, ORIGENS, rotuloFicha, STATUS, aReceber, abrirEscala, confirmado, diasNaEtapa, mensagemErroCrm, mensagemResposta, podeAbrirEscala, precisaFreelancer, type Cliente, type EventoEscala, type Filho, type Negocio, type StatusNegocio } from '@/lib/crm';
+import { ETAPAS, ORIGENS, rotuloFicha, STATUS, aReceber, abrirEscala, escalarEquipe, podeEscalarEquipe, confirmado, diasNaEtapa, mensagemErroCrm, mensagemResposta, podeAbrirEscala, precisaFreelancer, type Cliente, type EventoEscala, type Filho, type Negocio, type StatusNegocio } from '@/lib/crm';
 import { FormNegocio } from './FormNegocio';
 import { FormOrcamento } from './FormOrcamento';
 import type { ResumoOrcamento } from '@/lib/orcamento';
@@ -105,6 +105,24 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos
     recarregar();
   };
 
+  /** Escala só com a equipe da casa (festa sem freelancer). */
+  const escalarCasa = async (n: Negocio) => {
+    if (!podeEscalarEquipe(n)) {
+      toast.message('Informe data futura, horário de início e término e o local para escalar a equipe.');
+      setAberto({ negocio: n });
+      return;
+    }
+    const qtd = Math.floor(Number(window.prompt('Quantas pessoas da equipe vão nessa festa?', '1')));
+    if (!(qtd >= 1)) return;
+    try {
+      await escalarEquipe(n.id, qtd);
+      toast.success('Escala aberta. Em "Quem vai" você escolhe quem da equipe vai (o cachê fica a combinar).');
+    } catch (err) {
+      toast.error(`A escala não abriu: ${mensagemErroCrm(err as { message?: string }, 'tente de novo.')}`);
+    }
+    recarregar();
+  };
+
   const faltam = (n: Negocio) => {
     const e = n.evento_id ? evento.get(n.evento_id) : undefined;
     return e && e.status !== 'cancelado' ? Math.max(e.vagas_totais - e.vagas_confirmadas, 0) : 0;
@@ -196,6 +214,10 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos
         {!somenteLeitura && n.status === 'fechado' && n.precisa_freelancer && !n.evento_id && (
           <button onClick={() => (podeAbrirEscala(n) ? abrir(n) : setAberto({ negocio: n }))}
             className="mt-2 w-full rounded-lg bg-amber-500 px-2 py-1.5 text-xs font-semibold text-white hover:bg-amber-600">Abrir escala no painel</button>
+        )}
+        {!somenteLeitura && n.status === 'fechado' && !n.precisa_freelancer && !n.evento_id && (
+          <button onClick={() => escalarCasa(n)} data-testid="escalar-equipe"
+            className="mt-2 w-full rounded-lg border border-amber-500 bg-white px-2 py-1.5 text-xs font-semibold text-amber-700 hover:bg-amber-50">Escalar equipe</button>
         )}
         {!somenteLeitura && (
           <select aria-label={`Etapa de ${n.titulo}`} value={n.status} onChange={e => mover(n, e.target.value as StatusNegocio)}

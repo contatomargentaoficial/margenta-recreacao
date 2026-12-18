@@ -379,6 +379,22 @@ export async function abrirEscala(negocioId: string): Promise<{ eventoId: string
   return { eventoId: r.evento_id, convidados: r.convidados ?? 0 };
 }
 
+/** Escala só com a equipe da casa (festa que não precisa de freelancer): cria o evento com a vaga "Equipe da casa", cachê a combinar. */
+export async function escalarEquipe(negocioId: string, qtd: number): Promise<{ eventoId: string }> {
+  const { data, error } = await supabase.rpc('crm_escalar_equipe', { p_negocio: negocioId, p_qtd: qtd });
+  if (error) {
+    if (String(error.message).includes('PLANO_LIMITE_TESTE')) pedirVendaPlano();
+    throw error;
+  }
+  return { eventoId: (data as { evento_id: string }).evento_id };
+}
+
+/** Dá para escalar só a equipe da casa? (fechada, sem freelancer, sem escala, data futura, horários e local). */
+export function podeEscalarEquipe(n: Negocio, hoje = hojeISO()): boolean {
+  return n.status === 'fechado' && !n.precisa_freelancer && !n.evento_id && !!n.data_evento && n.data_evento >= hoje
+    && !!n.horario && !!n.horario_fim && !!n.local?.trim();
+}
+
 // ---------- Importação do histórico de festas (planilha de carteira) ----------
 
 export interface FestaImportada {
