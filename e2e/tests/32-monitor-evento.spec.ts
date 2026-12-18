@@ -16,8 +16,8 @@ test.describe('Monitor de evento', () => {
     // a empresa liga a marca de monitor na equipe
     await entrarComoEmpresa(page, empresa.email);
     await page.getByText('Convidar minha equipe').first().click();
-    await page.getByRole('button', { name: `Marcar como monitor: ${monitor.nome}` }).click();
-    await expect(page.getByTestId('equipe-membro-linha').filter({ hasText: monitor.nome })).toContainText('Monitor');
+    await page.getByRole('button', { name: `Marcar como coordenador: ${monitor.nome}` }).click();
+    await expect(page.getByTestId('equipe-membro-linha').filter({ hasText: monitor.nome })).toContainText('Coordenador');
 
     // o monitor entra pelo app de recreador e abre o painel de monitor
     const ctx = await browser.newContext();

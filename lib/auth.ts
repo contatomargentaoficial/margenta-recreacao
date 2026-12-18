@@ -39,7 +39,7 @@ export interface CadastroRecreador extends CadastroBase {
   aceite_versao: string;
 }
 
-/** Monitor de evento: só se cadastra com o link pessoal que a empresa mandou (monitor_token). */
+/** Coordenador de evento: só se cadastra com o link pessoal que a empresa mandou (monitor_token). */
 export interface CadastroMonitor extends CadastroBase {
   tipo: 'monitor';
   monitor_token: string;
