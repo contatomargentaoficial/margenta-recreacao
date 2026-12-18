@@ -31,7 +31,7 @@ import {
 /** Uma linha de meus_convites(): convite + tudo que o recreador precisa para decidir. */
 interface Convite {
   convite_id: string;
-  status: 'pendente' | 'confirmado' | 'recusado' | 'desistiu' | 'removido';
+  status: 'pendente' | 'confirmado' | 'recusado' | 'desistiu' | 'removido' | 'expirado';
   aviso: string | null;
   evento_id: string;
   titulo: string;
