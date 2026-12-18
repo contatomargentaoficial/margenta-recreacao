@@ -139,7 +139,9 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
   async function entrarNaEquipeDoLink(tipoPerfil: TipoUsuario): Promise<boolean> {
     // Acabou de criar a conta por um link pessoal (e confirmou o e-mail depois): liga o cadastro sem perguntar de novo
     if (!empresaConvite) { await vincularConviteGuardado(tipoPerfil); return true; }
-    if (tipoPerfil !== 'recreador' || entrouNaEquipe.current) return true;
+    if (tipoPerfil !== 'recreador') return true;
+    // Entrar (submit) e o evento SIGNED_IN chegam juntos: quem chegou primeiro decide e leva para o painel; o outro espera
+    if (entrouNaEquipe.current) return false;
     entrouNaEquipe.current = true;
     // Já aceitou esta empresa antes (ex.: criou a conta pelo link e confirmou o e-mail): só liga o cadastro
     const { data: aceites } = await supabase.rpc('meus_aceites_equipe');
