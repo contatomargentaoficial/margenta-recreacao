@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import { useEstadoSalvo } from '@/lib/useAtualizacao';
 import { toast } from 'sonner';
 import { ClipboardList, Copy, TrendingUp, MessageCircle, Pencil, Plus, Search, Trash2, Upload } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -24,7 +25,7 @@ export function ClientesTab({ empresaId, empresa, clientes, negocios, eventos, f
   /** Mensalidade atrasada: mostra tudo, mas sem criar, editar, importar ou apagar. */
   somenteLeitura?: boolean;
 }) {
-  const [filtros, setFiltros] = useState<Filtros>(FILTROS_VAZIOS);
+  const [filtros, setFiltros] = useEstadoSalvo<Filtros>('crm.clientes.filtros', FILTROS_VAZIOS);
   const [aberto, setAberto] = useState<string | null>(null);
   const [formCliente, setFormCliente] = useState<{ cliente: Cliente | null } | null>(null);
   const [ficha, setFicha] = useState<string | null>(null);

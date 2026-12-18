@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import { useEstadoSalvo } from '@/lib/useAtualizacao';
 import { toast } from 'sonner';
 import { CalendarDays, Clock, MapPin, MessageCircle, Plus, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
@@ -40,8 +41,8 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos
   const [cobrando, setCobrando] = useState<string | null>(null);
   const [listando, setListando] = useState<string | null>(null);
   const [formando, setFormando] = useState<string | null>(null);
-  const [verPerdidos, setVerPerdidos] = useState(false);
-  const [etapaCelular, setEtapaCelular] = useState<StatusNegocio>('contato');
+  const [verPerdidos, setVerPerdidos] = useEstadoSalvo('crm.funil.perdidos', false);
+  const [etapaCelular, setEtapaCelular] = useEstadoSalvo<StatusNegocio>('crm.funil.etapa', 'contato');
   const cliente = useMemo(() => new Map(clientes.map(c => [c.id, c])), [clientes]);
   const resumo = useMemo(() => new Map(resumos.map(r => [r.negocio_id, r])), [resumos]);
   const evento = useMemo(() => new Map(eventos.map(e => [e.id, e])), [eventos]);
@@ -60,7 +61,7 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos
     const rolar = setTimeout(() => document.querySelector(`[data-negocio="${destacar}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 120);
     const apagar = setTimeout(() => setBrilho(b => (b === destacar ? null : b)), 5000);
     return () => { clearTimeout(mostrar); clearTimeout(rolar); clearTimeout(apagar); };
-  }, [destacar, negocios]);
+  }, [destacar, negocios, setVerPerdidos, setEtapaCelular]);
 
   /** Abre o cartão e tira o selo "novo pedido" (a empresa já viu). */
   const abrirCartao = (n: Negocio) => {

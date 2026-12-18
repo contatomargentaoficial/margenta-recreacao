@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect, useCallback } from 'react';
+import { useAtualizacao } from '@/lib/useAtualizacao';
 import { formatTimeBR, formatCurrencyBR, formatDiaSemanaBR, hojeISO, linkWhatsApp, telefoneWhatsApp, eventoAindaVale } from '@/lib/utils';
 import { Button } from '@/components/ui/Button';
 import { Card, CardHeader } from '@/components/ui/Card';
@@ -168,6 +169,8 @@ function PainelProprietario() {
     document.addEventListener('visibilitychange', aoVoltar);
     return () => { vivo = false; document.removeEventListener('visibilitychange', aoVoltar); };
   }, [buscar]);
+  // Vagas confirmadas e status das festas se atualizam sozinhos (pausa enquanto o formulário está aberto).
+  useAtualizacao(() => carregarEventos(true), 15000, !showModal);
 
   const set = (campo: keyof FormData) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setFormData(f => ({ ...f, [campo]: e.target.value }));
@@ -634,6 +637,8 @@ function ModalEscala({ evento, onClose }: { evento: Evento; onClose: () => void 
       .then(([r, c]) => { if (vivo) { aplicar(r); setCands((c.data as CandidatoEquipe[]) ?? []); } });
     return () => { vivo = false; };
   }, [evento.id, aplicar]);
+  // Resposta do recreador ao convite aparece na escala sem fechar e abrir de novo.
+  useAtualizacao(() => { if (!ocupado) return carregar(); });
 
   const remover = async (l: LinhaEscala) => {
     if (!confirm(`Tirar ${l.nome} da escala? A vaga volta a ficar aberta e a pessoa vê o aviso no app.`)) return;

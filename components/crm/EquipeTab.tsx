@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Copy, Wallet } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
+import { useEstadoSalvo } from '@/lib/useAtualizacao';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
@@ -18,8 +19,8 @@ const ROTULO: Record<Filtro, string> = { a_pagar: 'A pagar', previsto: 'Previsto
 /** Equipe e folha: o que a empresa deve a cada recreador confirmado. O pagamento é no fim da festa. */
 export function EquipeTab({ linhas, aguardando = [], somenteLeitura, recarregar }: { linhas: LinhaCache[]; aguardando?: LinhaAguardando[]; somenteLeitura: boolean; recarregar: () => void }) {
   const hoje = hojeISO();
-  const [filtro, setFiltro] = useState<Filtro>('a_pagar');
-  const [mes, setMes] = useState(hoje.slice(0, 7));
+  const [filtro, setFiltro] = useEstadoSalvo<Filtro>('crm.equipe.filtro', 'a_pagar');
+  const [mes, setMes] = useEstadoSalvo('crm.equipe.mes', hoje.slice(0, 7));
   const [ajustando, setAjustando] = useState<LinhaCache | null>(null);
   const [definindo, setDefinindo] = useState<LinhaCache | null>(null);
   const [ocupado, setOcupado] = useState(false);

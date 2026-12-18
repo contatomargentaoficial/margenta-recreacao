@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
+import { useAtualizacao, useEstadoSalvo } from '@/lib/useAtualizacao';
 import { supabase } from '@/lib/supabase';
 import { traduzirErro } from '@/lib/api';
 import { formatDiaSemanaBR, formatTimeBR } from '@/lib/utils';
@@ -35,19 +36,17 @@ function dataCurta(d: string): string { const [, m, dia] = d.split('-'); return 
 export function AcompanhamentoEscala({ fonte, abrir }: { fonte: 'empresa' | 'monitor'; abrir?: (id: string) => void }) {
   const [festas, setFestas] = useState<FestaAcomp[] | null>(null);
   const [erro, setErro] = useState('');
-  const [modo, setModo] = useState<'quadro' | 'tabela'>('quadro');
+  const [modo, setModo] = useEstadoSalvo<'quadro' | 'tabela'>('acomp.modo', 'quadro');
   const [busca, setBusca] = useState('');
-  const [soPendentes, setSoPendentes] = useState(false);
+  const [soPendentes, setSoPendentes] = useEstadoSalvo('acomp.pendentes', false);
 
-  useEffect(() => {
-    let vivo = true;
-    supabase.rpc(fonte === 'empresa' ? 'acompanhamento_escala' : 'monitor_acompanhamento').then(({ data, error }) => {
-      if (!vivo) return;
-      if (error) { setErro(traduzirErro(error, 'Não foi possível carregar o acompanhamento. Tente de novo.')); setFestas([]); return; }
-      setErro(''); setFestas((data as FestaAcomp[]) ?? []);
-    });
-    return () => { vivo = false; };
-  }, [fonte]);
+  const buscar = useCallback((silencioso = false) => supabase.rpc(fonte === 'empresa' ? 'acompanhamento_escala' : 'monitor_acompanhamento').then(({ data, error }) => {
+    if (error) { if (!silencioso) { setErro(traduzirErro(error, 'Não foi possível carregar o acompanhamento. Tente de novo.')); setFestas([]); } return; }
+    setErro(''); setFestas((data as FestaAcomp[]) ?? []);
+  }), [fonte]);
+  useEffect(() => { buscar(); }, [buscar]);
+  // Quem aceitou/recusou aparece em poucos segundos, sem recarregar.
+  useAtualizacao(() => buscar(true));
 
   const hoje = hojeBR();
   const lista = (festas ?? []).filter(f =>
