@@ -381,7 +381,7 @@ function CartaoConvite({ c, meusTalentos, aoMudar, indisponivel = false }: { c: 
             </Button>
           </div>
         </div>
-      ) : c.status === 'pendente' ? (
+      ) : (c.status === 'pendente' || c.status === 'expirado') ? (
         <div className="flex gap-2">
           <Button variant="secondary" size="md" className="flex-1" onClick={() => setConfirmar('recusado')}>Recusar</Button>
           <Button variant="success" size="md" className="flex-[2]" isLoading={enviando === 'confirmado'} disabled={semLugar} onClick={() => responder('confirmado')}>{variasVagas && vaga ? `Aceitar como ${vaga.talento}` : 'Aceitar'}</Button>
