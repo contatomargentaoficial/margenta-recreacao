@@ -3,7 +3,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useEstadoSalvo } from '@/lib/useAtualizacao';
 import { toast } from 'sonner';
-import { CalendarDays, Clock, MapPin, MessageCircle, Plus, Users } from 'lucide-react';
+import { CalendarDays, Clock, MapPin, MessageCircle, Plus, Receipt, Users } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/Button';
 import { formatCurrencyBR, formatDateBR, hojeISO, linkWhatsApp, telefoneWhatsApp } from '@/lib/utils';
@@ -13,6 +13,8 @@ import { FormOrcamento } from './FormOrcamento';
 import type { ResumoOrcamento } from '@/lib/orcamento';
 import type { Parcela, PixEmpresa } from '@/lib/parcelas';
 import { FormParcelas } from './FormParcelas';
+import { Modal } from './Modal';
+import { FormDespesa } from './FormDespesa';
 import { FormChecklist } from './FormChecklist';
 import { FormFormularios } from './FormFormularios';
 import { textoQuantidade } from '@/lib/formularioPerfil';
@@ -38,6 +40,7 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos
   const [arrastando, setArrastando] = useState<string | null>(null);
   const [sobre, setSobre] = useState<StatusNegocio | null>(null);
   const [orcando, setOrcando] = useState<Negocio | null>(null);
+  const [lancandoDespesa, setLancandoDespesa] = useState<Negocio | null>(null);
   const [cobrando, setCobrando] = useState<string | null>(null);
   const [listando, setListando] = useState<string | null>(null);
   const [formando, setFormando] = useState<string | null>(null);
@@ -143,8 +146,14 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos
       <div key={n.id} draggable={!somenteLeitura} data-testid="cartao" data-status={n.status} data-negocio={n.id} data-destacado={brilho === n.id ? 'sim' : undefined}
         onDragStart={e => { setArrastando(n.id); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', n.id); }}
         onDragEnd={() => { setArrastando(null); setSobre(null); }}
-        className={`rounded-xl border bg-white p-3 lg:p-2.5 shadow-sm ${brilho === n.id ? 'border-indigo-600 ring-4 ring-indigo-300' : 'border-gray-200'} ${arrastando === n.id ? 'opacity-50' : ''} ${somenteLeitura ? '' : 'cursor-grab'}`}>
-        <button onClick={() => abrirCartao(n)} className="block w-full text-left" aria-label={`Abrir ${n.titulo}`}>
+        className={`relative rounded-xl border bg-white p-3 lg:p-2.5 shadow-sm ${brilho === n.id ? 'border-indigo-600 ring-4 ring-indigo-300' : 'border-gray-200'} ${arrastando === n.id ? 'opacity-50' : ''} ${somenteLeitura ? '' : 'cursor-grab'}`}>
+        {!somenteLeitura && confirmado(n) && (
+          <button type="button" onClick={() => setLancandoDespesa(n)} data-testid="lancar-despesa" aria-label={`Lançar despesa em ${n.titulo}`} title="Lançar despesa"
+            className="absolute right-2 top-2 inline-flex items-center gap-1 rounded-lg border border-rose-300 bg-white px-1.5 py-1 text-[11px] font-semibold text-rose-700 hover:bg-rose-50">
+            <Receipt className="w-3.5 h-3.5" aria-hidden /> Despesa
+          </button>
+        )}
+        <button onClick={() => abrirCartao(n)} className={`block w-full text-left ${!somenteLeitura && confirmado(n) ? 'pr-20' : ''}`} aria-label={`Abrir ${n.titulo}`}>
           <p className="font-semibold text-gray-900 leading-snug lg:text-sm line-clamp-2">{n.titulo}</p>
           {rotuloFicha(n) && <p className="text-xs font-medium text-indigo-700">{rotuloFicha(n)}</p>}
           <p className="text-sm lg:text-xs text-gray-600 truncate">{c?.nome ?? 'Cliente'}{c ? <span className="text-gray-400"> · {ORIGENS[c.origem]}</span> : null}</p>
@@ -282,6 +291,14 @@ export function Funil({ empresaId, empresa, clientes, negocios, eventos, resumos
         return nc && cc ? <FormParcelas negocio={nc} cliente={cc} empresa={empresa} parcelas={parcelas} pix={pix} somenteLeitura={somenteLeitura}
           onClose={() => setCobrando(null)} onSalvo={recarregar} /> : null;
       })()}
+
+      {lancandoDespesa && (
+        <Modal titulo={`Lançar despesa: ${lancandoDespesa.titulo}`} onClose={() => setLancandoDespesa(null)}>
+          <p className="mb-3 text-xs text-gray-600">Entra no custo da festa e na margem. Só você vê.</p>
+          <FormDespesa empresaId={empresaId} negocioId={lancandoDespesa.id} onCancelar={() => setLancandoDespesa(null)}
+            onSalvo={() => { setLancandoDespesa(null); toast.success('Despesa lançada.'); recarregar(); }} />
+        </Modal>
+      )}
 
       {aberto && (
         <FormNegocio empresaId={empresaId} cliente={aberto.negocio ? cliente.get(aberto.negocio.cliente_id) ?? null : null} clientes={clientes}

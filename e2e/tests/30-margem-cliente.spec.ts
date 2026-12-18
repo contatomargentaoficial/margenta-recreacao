@@ -3,6 +3,21 @@ import { criarEmpresa, daquiADias, unico, admin } from '../helpers/banco';
 import { entrarComoEmpresa } from '../helpers/telas';
 
 test.describe('Histórico e margem por cliente', () => {
+  test('botão Despesa no cartão do funil lança a despesa no custo da festa', async ({ page }) => {
+    const emp = await criarEmpresa();
+    const { data: c } = await admin().from('crm_clientes').insert({ empresa_id: emp.id, nome: unico('Rita'), telefone: '11955553333' }).select('id').single();
+    const { error } = await admin().from('crm_negocios').insert({ empresa_id: emp.id, cliente_id: c!.id, titulo: 'Festa da Rita', status: 'fechado', data_evento: daquiADias(10), valor: 900, sinal_valor: 0, sinal_pago: false, saldo_pago: false });
+    expect(error).toBeNull();
+    await entrarComoEmpresa(page, emp.email);
+    await page.goto('/proprietario/crm?aba=funil');
+    await page.getByRole('button', { name: 'Lançar despesa em Festa da Rita' }).click();
+    await page.getByLabel('Descrição da despesa').fill('Balões');
+    await page.getByLabel('Valor da despesa (R$)').fill('35,50');
+    await page.getByRole('button', { name: 'Salvar despesa' }).click();
+    await expect(page.getByRole('button', { name: 'Salvar despesa' })).toHaveCount(0);
+    await expect.poll(async () => (await admin().from('crm_despesas_festa').select('descricao, valor').eq('empresa_id', emp.id)).data).toEqual([{ descricao: 'Balões', valor: 35.5 }]);
+  });
+
   test('mostra receita x despesas, não inventa margem sem custo e guarda despesa e imposto', async ({ page }) => {
     const emp = await criarEmpresa();
     const nome = unico('Marta');
