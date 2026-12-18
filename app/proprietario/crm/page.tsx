@@ -12,9 +12,8 @@ import { ClientesTab } from '@/components/crm/ClientesTab';
 import { AgendaTab } from '@/components/crm/AgendaTab';
 import { NotificacoesSino } from '@/components/NotificacoesSino';
 import { Funil } from '@/components/crm/Funil';
-import { Painel } from '@/components/crm/Painel';
 import { EquipeTab } from '@/components/crm/EquipeTab';
-import { FinanceiroTab } from '@/components/crm/FinanceiroTab';
+import { FinanceiroTab, type SubFinanceiro } from '@/components/crm/FinanceiroTab';
 import { RESUMO_COLUNAS, type ResumoOrcamento } from '@/lib/orcamento';
 import { PARCELA_COLUNAS, type Parcela, type PixEmpresa } from '@/lib/parcelas';
 import { CHECKLIST_COLUNAS, type ItemChecklist } from '@/lib/checklist';
@@ -34,14 +33,16 @@ import { statusEfetivo, useAssinatura } from '@/components/PlanoBanner';
 import { AssinaturaTab } from '@/components/AssinaturaTab';
 import { ConfiguracaoTab, type SubConfig } from '@/components/crm/ConfiguracaoTab';
 
-type Aba = 'agenda' | 'funil' | 'captacao' | 'clientes' | 'equipe' | 'escalas' | 'financeiro' | 'painel' | 'vitrine' | 'configuracao';
+type Aba = 'agenda' | 'funil' | 'captacao' | 'clientes' | 'equipe' | 'escalas' | 'financeiro' | 'vitrine' | 'configuracao';
 
 /** Aba de abertura: Agenda. O endereço aceita ?aba=funil, ?aba=servicos, ?aba=cadastro, ?aba=assinatura etc. */
-function abaDoEndereco(): { aba: Aba; sub: SubConfig } {
+function abaDoEndereco(): { aba: Aba; sub: SubConfig; fin: SubFinanceiro } {
   const p = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('aba');
-  if (p === 'servicos' || p === 'cadastro' || p === 'assinatura') return { aba: 'configuracao', sub: p };
-  const abas: Aba[] = ['agenda', 'funil', 'captacao', 'clientes', 'equipe', 'escalas', 'financeiro', 'painel', 'vitrine', 'configuracao'];
-  return { aba: abas.find(a => a === p) ?? 'agenda', sub: 'servicos' };
+  if (p === 'servicos' || p === 'cadastro' || p === 'assinatura') return { aba: 'configuracao', sub: p, fin: 'resumo' };
+  // O Painel agora é uma parte do Financeiro; o endereço antigo (?aba=painel) continua funcionando.
+  if (p === 'painel') return { aba: 'financeiro', sub: 'servicos', fin: 'painel' };
+  const abas: Aba[] = ['agenda', 'funil', 'captacao', 'clientes', 'equipe', 'escalas', 'financeiro', 'vitrine', 'configuracao'];
+  return { aba: abas.find(a => a === p) ?? 'agenda', sub: 'servicos', fin: 'resumo' };
 }
 
 export default function CrmPage() {
@@ -120,7 +121,7 @@ function Crm() {
 
   const lembretes = useMemo(() => juntarLembretes(clientes, negocios, resumos, parcelas, checklist, caches, formularios), [clientes, negocios, caches, resumos, parcelas, checklist, formularios]);
   const novos = negocios.filter(n => n.pedido_novo).length;
-  const abas: [Aba, string][] = [['agenda', 'Agenda'], ['funil', `Funil${novos ? ` (${novos} novo${novos > 1 ? 's' : ''})` : ''}`], ['captacao', 'Captação'], ['clientes', 'Clientes'], ['equipe', 'Equipe'], ['escalas', 'Escalas'], ['financeiro', 'Financeiro'], ['painel', 'Painel'], ['vitrine', 'Vitrine'], ['configuracao', 'Configuração']];
+  const abas: [Aba, string][] = [['agenda', 'Agenda'], ['funil', `Funil${novos ? ` (${novos} novo${novos > 1 ? 's' : ''})` : ''}`], ['captacao', 'Captação'], ['clientes', 'Clientes'], ['equipe', 'Equipe'], ['escalas', 'Escalas'], ['financeiro', 'Financeiro'], ['vitrine', 'Vitrine'], ['configuracao', 'Configuração']];
 
   return (
     <div className="min-h-screen bg-gray-50">
@@ -166,12 +167,11 @@ function Crm() {
               servicos={<ServicosTab empresaId={user.id} somenteLeitura={somenteLeitura} />}
               cadastro={<div className="space-y-4"><MarcaCard key={`${marca?.logo_path ?? marca?.cor ?? 'sem'}-${pix?.chave ?? 'sem'}`} empresaId={user.id} empresa={empresa} marca={marca} pix={pix} somenteLeitura={somenteLeitura} onSalvo={carregar} /><div className="max-w-md"><MeusDados tipo="proprietario" /></div></div>}
               assinatura={<AssinaturaTab empresaId={user.id} />} />}
-            {aba === 'painel' && <Painel clientes={clientes} negocios={negocios} caches={caches} />}
             {aba === 'clientes' && <ClientesTab empresaId={user.id} empresa={empresa} clientes={clientes} negocios={negocios} eventos={eventos} filhos={filhos} resumos={resumos} recarregar={carregar} somenteLeitura={somenteLeitura} />}
             {aba === 'agenda' && <AgendaTab clientes={clientes} negocios={negocios} eventos={eventos} />}
             {aba === 'equipe' && <EquipeTab linhas={caches} aguardando={aguardando} somenteLeitura={somenteLeitura} recarregar={carregar} />}
             {aba === 'escalas' && <AcompanhamentoEscala fonte="empresa" />}
-            {aba === 'financeiro' && <FinanceiroTab empresaId={user.id} negocios={negocios} clientes={clientes} caches={caches} somenteLeitura={somenteLeitura} />}
+            {aba === 'financeiro' && <FinanceiroTab subInicial={inicio.fin} empresaId={user.id} negocios={negocios} clientes={clientes} caches={caches} somenteLeitura={somenteLeitura} />}
             {aba === 'vitrine' && <VitrineTab />}
           </>
         )}

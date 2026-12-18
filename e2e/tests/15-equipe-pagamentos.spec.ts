@@ -51,7 +51,8 @@ test.describe('Equipe e folha', () => {
     await expect(page.getByTestId('equipe-pago-mes')).toContainText(reais(180));
     await page.getByRole('button', { name: 'Pagos', exact: true }).click();
     await expect(page.getByTestId('equipe-linha')).toContainText(hoje.titulo);
-    await page.getByRole('button', { name: 'Painel', exact: true }).click();
+    await page.getByRole('button', { name: 'Financeiro', exact: true }).click();
+    await page.getByTestId('fin-painel').click();
     await expect(page.getByTestId('painel-cache-pago')).toContainText(reais(180));
 
     const { data } = await admin().from('cache_pagamentos').select('ajuste, valor_pago, pago_em').eq('evento_id', hoje.id).single();

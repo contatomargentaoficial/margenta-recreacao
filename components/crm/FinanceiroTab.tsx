@@ -17,19 +17,21 @@ import { baixarArquivo, csvFolha, csvResumo } from '@/lib/exportar';
 import { campoClasse } from './Modal';
 import { FinDespesas } from './FinDespesas';
 import { FinProLabore } from './FinProLabore';
+import { Painel } from './Painel';
 
-type Sub = 'resumo' | 'receitas' | 'despesas' | 'folha' | 'prolabore';
-const SUBS: [Sub, string][] = [['resumo', 'Resumo do ano'], ['receitas', 'Receitas'], ['despesas', 'Despesas'], ['folha', 'Folha'], ['prolabore', 'Pró-labore']];
+export type SubFinanceiro = 'painel' | 'resumo' | 'receitas' | 'despesas' | 'folha' | 'prolabore';
+type Sub = SubFinanceiro;
+const SUBS: [Sub, string][] = [['painel', 'Painel'], ['resumo', 'Resumo do ano'], ['receitas', 'Receitas'], ['despesas', 'Despesas'], ['folha', 'Folha'], ['prolabore', 'Pró-labore']];
 const num = (s: string) => Number(s.replace(/\./g, '').replace(',', '.'));
 const paraTexto = (v: number | null) => (v === null ? '' : String(v).replace('.', ','));
 
 /** Financeiro geral da empresa. SÓ O DONO vê (RLS no banco). Receitas vêm dos pagamentos das festas, sem cadastro próprio. */
-export function FinanceiroTab({ empresaId, negocios, clientes, caches, somenteLeitura }: {
-  empresaId: string; negocios: Negocio[]; clientes: Cliente[]; caches: LinhaCache[]; somenteLeitura: boolean;
+export function FinanceiroTab({ empresaId, negocios, clientes, caches, somenteLeitura, subInicial = 'resumo' }: {
+  empresaId: string; negocios: Negocio[]; clientes: Cliente[]; caches: LinhaCache[]; somenteLeitura: boolean; subInicial?: SubFinanceiro;
 }) {
   const hoje = hojeISO();
   const anoAtual = Number(hoje.slice(0, 4));
-  const [sub, setSub] = useState<Sub>('resumo');
+  const [sub, setSub] = useState<Sub>(subInicial);
   const [ano, setAno] = useState(anoAtual);
   const [mes, setMes] = useState(Number(hoje.slice(5, 7)) - 1);
   const [incluirFuturas, setIncluirFuturas] = useState(true);
@@ -114,14 +116,15 @@ export function FinanceiroTab({ empresaId, negocios, clientes, caches, somenteLe
               className={`shrink-0 rounded-lg px-3 py-1.5 text-sm font-semibold ${sub === id ? 'bg-gray-900 text-white' : 'bg-white text-gray-700 border border-gray-200'}`}>{r}</button>
           ))}
         </nav>
-        <select aria-label="Ano" value={ano} onChange={e => setAno(Number(e.target.value))} className={`${campoClasse} !w-28 !py-1.5`}>{anos.map(a => <option key={a} value={a}>{a}</option>)}</select>
-        {sub !== 'resumo' && (
+        {sub !== 'painel' && <select aria-label="Ano" value={ano} onChange={e => setAno(Number(e.target.value))} className={`${campoClasse} !w-28 !py-1.5`}>{anos.map(a => <option key={a} value={a}>{a}</option>)}</select>}
+        {sub !== 'resumo' && sub !== 'painel' && (
           <select aria-label="Mês" value={mes} onChange={e => setMes(Number(e.target.value))} className={`${campoClasse} !w-40 !py-1.5`}>{MESES_LONGOS.map((m, i) => <option key={m} value={i}>{m}</option>)}</select>
         )}
       </div>
-      {carregando && <p className="text-sm text-gray-500">Carregando…</p>}
-      {erro && <p className="text-sm text-rose-700" data-testid="fin-erro">Não foi possível carregar o financeiro. Tente de novo em instantes.</p>}
-      {!carregando && !erro && <>
+      {sub === 'painel' && <Painel clientes={clientes} negocios={negocios} caches={caches} />}
+      {sub !== 'painel' && carregando && <p className="text-sm text-gray-500">Carregando…</p>}
+      {sub !== 'painel' && erro && <p className="text-sm text-rose-700" data-testid="fin-erro">Não foi possível carregar o financeiro. Tente de novo em instantes.</p>}
+      {sub !== 'painel' && !carregando && !erro && <>
         {(sub === 'resumo' || sub === 'receitas' || sub === 'folha' || sub === 'prolabore') && (
           <label className="flex items-center gap-2 text-sm text-gray-700">
             <input type="checkbox" checked={incluirFuturas} onChange={e => setIncluirFuturas(e.target.checked)} className="h-4 w-4" data-testid="fin-futuras" /> Incluir festas fechadas que ainda vão acontecer (previsão)
