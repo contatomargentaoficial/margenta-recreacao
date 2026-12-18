@@ -13,7 +13,10 @@ test.describe('Equipe: perfil e convite por arraste', () => {
     if (plano.error) throw plano.error;
     const festa = await criarEvento(empresa.id, talento, { data_evento: daquiADias(6), vagas_por_talento: [{ talento, vagas: 3, cache: 100 }], rede_disparada: false });
     // histórico: a participou de uma festa passada
-    const passada = await criarEvento(empresa.id, talento, { data_evento: daquiADias(-3), vagas_por_talento: [{ talento, vagas: 1, cache: 100 }], rede_disparada: false });
+    const passada = await criarEvento(empresa.id, talento, { data_evento: daquiADias(2), vagas_por_talento: [{ talento, vagas: 1, cache: 100 }], rede_disparada: false });
+    // o banco recusa criar festa no passado: move a data depois
+    const mv = await admin().from('eventos').update({ data_evento: daquiADias(-3) }).eq('id', passada.id);
+    if (mv.error) throw mv.error;
     const ci = await admin().from('convites_escala').insert({ evento_id: passada.id, profissional_id: a.profissional_id, talento, status: 'confirmado' });
     if (ci.error) throw ci.error;
 
