@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { useAtualizacao, useEstadoSalvo } from '@/lib/useAtualizacao';
 import { supabase } from '@/lib/supabase';
 import { traduzirErro } from '@/lib/api';
+import { ParticipantesEvento } from '@/components/crm/ParticipantesEvento';
 import { formatDiaSemanaBR, formatTimeBR } from '@/lib/utils';
 
 /** Uma festa com a situação da escala. Só contagens e datas: nenhum valor, cliente ou pagamento. */
@@ -38,6 +39,7 @@ export function AcompanhamentoEscala({ fonte, abrir }: { fonte: 'empresa' | 'mon
   const [erro, setErro] = useState('');
   const [modo, setModo] = useEstadoSalvo<'quadro' | 'tabela'>('acomp.modo', 'quadro');
   const [busca, setBusca] = useState('');
+  const [vendo, setVendo] = useState<FestaAcomp | null>(null);
   const [soPendentes, setSoPendentes] = useEstadoSalvo('acomp.pendentes', false);
 
   const buscar = useCallback((silencioso = false) => supabase.rpc(fonte === 'empresa' ? 'acompanhamento_escala' : 'monitor_acompanhamento').then(({ data, error }) => {
@@ -64,6 +66,7 @@ export function AcompanhamentoEscala({ fonte, abrir }: { fonte: 'empresa' | 'mon
       {f.faltam_talentos && etapaDaFesta(f, hoje) !== 'realizada' && <p className="text-xs text-amber-700">Falta: {f.faltam_talentos}</p>}
       {f.ultimo_por && <p className="text-[11px] text-gray-400">Última mudança: {f.ultimo_por}</p>}
       {abrir && <button onClick={() => abrir(f.id)} className="text-xs font-semibold text-indigo-600">Abrir escala</button>}
+      {fonte === 'empresa' && <button type="button" onClick={() => setVendo(f)} data-testid="acomp-ver-equipe" className="text-xs font-semibold text-indigo-600">{f.data_evento < hoje ? 'Ver quem participou' : 'Ver equipe da festa'}</button>}
     </div>
   );
 
@@ -105,7 +108,8 @@ export function AcompanhamentoEscala({ fonte, abrir }: { fonte: 'empresa' | 'mon
                 <th className="p-2">Festa</th><th className="p-2">Data</th><th className="p-2">Situação</th><th className="p-2">Confirmados</th><th className="p-2">Sem resposta</th><th className="p-2">Falta</th><th className="p-2">Última mudança</th></tr></thead>
               <tbody>{lista.map(f => (
                 <tr key={f.id} className="border-t border-gray-100" data-testid="acomp-linha">
-                  <td className="p-2 font-medium">{f.titulo}</td>
+                  <td className="p-2 font-medium">{fonte === 'empresa'
+                    ? <button type="button" onClick={() => setVendo(f)} data-testid="acomp-ver-equipe" className="text-left text-indigo-700 underline decoration-dotted underline-offset-2">{f.titulo}</button> : f.titulo}</td>
                   <td className="p-2 whitespace-nowrap">{dataCurta(f.data_evento)} · {formatTimeBR(f.hora_inicio)}</td>
                   <td className="p-2">{ETAPAS.find(e => e.id === etapaDaFesta(f, hoje))?.titulo}</td>
                   <td className="p-2">{f.confirmados}/{f.vagas_totais}</td>
@@ -116,6 +120,7 @@ export function AcompanhamentoEscala({ fonte, abrir }: { fonte: 'empresa' | 'mon
             </table>
           </div>
         )}
+      {vendo && <ParticipantesEvento eventoId={vendo.id} titulo={vendo.titulo} passou={vendo.data_evento < hoje} onClose={() => setVendo(null)} />}
     </section>
   );
 }
