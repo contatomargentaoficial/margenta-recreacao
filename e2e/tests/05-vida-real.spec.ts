@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test';
 import {
   admin, comoUsuario, convidar, criarEmpresa, criarEvento, criarRecreador, criarTalento,
-  daquiADias, evento, statusConvite, unico,
+  daquiADias, evento, gerarCPF, statusConvite, unico,
 } from '../helpers/banco';
 import { criarEventoPelaTela, entrarComoEmpresa, entrarComoRecreador } from '../helpers/telas';
 
@@ -151,8 +151,7 @@ test.describe('Vida real da escala', () => {
     const empresa = await criarEmpresa();
     const r = await criarRecreador({ talentos: [talento] });
 
-    // O app pergunta antes de mostrar o WhatsApp para a empresa: o recreador aceita
-    page.on('dialog', (d) => { void d.accept(); });
+    // O app pede CPF e o aceite dos dados antes de entrar na equipe
     await page.goto(`/login/recreador?empresa=${empresa.id}`);
     // Tela abre em "cadastrar" por causa do link; quem já tem conta troca para entrar
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
@@ -160,6 +159,10 @@ test.describe('Vida real da escala', () => {
     await page.locator('#email').fill(r.email);
     await page.locator('#senha').fill('Teste@12345');
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await expect(page.getByTestId('aceite-equipe')).toBeVisible();
+    await page.locator('#cpf-aceite').fill(gerarCPF());
+    await page.getByTestId('aceite-dados-equipe').check();
+    await page.getByRole('button', { name: 'Autorizar e entrar na equipe' }).click();
     await expect(page).toHaveURL(/\/recreador$/);
     await expect(page.getByText(`Agora você faz parte da equipe ${empresa.empresa_nome}`).first()).toBeVisible();
 

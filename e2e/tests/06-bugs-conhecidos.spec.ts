@@ -4,7 +4,7 @@
  */
 import { test, expect } from '@playwright/test';
 import {
-  SENHA, admin, comoUsuario, convidar, criarEmpresa, criarEvento, criarRecreador, criarTalento, daquiADias, unico,
+  SENHA, admin, comoUsuario, convidar, criarEmpresa, criarEvento, criarRecreador, criarTalento, daquiADias, gerarCPF, unico,
 } from '../helpers/banco';
 import { entrarComoEmpresa, entrarComoRecreador, preencherLinha } from '../helpers/telas';
 
@@ -63,19 +63,20 @@ test.describe('Bugs conhecidos', () => {
     const talento = await criarTalento();
     const empresa = await criarEmpresa();
     const r = await criarRecreador({ talentos: [talento] });
-    let perguntas = 0;
-    page.on('dialog', (d) => { perguntas++; void d.accept(); });
     await page.goto(`/login/recreador?empresa=${empresa.id}`);
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
     await page.locator('#email').fill(r.email);
     await page.locator('#senha').fill(SENHA);
     await page.getByRole('button', { name: 'Entrar', exact: true }).click();
+    await expect(page.getByTestId('aceite-equipe')).toBeVisible();
+    await page.locator('#cpf-aceite').fill(gerarCPF());
+    await page.getByTestId('aceite-dados-equipe').check();
+    await page.getByRole('button', { name: 'Autorizar e entrar na equipe' }).click();
     await expect(page).toHaveURL(/\/recreador$/);
     const aviso = page.getByText(`Agora você faz parte da equipe ${empresa.empresa_nome}`);
     await expect(aviso.first()).toBeVisible();
     await page.waitForTimeout(1500);
     await expect(aviso).toHaveCount(1);
-    expect(perguntas).toBe(1);
   });
 
   test('BUG-5: contador "Convites (n)" não deveria contar evento já lotado', async ({ page }) => {

@@ -107,6 +107,8 @@ export async function criarRecreador(opcoes: {
       especialidades: opcoes.talentos,
       disponivel_rede: opcoes.disponivel_rede ?? true,
       empresa_id: opcoes.empresa_id,
+      // entrar numa equipe exige CPF válido + aceite (LGPD)
+      ...(opcoes.empresa_id ? { cpf: gerarCPF(), consentimento_versao: 'teste' } : {}),
     },
   });
   if (error) throw error;

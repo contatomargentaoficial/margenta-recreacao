@@ -1,6 +1,6 @@
 /** A empresa cadastra o integrante da equipe e ele entra pelo link pessoal. */
 import { test, expect } from '@playwright/test';
-import { SENHA, admin, comoUsuario, criarEmpresa, criarRecreador, criarTalento, emailUnico } from '../helpers/banco';
+import { SENHA, admin, comoUsuario, criarEmpresa, criarRecreador, criarTalento, emailUnico, gerarCPF } from '../helpers/banco';
 import { entrarComoEmpresa } from '../helpers/telas';
 
 test.describe('Equipe cadastrada pela empresa', () => {
@@ -34,6 +34,8 @@ test.describe('Equipe cadastrada pela empresa', () => {
     await p2.locator('#email').fill(email);
     await p2.locator('#senha').fill(SENHA);
     await p2.getByRole('button', { name: talento, exact: true }).click();
+    await p2.locator('#cpf').fill(gerarCPF());
+    await p2.getByTestId('aceite-dados-equipe').check();
     await p2.getByTestId('aceite-termos').check();
     await p2.getByRole('button', { name: 'Criar conta grátis' }).click();
     await expect(p2).toHaveURL(/\/recreador$/);
@@ -66,7 +68,7 @@ test.describe('Equipe cadastrada pela empresa', () => {
     const r1 = await criarRecreador({ talentos: [talento] });
     const r2 = await criarRecreador({ talentos: [talento] });
     const c1 = await comoUsuario(r1.email);
-    expect((await c1.rpc('vincular_convite_equipe', { p_token: token })).error).toBeNull();
+    expect((await c1.rpc('aceitar_equipe', { p_empresa: dona.id, p_cpf: gerarCPF(), p_versao: 'teste', p_token: token })).error).toBeNull();
     const c2 = await comoUsuario(r2.email);
     const segundo = await c2.rpc('vincular_convite_equipe', { p_token: token });
     expect(segundo.error?.message).toContain('LINK_EQUIPE_USADO');

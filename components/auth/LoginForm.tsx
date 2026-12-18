@@ -15,7 +15,8 @@ import {
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { TalentoPicker } from '@/components/TalentoPicker';
-import { VERSAO_TERMOS } from '@/lib/lgpd';
+import { VERSAO_TERMOS, VERSAO_CONSENTIMENTO_EQUIPE, textoConsentimentoEquipe } from '@/lib/lgpd';
+import { mascararCPF, validarCPF } from '@/lib/documentos';
 
 const CHAVE_CONVITE = 'margenta_convite_equipe';
 
@@ -95,6 +96,11 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
   const [aceito, setAceito] = useState(false);
   const [erro, setErro] = useState('');
   const [aviso, setAviso] = useState('');
+  // Aceite explícito de quem entra numa equipe (CPF + autorização), separado dos termos
+  const [cpf, setCpf] = useState('');
+  const [aceitoDados, setAceitoDados] = useState(false);
+  // Quem já tem conta e abriu o link de uma equipe vê o mesmo aceite depois de entrar
+  const [pedirAceite, setPedirAceite] = useState<TipoUsuario | null>(null);
 
   // Mostra quem está convidando (dá confiança para se cadastrar)
   useEffect(() => {
@@ -129,20 +135,50 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
   /** Recreador que já tem conta e abriu o link de uma empresa: entra na equipe dela. */
   // Entrar (submit) e o evento SIGNED_IN chegam juntos: só um dos dois pergunta e avisa
   const entrouNaEquipe = useRef(false);
-  async function entrarNaEquipeDoLink(tipoPerfil: TipoUsuario) {
+  // Devolve false quando ficou esperando o aceite do recreador (a tela de aceite aparece no lugar do formulário)
+  async function entrarNaEquipeDoLink(tipoPerfil: TipoUsuario): Promise<boolean> {
     // Acabou de criar a conta por um link pessoal (e confirmou o e-mail depois): liga o cadastro sem perguntar de novo
-    if (!empresaConvite) { await vincularConviteGuardado(tipoPerfil); return; }
-    if (!empresaConvite || tipoPerfil !== 'recreador' || entrouNaEquipe.current) return;
+    if (!empresaConvite) { await vincularConviteGuardado(tipoPerfil); return true; }
+    if (tipoPerfil !== 'recreador' || entrouNaEquipe.current) return true;
     entrouNaEquipe.current = true;
-    // Entrar na equipe mostra seu WhatsApp para a empresa: pergunta antes
-    if (!confirm(`Entrar na equipe ${nomeEmpresaConvite || 'desta empresa'}? Ela passa a ver seu WhatsApp e a te convidar para os eventos dela.`)) return;
-    // Link pessoal: entra na equipe e marca o cadastro da empresa como "entrou"; sem token, o link geral da equipe
-    const { data, error } = tokenDoLink
-      ? await supabase.rpc('vincular_convite_equipe', { p_token: tokenDoLink })
-      : await supabase.rpc('entrar_na_equipe', { p_empresa: empresaConvite });
-    if (!error) { try { localStorage.removeItem(CHAVE_CONVITE); } catch { /* ok */ } }
-    if (error) toast.error('Não foi possível entrar na equipe por este link. Peça um link novo à empresa.');
-    else toast.success(`Pronto! Agora você faz parte da equipe ${data}.`);
+    // Já aceitou esta empresa antes (ex.: criou a conta pelo link e confirmou o e-mail): só liga o cadastro
+    const { data: aceites } = await supabase.rpc('meus_aceites_equipe');
+    const ja = ((aceites as { empresa_id: string; consentimento_em: string | null }[] | null) ?? []).some(a => a.empresa_id === empresaConvite && a.consentimento_em);
+    if (ja) {
+      const { data, error } = tokenDoLink
+        ? await supabase.rpc('vincular_convite_equipe', { p_token: tokenDoLink })
+        : await supabase.rpc('entrar_na_equipe', { p_empresa: empresaConvite });
+      if (!error) { try { localStorage.removeItem(CHAVE_CONVITE); } catch { /* ok */ } toast.success(`Pronto! Você faz parte da equipe ${data}.`); }
+      return true;
+    }
+    // Entrar na equipe mostra nome, WhatsApp e CPF para a empresa: pede o aceite explícito
+    setPedirAceite(tipoPerfil);
+    return false;
+  }
+
+  async function confirmarAceite(ev: React.FormEvent) {
+    ev.preventDefault();
+    setErro('');
+    if (!validarCPF(cpf)) { setErro('CPF inválido. Confira os números.'); return; }
+    if (!aceitoDados) { setErro('Para entrar na equipe, marque a autorização dos seus dados.'); return; }
+    setEnviando(true);
+    const { data, error } = await supabase.rpc('aceitar_equipe', {
+      p_empresa: empresaConvite, p_cpf: cpf, p_versao: VERSAO_CONSENTIMENTO_EQUIPE, p_token: tokenDoLink ?? null,
+    });
+    setEnviando(false);
+    if (error) { setErro(traduzirErroAuth(new Error(error.message))); return; }
+    try { localStorage.removeItem(CHAVE_CONVITE); } catch { /* ok */ }
+    toast.success(`Pronto! Agora você faz parte da equipe ${data}.`);
+    router.replace(rotaDoTipo('recreador'));
+  }
+
+  /** Recusou o aceite: o cadastro que a empresa fez (link pessoal) é apagado e a pessoa não entra na equipe. */
+  async function recusarAceite() {
+    if (tokenDoLink) await supabase.rpc('recusar_convite_equipe', { p_token: tokenDoLink });
+    try { localStorage.removeItem(CHAVE_CONVITE); } catch { /* ok */ }
+    if (pedirAceite) { setPedirAceite(null); toast.success('Tudo bem. Você não entrou na equipe.'); router.replace(rotaDoTipo('recreador')); return; }
+    setAviso('Tudo bem. Você não entrou na equipe e o cadastro que a empresa fez com seus dados foi apagado.');
+    setModo('entrar');
   }
 
   /** Conta criada por link pessoal: o token fica guardado até o primeiro login (a confirmação de e-mail interrompe o fluxo). */
@@ -174,8 +210,7 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
         return;
       }
       if (perfil?.tipo === tipo) {
-        await entrarNaEquipeDoLink(perfil.tipo);
-        router.replace(rotaDoTipo(perfil.tipo));
+        if (await entrarNaEquipeDoLink(perfil.tipo)) router.replace(rotaDoTipo(perfil.tipo));
       }
     }
     irParaPainel();
@@ -203,6 +238,11 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
     if (modo === 'cadastrar' && tipo === 'proprietario' && senha !== senha2) {
       setErro('As senhas não são iguais. Digite a mesma senha nos dois campos.');
       return;
+    }
+
+    if (modo === 'cadastrar' && tipo === 'recreador' && empresaConvite) {
+      if (!validarCPF(cpf)) { setErro('CPF inválido. Confira os números.'); return; }
+      if (!aceitoDados) { setErro('Para entrar na equipe, marque a autorização dos seus dados.'); return; }
     }
 
     if (modo === 'cadastrar' && !aceito) {
@@ -234,8 +274,7 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
                 : 'Esta conta é de empresa. Use a área da empresa.'
           );
         }
-        await entrarNaEquipeDoLink(perfil.tipo);
-        router.replace(rotaDoTipo(perfil.tipo));
+        if (await entrarNaEquipeDoLink(perfil.tipo)) router.replace(rotaDoTipo(perfil.tipo));
         return;
       }
 
@@ -255,6 +294,7 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
           : {
               tipo: 'recreador' as const, email, senha, nome, telefone, pix_chave: pix, especialidades,
               disponivel_rede: disponivelRede, empresa_id: empresaConvite, aceite_versao: VERSAO_TERMOS,
+              ...(empresaConvite ? { cpf: cpf.replace(/\D/g, ''), consentimento_versao: VERSAO_CONSENTIMENTO_EQUIPE } : {}),
             }
       );
       if (resultado.precisaConfirmarEmail) {
@@ -371,7 +411,19 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
               <button type="button" onClick={async () => { await sair(); setGoogleNovo(null); }} className="w-full text-sm text-gray-500 hover:text-indigo-600">Usar outra conta</button>
             </form>
           )}
-          <form onSubmit={handleSubmit} className={cn('space-y-4', googleNovo && 'hidden')}>
+          {pedirAceite && (
+            <form onSubmit={confirmarAceite} className="space-y-4" data-testid="aceite-equipe">
+              <p className="text-sm text-gray-600">Para entrar na equipe <strong>{nomeEmpresaConvite || 'da empresa'}</strong>, confirme seu CPF e autorize o uso dos seus dados.</p>
+              <Input id="cpf-aceite" label="CPF" inputMode="numeric" placeholder="000.000.000-00" value={cpf} onChange={(e) => setCpf(mascararCPF(e.target.value))} required autoComplete="off" />
+              <label className="flex items-start gap-2 rounded-xl border-2 border-indigo-200 bg-indigo-50 p-3 text-xs text-gray-700">
+                <input type="checkbox" className="mt-0.5" checked={aceitoDados} onChange={e => setAceitoDados(e.target.checked)} data-testid="aceite-dados-equipe" />
+                <span>{textoConsentimentoEquipe(nomeEmpresaConvite || 'empresa que te convidou')}</span>
+              </label>
+              <Button type="submit" className="w-full py-3.5" isLoading={enviando}>Autorizar e entrar na equipe</Button>
+              <button type="button" onClick={recusarAceite} className="w-full text-sm text-gray-500 hover:text-rose-600" data-testid="recusar-aceite">Não autorizo e não quero entrar</button>
+            </form>
+          )}
+          <form onSubmit={handleSubmit} className={cn('space-y-4', (googleNovo || pedirAceite) && 'hidden')}>
             {modo === 'cadastrar' && (
               <>
                 <Input id="nome" label={tipo === 'proprietario' ? 'Nome do proprietário' : 'Seu nome'} value={nome} onChange={(e) => setNome(e.target.value)} required autoComplete="name" />
@@ -458,6 +510,25 @@ export function LoginForm({ tipo }: { tipo: TipoUsuario }) {
                     ))}
                   </div>
                 </fieldset>}
+              </>
+            )}
+
+            {modo === 'cadastrar' && tipo === 'recreador' && (
+              <>
+                {empresaConvite && (
+                  <>
+                    <Input id="cpf" label="CPF" inputMode="numeric" placeholder="000.000.000-00" value={cpf} onChange={(e) => setCpf(mascararCPF(e.target.value))} required autoComplete="off" />
+                    <label className="flex items-start gap-2 rounded-xl border-2 border-indigo-200 bg-indigo-50 p-3 text-xs text-gray-700">
+                      <input type="checkbox" className="mt-0.5" checked={aceitoDados} onChange={e => setAceitoDados(e.target.checked)} data-testid="aceite-dados-equipe" />
+                      <span>{textoConsentimentoEquipe(nomeEmpresaConvite || 'empresa que te convidou')}</span>
+                    </label>
+                    {tokenDoLink && (
+                      <button type="button" onClick={recusarAceite} className="text-xs font-semibold text-rose-600 hover:underline" data-testid="recusar-aceite">
+                        Não autorizo: apagar o cadastro que a empresa fez com meus dados
+                      </button>
+                    )}
+                  </>
+                )}
               </>
             )}
 

@@ -497,24 +497,34 @@ function Perfil({ cadastro, nome, email, userId, aoSalvar }: { cadastro: Cadastr
   );
 }
 
-/** Empresas de que o recreador faz parte, com a opção de sair. */
+/** Empresas de que o recreador faz parte, com o aceite dos dados e a opção de retirar o consentimento e sair. */
 function MinhasEquipes() {
-  const [equipes, setEquipes] = useState<{ empresa_id: string; empresa_nome: string; fechada?: boolean }[] | null>(null);
+  type Equipe = { empresa_id: string; empresa_nome: string; fechada?: boolean; aceite?: string | null };
+  const [equipes, setEquipes] = useState<Equipe[] | null>(null);
 
-  const buscar = () => supabase.rpc('minhas_equipes');
+  const buscar = async (): Promise<Equipe[]> => {
+    const [eq, ac] = await Promise.all([supabase.rpc('minhas_equipes'), supabase.rpc('meus_aceites_equipe')]);
+    const aceites = new Map(((ac.data as { empresa_id: string; consentimento_em: string | null }[] | null) ?? []).map(a => [a.empresa_id, a.consentimento_em]));
+    return ((eq.data as Equipe[] | null) ?? []).map(e => ({ ...e, aceite: aceites.get(e.empresa_id) ?? null }));
+  };
   useEffect(() => {
     let vivo = true;
-    buscar().then(({ data }) => { if (vivo) setEquipes((data as { empresa_id: string; empresa_nome: string }[]) ?? []); });
+    buscar().then(l => { if (vivo) setEquipes(l); });
     return () => { vivo = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- busca só ao abrir
   }, []);
 
-  const sairDa = async (e: { empresa_id: string; empresa_nome: string }) => {
-    if (!confirm(`Sair da equipe ${e.empresa_nome}? Você deixa de receber os convites dela.`)) return;
-    const { error } = await supabase.rpc('sair_da_equipe', { p_empresa: e.empresa_id });
+  const sairDa = async (e: Equipe) => {
+    const texto = e.aceite
+      ? `Retirar sua autorização e sair da equipe ${e.empresa_nome}? Você deixa de receber os convites dela e seu CPF e o cadastro que ela guardou com seus dados são apagados.`
+      : `Sair da equipe ${e.empresa_nome}? Você deixa de receber os convites dela.`;
+    if (!confirm(texto)) return;
+    const { error } = e.aceite
+      ? await supabase.rpc('retirar_consentimento_equipe', { p_empresa: e.empresa_id })
+      : await supabase.rpc('sair_da_equipe', { p_empresa: e.empresa_id });
     if (error) { toast.error('Não foi possível sair. Tente de novo.'); return; }
     toast.success(`Você saiu da equipe ${e.empresa_nome}.`);
-    const { data } = await buscar();
-    setEquipes((data as { empresa_id: string; empresa_nome: string }[]) ?? []);
+    setEquipes(await buscar());
   };
 
   if (!equipes || equipes.length === 0) return null;
@@ -523,9 +533,12 @@ function MinhasEquipes() {
       <p className="text-sm font-semibold text-gray-700 mb-2">Equipes de que você faz parte</p>
       <ul className="space-y-2">
         {equipes.map(e => (
-          <li key={e.empresa_id} className="flex items-center justify-between rounded-lg border border-gray-100 p-2 text-sm">
-            <span className="font-medium text-gray-900">{e.empresa_nome}{e.fechada && <span className="ml-2 text-xs font-normal text-indigo-600">· equipe fechada</span>}</span>
-            <button onClick={() => sairDa(e)} className="text-xs font-semibold text-rose-600">Sair</button>
+          <li key={e.empresa_id} className="flex items-center justify-between gap-2 rounded-lg border border-gray-100 p-2 text-sm" data-testid="minha-equipe">
+            <span className="min-w-0">
+              <span className="font-medium text-gray-900">{e.empresa_nome}{e.fechada && <span className="ml-2 text-xs font-normal text-indigo-600">· equipe fechada</span>}</span>
+              <span className="block text-xs text-gray-500">{e.aceite ? `Você autorizou o uso dos seus dados (inclusive o CPF) em ${new Date(e.aceite).toLocaleDateString('pt-BR')}.` : 'Sem autorização do CPF para esta empresa.'}</span>
+            </span>
+            <button onClick={() => sairDa(e)} className="shrink-0 text-xs font-semibold text-rose-600">{e.aceite ? 'Retirar consentimento e sair' : 'Sair'}</button>
           </li>
         ))}
       </ul>
