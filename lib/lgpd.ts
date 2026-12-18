@@ -12,7 +12,7 @@ export const TEXTO_CONSENTIMENTO_DADOS =
 /** Versão do aceite do recreador que entra numa equipe (CPF, nome, WhatsApp e PIX). Subir ao mudar o texto. */
 export const VERSAO_CONSENTIMENTO_EQUIPE = '2026-12-r1';
 export const textoConsentimentoEquipe = (empresa: string) =>
-  `Autorizo a ${empresa} a guardar meu nome, WhatsApp, PIX e CPF para me enviar convites, montar a escala e pagar meu cachê. A ${empresa} e os coordenadores que ela indicar veem meu nome e o que for preciso para a escala; o CPF só a ${empresa} vê, nunca o monitor nem outras empresas. Posso retirar esta autorização quando quiser no meu Perfil, e então saio da equipe e meu CPF é apagado.`;
+  `Autorizo a ${empresa} a guardar meu nome, WhatsApp, PIX e CPF para me enviar convites, montar a escala e pagar meu cachê. A ${empresa} e os coordenadores que ela indicar veem meu nome e o que for preciso para a escala; o CPF só a ${empresa} vê, nunca o coordenador nem outras empresas. Posso retirar esta autorização quando quiser no meu Perfil, e então saio da equipe e meu CPF é apagado.`;
 
 export async function baixarMeusDados(): Promise<void> {
   const { data, error } = await supabase.rpc('meus_dados');

@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { Card } from '@/components/ui/Card';
 import { mascararCPF } from '@/lib/documentos';
 
-interface Membro { profissional_id: string; nome: string; tem_conta: boolean; monitor: boolean; especialidades: string[] | null; aceitou: boolean }
+interface Membro { profissional_id: string; nome: string; tem_conta: boolean; coordenador: boolean; especialidades: string[] | null; aceitou: boolean }
 
 /** Equipe restrita da empresa (quem ela mesma cadastrou). Só a empresa dona vê; o CPF só de quem deu o aceite. */
 export function EquipeLista() {
@@ -31,7 +31,7 @@ export function EquipeLista() {
         {membros?.map(m => (
           <li key={m.profissional_id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm" data-testid="equipe-lista-membro">
             <div>
-              <p className="font-medium text-gray-900">{m.nome}{m.monitor && <span className="ml-2 rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-700">coordenador</span>}</p>
+              <p className="font-medium text-gray-900">{m.nome}{m.coordenador && <span className="ml-2 rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-semibold text-indigo-700">coordenador</span>}</p>
               <p className="text-xs text-gray-600">{m.especialidades?.length ? m.especialidades.join(', ') : 'sem função informada'}{cpfs[m.profissional_id] ? ` · CPF ${mascararCPF(cpfs[m.profissional_id])}` : ''}</p>
             </div>
             <span className={`text-xs font-semibold ${m.aceitou ? 'text-emerald-700' : 'text-amber-700'}`}>{!m.tem_conta ? 'ainda não entrou' : m.aceitou ? 'autorizou os dados' : 'sem autorização dos dados'}</span>

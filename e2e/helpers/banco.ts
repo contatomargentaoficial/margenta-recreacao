@@ -214,10 +214,10 @@ export function gerarCPF(): string {
   return b.join('');
 }
 
-/** Recreador da equipe da empresa, sem talento nenhum, já com a marca de monitor. */
-export async function criarMonitor(empresaId: string): Promise<Recreador> {
+/** Recreador da equipe da empresa, sem talento nenhum, já com a marca de coordenador. */
+export async function criarCoordenador(empresaId: string): Promise<Recreador> {
   const r = await criarRecreador({ talentos: [], disponivel_rede: false, empresa_id: empresaId });
-  const { error } = await admin().from('equipe_membros').update({ monitor: true }).eq('empresa_id', empresaId).eq('profissional_id', r.profissional_id);
+  const { error } = await admin().from('equipe_membros').update({ coordenador: true }).eq('empresa_id', empresaId).eq('profissional_id', r.profissional_id);
   if (error) throw error;
   return r;
 }

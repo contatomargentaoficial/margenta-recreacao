@@ -91,11 +91,11 @@ const ERROS: Record<string, string> = {
   LINK_EQUIPE_USADO: 'Este convite já foi usado por outra pessoa. Peça um link novo à empresa.',
   EQUIPE_CONVITES_LIMITE: 'Limite de 300 integrantes cadastrados.',
   SO_PROPRIETARIO: 'Só a empresa pode ver este acompanhamento.',
-  SO_MONITOR: 'Seu acesso de coordenador não está ativo. Fale com a empresa.',
-  MONITOR_RECREADOR_INDISPONIVEL: 'Este recreador não está disponível para convite.',
+  SO_COORDENADOR: 'Seu acesso de coordenador não está ativo. Fale com a empresa.',
+  COORDENADOR_RECREADOR_INDISPONIVEL: 'Este recreador não está disponível para convite.',
   TALENTO_NAO_COMBINA: 'O talento desta pessoa não combina com as vagas da festa.',
-  MONITOR_SEM_CONTA: 'Esta pessoa ainda não criou a conta no app. Peça para ela entrar pelo link da equipe.',
-  MONITORES_LIMITE: 'Limite de 100 coordenadores cadastrados.',
+  COORDENADOR_SEM_CONTA: 'Esta pessoa ainda não criou a conta no app. Peça para ela entrar pelo link da equipe.',
+  COORDENADORES_LIMITE: 'Limite de 100 coordenadores cadastrados.',
   EMPRESA_NAO_ENCONTRADA: 'Link de equipe inválido. Peça um link novo à empresa.',
 };
 

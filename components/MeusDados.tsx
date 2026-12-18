@@ -8,7 +8,7 @@ import { apagarDadosCadastraisEmpresa, baixarMeusDados, excluirMinhaConta } from
 import { Button } from '@/components/ui/Button';
 
 /** Direitos do titular (LGPD): ver/baixar os próprios dados e excluir a conta. */
-export function MeusDados({ tipo }: { tipo: 'recreador' | 'proprietario' | 'monitor' }) {
+export function MeusDados({ tipo }: { tipo: 'recreador' | 'proprietario' | 'coordenador' }) {
   const router = useRouter();
   const [confirmando, setConfirmando] = useState(false);
   const [texto, setTexto] = useState('');
@@ -49,12 +49,12 @@ export function MeusDados({ tipo }: { tipo: 'recreador' | 'proprietario' | 'moni
       <p className="text-xs text-gray-600">
         {tipo === 'recreador'
           ? 'Guardamos seu nome, e-mail, WhatsApp, PIX (se informou), talentos, foto, documentos e as respostas aos convites. '
-          : tipo === 'monitor'
+          : tipo === 'coordenador'
           ? 'Guardamos seu nome, seu e-mail e o registro das escalas que você fez para a empresa. '
           : 'Guardamos seu nome, o da empresa, e-mail, eventos, equipe, pagamentos registrados e a situação da assinatura. '}
         Veja os detalhes na <a href="/privacidade" target="_blank" className="underline">Política de Privacidade</a>.
       </p>
-      {tipo !== 'monitor' && <Button variant="secondary" className="w-full" onClick={baixar}><Download className="mr-2 h-4 w-4" /> Baixar meus dados</Button>}
+      {tipo !== 'coordenador' && <Button variant="secondary" className="w-full" onClick={baixar}><Download className="mr-2 h-4 w-4" /> Baixar meus dados</Button>}
       {tipo === 'proprietario' && (
         <Button variant="secondary" className="w-full" onClick={apagarDados} isLoading={apagandoDados} data-testid="apagar-dados-cadastrais">
           <Trash2 className="mr-2 h-4 w-4" /> Apagar meus dados cadastrais
@@ -71,7 +71,7 @@ export function MeusDados({ tipo }: { tipo: 'recreador' | 'proprietario' | 'moni
           <p className="text-xs">
             {tipo === 'recreador'
               ? 'Seu perfil, foto, documentos, avaliações e convites serão apagados. Você sai das equipes.'
-              : tipo === 'monitor'
+              : tipo === 'coordenador'
               ? 'Seu acesso de coordenador e sua conta serão apagados. A empresa mantém o registro das escalas, sem a ligação com a sua conta.'
               : 'Sua empresa, os eventos, as escalas, os pagamentos registrados e a assinatura serão apagados. Os recreadores continuam com a conta deles.'}
           </p>

@@ -1,6 +1,6 @@
 /** Escalar da equipe com aceite, rede só quando a empresa mandar, vaga cheia expira os outros convites. */
 import { test, expect } from '@playwright/test';
-import { admin, comoUsuario, criarEmpresa, criarEvento, criarMonitor, criarRecreador, criarTalento, daquiADias, unico } from '../helpers/banco';
+import { admin, comoUsuario, criarEmpresa, criarEvento, criarCoordenador, criarRecreador, criarTalento, daquiADias, unico } from '../helpers/banco';
 import { criarEventoPelaTela, entrarComoEmpresa } from '../helpers/telas';
 
 const convite = async (eventoId: string, profId: string) =>
@@ -80,12 +80,12 @@ test.describe('Equipe e escala', () => {
     expect((await convite(ev.id, b.profissional_id))?.status).toBe('pendente');
   });
 
-  test('só a empresa dona escala/consulta; monitor se escala já confirmado, só com a marca', async () => {
+  test('só a empresa dona escala/consulta; coordenador se escala já confirmado, só com a marca', async () => {
     const talento = await criarTalento();
     const empresa = await criarEmpresa();
     const outra = await criarEmpresa();
     const membro = await criarRecreador({ talentos: [talento], disponivel_rede: false, empresa_id: empresa.id });
-    const monitor = await criarRecreador({ talentos: [], disponivel_rede: false, empresa_id: empresa.id });
+    const coordenador = await criarRecreador({ talentos: [], disponivel_rede: false, empresa_id: empresa.id });
     const ev = await criarEvento(empresa.id, talento, { data_evento: daquiADias(13), vagas_por_talento: [{ talento, vagas: 2, cache: 90 }], rede_disparada: false });
 
     const dbOutra = await comoUsuario(outra.email);
@@ -98,18 +98,18 @@ test.describe('Equipe e escala', () => {
     expect((await dono.rpc('escalar_na_vaga', { p_emp: empresa.id, p_evento: ev.id, p_prof: membro.profissional_id, p_talento: null, p_por: empresa.id, p_por_nome: 'x' })).error).not.toBeNull();
     expect((await dono.rpc('candidatos_da_empresa', { p_emp: empresa.id, p_evento: ev.id, p_incluir_rede: true })).error).not.toBeNull();
 
-    // sem a marca de monitor, nada de auto escala
-    const dbM = await comoUsuario(monitor.email);
-    expect((await dbM.rpc('monitor_auto_escalar', { p_evento: ev.id, p_talento: talento })).error?.message).toContain('SO_MONITOR');
-    await admin().from('equipe_membros').update({ monitor: true }).eq('empresa_id', empresa.id).eq('profissional_id', monitor.profissional_id);
-    expect((await dbM.rpc('monitor_auto_escalar', { p_evento: ev.id, p_talento: 'inexistente' })).error?.message).toContain('VAGA_INVALIDA');
-    expect((await dbM.rpc('monitor_auto_escalar', { p_evento: ev.id, p_talento: talento })).data).toBe('confirmado');
-    expect((await dbM.rpc('monitor_auto_escalar', { p_evento: ev.id, p_talento: talento })).data).toBe('ja_na_escala');
-    expect(await convite(ev.id, monitor.profissional_id)).toMatchObject({ status: 'confirmado', talento });
-    const { data: h } = await admin().from('escala_historico').select('acao, por_nome').eq('evento_id', ev.id).eq('profissional_id', monitor.profissional_id).single();
-    expect(h).toMatchObject({ acao: 'auto_escalou', por_nome: monitor.nome });
+    // sem a marca de coordenador, nada de auto escala
+    const dbM = await comoUsuario(coordenador.email);
+    expect((await dbM.rpc('coordenador_auto_escalar', { p_evento: ev.id, p_talento: talento })).error?.message).toContain('SO_COORDENADOR');
+    await admin().from('equipe_membros').update({ coordenador: true }).eq('empresa_id', empresa.id).eq('profissional_id', coordenador.profissional_id);
+    expect((await dbM.rpc('coordenador_auto_escalar', { p_evento: ev.id, p_talento: 'inexistente' })).error?.message).toContain('VAGA_INVALIDA');
+    expect((await dbM.rpc('coordenador_auto_escalar', { p_evento: ev.id, p_talento: talento })).data).toBe('confirmado');
+    expect((await dbM.rpc('coordenador_auto_escalar', { p_evento: ev.id, p_talento: talento })).data).toBe('ja_na_escala');
+    expect(await convite(ev.id, coordenador.profissional_id)).toMatchObject({ status: 'confirmado', talento });
+    const { data: h } = await admin().from('escala_historico').select('acao, por_nome').eq('evento_id', ev.id).eq('profissional_id', coordenador.profissional_id).single();
+    expect(h).toMatchObject({ acao: 'auto_escalou', por_nome: coordenador.nome });
     // o cachê dele é o da vaga, nas contas a pagar da empresa
     const { data: pagar } = await dono.rpc('equipe_a_pagar');
-    expect((pagar as { evento_id: string; profissional_id: string; valor: number }[]).find(l => l.evento_id === ev.id && l.profissional_id === monitor.profissional_id)).toBeDefined();
+    expect((pagar as { evento_id: string; profissional_id: string; valor: number }[]).find(l => l.evento_id === ev.id && l.profissional_id === coordenador.profissional_id)).toBeDefined();
   });
 });
