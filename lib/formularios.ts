@@ -26,8 +26,8 @@ export const FORM_INFO: Record<TipoForm, { titulo: string; quem: string; coleta:
     quando: 'Abre no dia da festa. O funil lembra 1 dia depois.',
   },
   monitor: {
-    titulo: 'Feedback do monitor (equipe)', quem: 'equipe',
-    coleta: 'Nome do monitor, como foi a festa e o que melhorar. Até 10 respostas por festa, todas somadas ao feedback da equipe.',
+    titulo: 'Feedback do coordenador (equipe)', quem: 'equipe',
+    coleta: 'Nome do coordenador, como foi a festa e o que melhorar. Até 10 respostas por festa, todas somadas ao feedback da equipe.',
     quando: 'Abre no dia da festa. Pode mandar no grupo da equipe.',
   },
 };
@@ -148,7 +148,7 @@ export function lembretesFormularios(clientes: Pick<Cliente, 'id' | 'nome'>[], n
       });
       if ((n.precisa_freelancer || n.evento_id) && pendente(mon)) out.push({
         chave: `form-monitor-${n.id}`, tipo: 'formulario', clienteId: n.cliente_id, negocioId: n.id, urgencia: -dias - 250,
-        texto: `Peça o feedback da equipe sobre ${n.titulo} (${quem}): mande o formulário do monitor.`,
+        texto: `Peça o feedback da equipe sobre ${n.titulo} (${quem}): mande o formulário do coordenador.`,
       });
     }
   }

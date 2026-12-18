@@ -72,7 +72,7 @@ export function MeusDados({ tipo }: { tipo: 'recreador' | 'proprietario' | 'moni
             {tipo === 'recreador'
               ? 'Seu perfil, foto, documentos, avaliações e convites serão apagados. Você sai das equipes.'
               : tipo === 'monitor'
-              ? 'Seu acesso de monitor e sua conta serão apagados. A empresa mantém o registro das escalas, sem a ligação com a sua conta.'
+              ? 'Seu acesso de coordenador e sua conta serão apagados. A empresa mantém o registro das escalas, sem a ligação com a sua conta.'
               : 'Sua empresa, os eventos, as escalas, os pagamentos registrados e a assinatura serão apagados. Os recreadores continuam com a conta deles.'}
           </p>
           <label className="block text-xs">Digite EXCLUIR para confirmar
