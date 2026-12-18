@@ -24,6 +24,7 @@ import { MeusDados } from '@/components/MeusDados';
 import { CaixaAvisos } from '@/components/CaixaAvisos';
 import { EmpresasOndeTrabalhei } from '@/components/EmpresasOndeTrabalhei';
 import { AReceber } from '@/components/AReceber';
+import { AutorizarCpfEquipe } from '@/components/AutorizarCpfEquipe';
 import { MinhaDisponibilidade, type DiasMarcados } from '@/components/MinhaDisponibilidade';
 import {
   Calendar, Clock, MapPin, Wallet, Building2, Info, Phone, AlertTriangle, RefreshCw,
@@ -169,6 +170,8 @@ function AppRecreador() {
             Você pausou os convites. Para voltar a receber, vá em Perfil.
           </p>
         )}
+
+        <AutorizarCpfEquipe />
 
         {loading ? <SkeletonCartoes quantidade={2} /> : (
           <>
@@ -539,7 +542,7 @@ function MinhasEquipes() {
           <li key={e.empresa_id} className="flex items-center justify-between gap-2 rounded-lg border border-gray-100 p-2 text-sm" data-testid="minha-equipe">
             <span className="min-w-0">
               <span className="font-medium text-gray-900">{e.empresa_nome}{e.fechada && <span className="ml-2 text-xs font-normal text-indigo-600">· equipe fechada</span>}</span>
-              <span className="block text-xs text-gray-500">{e.aceite ? `Você autorizou o uso dos seus dados (inclusive o CPF) em ${new Date(e.aceite).toLocaleDateString('pt-BR')}.` : 'Sem autorização do CPF para esta empresa.'}</span>
+              <span className="block text-xs text-gray-500">{e.aceite ? `Você autorizou o uso dos seus dados (inclusive o CPF) em ${new Date(e.aceite).toLocaleDateString('pt-BR')}.` : 'Sem autorização do CPF para esta empresa. Use o aviso no topo da tela para informar e autorizar.'}</span>
             </span>
             <button onClick={() => sairDa(e)} className="shrink-0 text-xs font-semibold text-rose-600">{e.aceite ? 'Retirar consentimento e sair' : 'Sair'}</button>
           </li>

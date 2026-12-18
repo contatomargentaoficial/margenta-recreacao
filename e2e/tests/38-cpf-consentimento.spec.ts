@@ -2,7 +2,7 @@
 import { test, expect } from '@playwright/test';
 import { createClient } from '@supabase/supabase-js';
 import { SENHA, admin, comoUsuario, criarEmpresa, criarCoordenador, criarRecreador, criarTalento, emailUnico, gerarCPF } from '../helpers/banco';
-import { entrarComoEmpresa } from '../helpers/telas';
+import { entrarComoEmpresa, entrarComoRecreador } from '../helpers/telas';
 
 const so = (c: string) => c.replace(/\D/g, '');
 
@@ -206,5 +206,33 @@ test.describe('CPF do recreador e consentimento', () => {
     expect((await admin().from('profissional_cpf').select('cpf').eq('profissional_id', r.profissional_id)).data).toHaveLength(1);
     expect((await c.rpc('retirar_consentimento_equipe', { p_empresa: b.id })).error).toBeNull();
     expect((await admin().from('profissional_cpf').select('cpf').eq('profissional_id', r.profissional_id)).data).toHaveLength(0);
+  });
+
+  test('membro antigo informa o CPF e autoriza pelo aviso; a empresa passa a ver; sem aceite ou CPF inválido não grava', async ({ page }) => {
+    const empresa = await criarEmpresa();
+    const r = await criarRecreador({ talentos: [] });
+    await admin().from('equipe_membros').insert({ empresa_id: empresa.id, profissional_id: r.profissional_id });
+
+    // pela API: CPF inválido, sem versão e quem não é da equipe são recusados
+    const cR = await comoUsuario(r.email);
+    expect((await cR.rpc('autorizar_cpf_equipe', { p_empresa: empresa.id, p_cpf: '111.111.111-11', p_versao: 'v' })).error?.message).toContain('CPF_INVALIDO');
+    expect((await cR.rpc('autorizar_cpf_equipe', { p_empresa: empresa.id, p_cpf: gerarCPF(), p_versao: '' })).error?.message).toContain('ACEITE_OBRIGATORIO');
+    const outra = await criarEmpresa();
+    expect((await cR.rpc('autorizar_cpf_equipe', { p_empresa: outra.id, p_cpf: gerarCPF(), p_versao: 'v' })).error?.message).toContain('NAO_E_DA_EQUIPE');
+
+    await entrarComoRecreador(page, r.email);
+    const aviso = page.getByTestId('autorizar-cpf');
+    await expect(aviso).toBeVisible();
+    await page.getByTestId('abrir-autorizar-cpf').click();
+    const cpf = gerarCPF();
+    await aviso.locator('input[inputmode="numeric"]').fill(cpf);
+    await aviso.getByRole('button', { name: 'Autorizar e informar CPF' }).click();
+    await expect(aviso.getByRole('alert')).toContainText('autorização');
+    await page.getByTestId('aceite-cpf-antigo').check();
+    await aviso.getByRole('button', { name: 'Autorizar e informar CPF' }).click();
+    await expect(page.getByTestId('autorizar-cpf')).toHaveCount(0);
+
+    const vistos = (await (await comoUsuario(empresa.email)).rpc('equipe_cpfs')).data as { profissional_id: string; cpf: string }[];
+    expect(vistos.find(v => v.profissional_id === r.profissional_id)?.cpf).toBe(so(cpf));
   });
 });
